@@ -32,7 +32,8 @@ export default function ImageCloak() {
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [encodedImageURL, setEncodedImageURL] = useState<string | null>(null);
   const [imageFile, setImageFile] = useState<File | null>(null);
-  const [isLoading, setIsLoading] = useState(false);
+  const [isProcessing, setIsProcessing] = useState(false); // General loading state
+  const [isAiLoading, setIsAiLoading] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -45,7 +46,7 @@ export default function ImageCloak() {
   // Decode state
   const [decodedMessage, setDecodedMessage] = useState<string | null>(null);
   
-  const { worker, postMessage, result, error } = useWorker('/decode-worker.js');
+  const { worker, postMessage, result, error: workerError } = useWorker('/decode-worker.js');
   
   useEffect(() => {
     if (result) {
@@ -53,20 +54,20 @@ export default function ImageCloak() {
             setDecodedMessage(result.message);
             toast({ title: "Decoding Successful!", description: "A secret message was found." });
         } else {
-            setDecodedMessage(""); // Indicate attempt was made
+            setDecodedMessage(""); // Indicate attempt was made, no message found
             toast({ variant: "destructive", title: "No Message Found", description: "Could not find a hidden message in this image." });
         }
-        setIsLoading(false);
+        setIsProcessing(false);
     }
   }, [result, toast]);
 
   useEffect(() => {
-      if (error) {
-          console.error(error);
-          toast({ variant: "destructive", title: "Decoding Error", description: "An error occurred while decoding." });
-          setIsLoading(false);
+      if (workerError) {
+          console.error(workerError);
+          toast({ variant: "destructive", title: "Decoding Error", description: "An unexpected error occurred while decoding." });
+          setIsProcessing(false);
       }
-  }, [error, toast]);
+  }, [workerError, toast]);
 
 
   const toDataURL = (file: File): Promise<string> =>
@@ -87,13 +88,18 @@ export default function ImageCloak() {
     setMaxChars(0);
     setAiAnalysis(null);
     setDecodedMessage(null);
-    setIsLoading(false);
+    setIsProcessing(false);
+    setIsAiLoading(false);
+    if(fileInputRef.current) fileInputRef.current.value = "";
   };
   
   const handleTabChange = (value: string) => {
-    if (isLoading) return;
+    if (isProcessing) return;
     setActiveTab(value);
-    resetState(true);
+    // When switching tabs, keep the image but clear other states
+    setEncodedImageURL(null);
+    setDecodedMessage(null);
+    setMessage("");
   }
 
   const handleFileSelect = async (file: File | null) => {
@@ -108,7 +114,7 @@ export default function ImageCloak() {
     
     resetState();
     setImageFile(file);
-    setIsLoading(true);
+    setIsProcessing(true);
 
     try {
       const dataUrl = await toDataURL(file);
@@ -124,32 +130,44 @@ export default function ImageCloak() {
             if (!ctx) return;
             ctx.drawImage(img, 0, 0);
             
+            const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+            const capacity = imageData ? Math.floor((imageData.data.length / 4) * 3 / 8) - END_OF_MESSAGE.length : 0;
+            setMaxChars(capacity > 0 ? capacity : 0);
+
+            // Fetch AI suggestion only for encode tab
             if (activeTab === 'encode') {
-              const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-              const capacity = imageData ? Math.floor((imageData.data.length / 4) * 3 / 8) - END_OF_MESSAGE.length : 0;
-              
+              setIsAiLoading(true);
               try {
                   const { maxCharacters } = await suggestMessageLength({ photoDataUri: dataUrl });
-                  setMaxChars(maxCharacters);
+                  setMaxChars(maxCharacters); // Prioritize AI suggestion
               } catch (error) {
                   console.error("AI analysis failed, using calculated max chars.", error);
-                  setMaxChars(capacity > 0 ? capacity : 0);
+                  // Fallback to calculated capacity, already set
+              } finally {
+                  setIsAiLoading(false);
               }
             }
         }
+        setIsProcessing(false);
       };
+      img.onerror = () => {
+        toast({
+            variant: "destructive",
+            title: "Image Load Error",
+            description: "Could not load the selected image.",
+        });
+        resetState();
+      }
       img.src = dataUrl;
 
     } catch (error) {
       console.error(error);
       toast({
         variant: "destructive",
-        title: "Analysis Failed",
-        description: "Could not analyze the image. Please try another one.",
+        title: "File Read Failed",
+        description: "Could not read the selected file. Please try another one.",
       });
       resetState();
-    } finally {
-      setIsLoading(false);
     }
   };
 
@@ -171,7 +189,7 @@ export default function ImageCloak() {
         messageBits += messageWithEOM.charCodeAt(i).toString(2).padStart(8, '0');
     }
 
-    if (messageBits.length > data.length) {
+    if (messageBits.length > (data.length / 4) * 3) {
         throw new Error("Message is too long for the image.");
     }
     
@@ -182,7 +200,7 @@ export default function ImageCloak() {
                 data[i] = (data[i] & 0xFE) | parseInt(messageBits[bitIndex], 2);
                 bitIndex++;
             } else {
-                data[i] = (data[i] & 0xFE); // Zero out LSB for the rest
+                data[i] = (data[i] & 0xFE); // Zero out LSB for the rest to avoid accidental data from previous encodes
             }
         }
     }
@@ -194,11 +212,11 @@ export default function ImageCloak() {
       return;
     }
     if (message.length > maxChars) {
-      toast({ variant: "destructive", title: "Message too long", description: `The message exceeds the capacity of this image. Max: ${maxChars} chars.` });
+      toast({ variant: "destructive", title: "Message Too Long", description: `The message exceeds the capacity of this image. Max: ${maxChars} chars.` });
       return;
     }
 
-    setIsLoading(true);
+    setIsProcessing(true);
     setAiAnalysis(null);
     setEncodedImageURL(null);
 
@@ -222,15 +240,16 @@ export default function ImageCloak() {
             description: "Your message has been hidden in the image.",
         });
         
-        // Optional: Get AI analysis on the original image
+        // Get AI analysis on the original image for insights
         const dataUrl = await toDataURL(imageFile);
-        analyzeImageAndMessage({ imageDataUri: dataUrl, message }).then(setAiAnalysis).catch(e => console.error("AI analysis failed", e));
+        setIsAiLoading(true);
+        analyzeImageAndMessage({ imageDataUri: dataUrl, message }).then(setAiAnalysis).catch(e => console.error("AI analysis failed", e)).finally(() => setIsAiLoading(false));
 
     } catch (error) {
       console.error(error);
       toast({ variant: "destructive", title: "Encoding Error", description: String(error) });
     } finally {
-      setIsLoading(false);
+      setIsProcessing(false);
     }
   };
 
@@ -239,7 +258,7 @@ export default function ImageCloak() {
       toast({ title: "Missing Image", description: "Please provide an image to decode." });
       return;
     }
-    setIsLoading(true);
+    setIsProcessing(true);
     setDecodedMessage(null);
     try {
         const canvas = canvasRef.current;
@@ -248,12 +267,13 @@ export default function ImageCloak() {
             throw new Error("Canvas or worker not ready");
         }
         const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-        postMessage({ imageData });
+        // Pass only the raw data to the worker
+        postMessage({ imageData: imageData.data.buffer }, [imageData.data.buffer]);
 
     } catch (e) {
         console.error(e);
         toast({ variant: "destructive", title: "Decoding Error", description: "An error occurred while preparing to decode." });
-        setIsLoading(false);
+        setIsProcessing(false);
     }
   };
   
@@ -267,6 +287,8 @@ export default function ImageCloak() {
     document.body.removeChild(link);
   };
 
+  const isLoading = isProcessing || isAiLoading;
+
   return (
     <div className="grid grid-cols-1 lg:grid-cols-5 gap-8">
       <canvas ref={canvasRef} className="hidden" />
@@ -279,15 +301,21 @@ export default function ImageCloak() {
           <div
             className={cn(
               "relative border-2 border-dashed rounded-lg p-6 text-center transition-colors duration-300",
-              isDragging ? "border-primary bg-primary/10" : "border-border hover:border-primary/50"
+              isDragging ? "border-primary bg-primary/10" : "border-border hover:border-primary/50",
+               isLoading && "cursor-not-allowed opacity-50"
             )}
             onDragLeave={() => setIsDragging(false)}
             onDragOver={(e) => e.preventDefault()}
-            onDrop={handleDrop}
+            onDrop={isLoading ? undefined : handleDrop}
           >
             {imagePreview ? (
               <div className="relative aspect-video">
-                <Image src={imagePreview} alt="Uploaded preview" layout="fill" objectFit="contain" className="rounded-md"/>
+                <Image src={imagePreview} alt="Uploaded preview" fill objectFit="contain" className="rounded-md"/>
+                {isProcessing && 
+                    <div className="absolute inset-0 bg-background/50 flex items-center justify-center">
+                        <Loader2 className="h-8 w-8 animate-spin text-primary"/>
+                    </div>
+                }
               </div>
             ) : (
               <div className="flex flex-col items-center justify-center space-y-4 h-60">
@@ -311,10 +339,10 @@ export default function ImageCloak() {
       <div className="lg:col-span-3">
         <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full">
           <TabsList className="grid w-full grid-cols-2">
-            <TabsTrigger value="encode" disabled={!imagePreview}>
+            <TabsTrigger value="encode" disabled={!imagePreview || isLoading}>
               <Lock className="mr-2 h-4 w-4"/> Encode
             </TabsTrigger>
-            <TabsTrigger value="decode" disabled={!imagePreview}>
+            <TabsTrigger value="decode" disabled={!imagePreview || isLoading}>
               <Key className="mr-2 h-4 w-4" /> Decode
             </TabsTrigger>
           </TabsList>
@@ -347,20 +375,27 @@ export default function ImageCloak() {
                       <Progress value={(message.length / maxChars) * 100} />
                   </div>
                 )}
+                {isAiLoading && !aiAnalysis && (
+                     <Alert>
+                        <Lightbulb className="h-4 w-4 animate-pulse" />
+                        <AlertTitle>Analyzing...</AlertTitle>
+                        <AlertDescription>AI is analyzing the best encoding settings...</AlertDescription>
+                    </Alert>
+                )}
                 {aiAnalysis && (
                   <Alert>
                     <Lightbulb className="h-4 w-4" />
                     <AlertTitle>AI Encoding Analysis</AlertTitle>
                     <AlertDescription className="space-y-1">
                       <p>{aiAnalysis.suggestedSettings}</p>
-                      <p className="text-xs text-muted-foreground">Max characters for minimal quality loss: {aiAnalysis.maxCharacters}</p>
+                      <p className="text-xs text-muted-foreground">AI suggested max characters: {aiAnalysis.maxCharacters}</p>
                     </AlertDescription>
                   </Alert>
                 )}
               </CardContent>
               <CardFooter className="gap-4">
                 <Button onClick={handleEncode} disabled={!imagePreview || !message || isLoading} className="w-full">
-                  {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                  {isProcessing && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                   Encode Message
                 </Button>
                  {encodedImageURL && (
@@ -378,7 +413,7 @@ export default function ImageCloak() {
                     <CardTitle>Decode Message</CardTitle>
                     <CardDescription>Extract a hidden message from the uploaded image.</CardDescription>
                 </CardHeader>
-                <CardContent className="space-y-4">
+                <CardContent className="space-y-4 min-h-[220px]">
                     {decodedMessage !== null ? (
                          <div className="space-y-2">
                             <Label htmlFor="decoded-message">Extracted Message</Label>
@@ -387,19 +422,26 @@ export default function ImageCloak() {
                                 value={decodedMessage}
                                 readOnly
                                 rows={6}
-                                placeholder={!decodedMessage ? "No message found." : ""}
-                                className="bg-muted"
+                                placeholder={!decodedMessage ? "No hidden message was found in this image." : ""}
+                                className="bg-muted font-mono"
                             />
                         </div>
                     ) : (
-                        <div className="text-center text-muted-foreground py-10">
-                            <p>Click the decode button to reveal the hidden message.</p>
+                        <div className="text-center text-muted-foreground py-10 flex flex-col items-center justify-center">
+                            {isProcessing ? (
+                                <>
+                                 <Loader2 className="mr-2 h-6 w-6 animate-spin" />
+                                 <p className="mt-2">Decoding in progress...</p>
+                                </>
+                            ) : (
+                                <p>Click the decode button to reveal the hidden message.</p>
+                            )}
                         </div>
                     )}
                 </CardContent>
                 <CardFooter>
                     <Button onClick={handleDecode} disabled={!imagePreview || isLoading} className="w-full">
-                        {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                        {isProcessing && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                         Decode Message
                     </Button>
                 </CardFooter>
@@ -411,4 +453,3 @@ export default function ImageCloak() {
   );
 }
 
-    
