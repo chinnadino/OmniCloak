@@ -1,62 +1,59 @@
-// Simple LSB steganography encoding worker
+// public/encode-worker.js
 
-const END_OF_MESSAGE = "::EOM::";
+const EOM = '::EOM::';
 
-self.onmessage = function (event) {
-    try {
-        const { imageData, message, fileType } = event.data;
-        const { data } = imageData;
-        const messageWithEOM = message + END_OF_MESSAGE;
+// Function to convert a string to its binary representation
+function messageToBinary(message) {
+  let binary = '';
+  for (let i = 0; i < message.length; i++) {
+    const charCode = message.charCodeAt(i).toString(2);
+    binary += '0'.repeat(8 - charCode.length) + charCode;
+  }
+  return binary;
+}
 
-        if (messageWithEOM.length * 8 > (data.length / 4) * 3) {
-            throw new Error("Message is too long for this image.");
-        }
+self.onmessage = function (e) {
+  try {
+    const { imageData, message, fileType } = e.data;
+    const data = imageData.data;
+    
+    const binaryMessage = messageToBinary(message + EOM);
 
-        let messageIndex = 0;
-        let bitIndex = 0;
-
-        for (let i = 0; i < data.length; i += 4) {
-            // We can only use the RGB channels, Alpha is often manipulated by browsers
-            for (let j = 0; j < 3; j++) {
-                const pixelIndex = i + j;
-                if (messageIndex < messageWithEOM.length) {
-                    const charCode = messageWithEOM.charCodeAt(messageIndex);
-                    
-                    // Get the bit we need to hide
-                    const bit = (charCode >> bitIndex) & 1;
-
-                    // Set the least significant bit of the pixel component
-                    data[pixelIndex] = (data[pixelIndex] & 0xFE) | bit;
-
-                    bitIndex++;
-
-                    if (bitIndex === 8) {
-                        bitIndex = 0;
-                        messageIndex++;
-                    }
-                } else {
-                    // Once the message is encoded, we're done with this loop
-                    break;
-                }
-            }
-             if (messageIndex >= messageWithEOM.length) {
-                break;
-            }
-        }
-
-        const canvas = new OffscreenCanvas(imageData.width, imageData.height);
-        const ctx = canvas.getContext('2d');
-        ctx.putImageData(imageData, 0, 0);
-
-        canvas.convertToBlob({ type: fileType }).then(blob => {
-            const reader = new FileReader();
-            reader.onload = function(e) {
-                self.postMessage({ encodedUrl: e.target.result });
-            };
-            reader.readAsDataURL(blob);
-        });
-
-    } catch (e) {
-        self.postMessage({ error: e.message || "An unknown error occurred during encoding." });
+    if (binaryMessage.length > (data.length / 4) * 3) {
+      throw new Error('Message is too long for this image.');
     }
+
+    let charIndex = 0;
+    for (let i = 0; i < data.length; i++) {
+      if ((i + 1) % 4 === 0) { // Skip alpha channel
+        continue;
+      }
+      
+      if (charIndex < binaryMessage.length) {
+        // Clear the least significant bit
+        const originalValue = data[i];
+        const bit = parseInt(binaryMessage[charIndex], 2);
+        data[i] = (originalValue & 254) | bit;
+        charIndex++;
+      } else {
+        break; // Stop when the whole message is encoded
+      }
+    }
+    
+    // Convert the modified ImageData to a Data URL
+    const canvas = new OffscreenCanvas(imageData.width, imageData.height);
+    const ctx = canvas.getContext('2d');
+    ctx.putImageData(imageData, 0, 0);
+    
+    canvas.convertToBlob({ type: fileType }).then(blob => {
+        const reader = new FileReader();
+        reader.onload = function(event) {
+            self.postMessage({ encodedUrl: event.target.result });
+        };
+        reader.readAsDataURL(blob);
+    });
+
+  } catch (error) {
+    self.postMessage({ error: error.message });
+  }
 };
