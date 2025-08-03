@@ -1,31 +1,46 @@
-self.onmessage = (event) => {
+// Simple LSB steganography encoding worker
+
+const END_OF_MESSAGE = "::EOM::";
+
+self.onmessage = function (event) {
     try {
         const { imageData, message, fileType } = event.data;
-        const data = imageData.data;
-        const END_OF_MESSAGE = "::EOM::";
-        const messageToHide = message + END_OF_MESSAGE;
+        const { data } = imageData;
+        const messageWithEOM = message + END_OF_MESSAGE;
 
-        if ((messageToHide.length * 8) > (data.length * 3 / 4)) {
-            throw new Error("Message is too long to be encoded in this image.");
+        if (messageWithEOM.length * 8 > (data.length / 4) * 3) {
+            throw new Error("Message is too long for this image.");
         }
 
+        let messageIndex = 0;
         let bitIndex = 0;
-        for (let i = 0; i < messageToHide.length; i++) {
-            const charCode = messageToHide.charCodeAt(i);
-            for (let j = 7; j >= 0; j--) {
-                const bit = (charCode >> j) & 1;
-                
-                // Find the next available pixel component (R, G, or B)
-                while (bitIndex % 4 === 3) {
-                  bitIndex++; // Skip alpha channel
-                }
 
-                if (bitIndex >= data.length) {
-                   throw new Error("Image data exhausted during encoding.");
-                }
+        for (let i = 0; i < data.length; i += 4) {
+            // We can only use the RGB channels, Alpha is often manipulated by browsers
+            for (let j = 0; j < 3; j++) {
+                const pixelIndex = i + j;
+                if (messageIndex < messageWithEOM.length) {
+                    const charCode = messageWithEOM.charCodeAt(messageIndex);
+                    
+                    // Get the bit we need to hide
+                    const bit = (charCode >> bitIndex) & 1;
 
-                data[bitIndex] = (data[bitIndex] & 0xFE) | bit;
-                bitIndex++;
+                    // Set the least significant bit of the pixel component
+                    data[pixelIndex] = (data[pixelIndex] & 0xFE) | bit;
+
+                    bitIndex++;
+
+                    if (bitIndex === 8) {
+                        bitIndex = 0;
+                        messageIndex++;
+                    }
+                } else {
+                    // Once the message is encoded, we're done with this loop
+                    break;
+                }
+            }
+             if (messageIndex >= messageWithEOM.length) {
+                break;
             }
         }
 
@@ -35,13 +50,13 @@ self.onmessage = (event) => {
 
         canvas.convertToBlob({ type: fileType }).then(blob => {
             const reader = new FileReader();
-            reader.onloadend = () => {
-                self.postMessage({ encodedUrl: reader.result });
+            reader.onload = function(e) {
+                self.postMessage({ encodedUrl: e.target.result });
             };
             reader.readAsDataURL(blob);
         });
 
     } catch (e) {
-        self.postMessage({ error: e.message });
+        self.postMessage({ error: e.message || "An unknown error occurred during encoding." });
     }
 };
