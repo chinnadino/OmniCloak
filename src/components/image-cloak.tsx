@@ -15,14 +15,11 @@ import { cn } from "@/lib/utils";
 import { Download, Image as ImageIcon, Key, Lightbulb, Loader2, Lock, UploadCloud } from "lucide-react";
 import Image from "next/image";
 import { useRef, useState, type ChangeEvent, type DragEvent, useEffect } from "react";
-import { useWorker } from "@/hooks/use-worker";
 
 type AiAnalysis = {
   maxCharacters: number;
   suggestedSettings: string;
 } | null;
-
-const END_OF_MESSAGE = "::EOM::";
 
 export default function ImageCloak() {
   const { toast } = useToast();
@@ -32,7 +29,7 @@ export default function ImageCloak() {
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [encodedImageURL, setEncodedImageURL] = useState<string | null>(null);
   const [imageFile, setImageFile] = useState<File | null>(null);
-  const [isProcessing, setIsProcessing] = useState(false); // General loading state
+  const [isProcessing, setIsProcessing] = useState(false);
   const [isAiLoading, setIsAiLoading] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -42,32 +39,51 @@ export default function ImageCloak() {
   const [message, setMessage] = useState("");
   const [maxChars, setMaxChars] = useState(0);
   const [aiAnalysis, setAiAnalysis] = useState<AiAnalysis>(null);
+  const encodeWorkerRef = useRef<Worker>();
 
   // Decode state
   const [decodedMessage, setDecodedMessage] = useState<string | null>(null);
-  
-  const { worker, postMessage, result, error: workerError } = useWorker('/decode-worker.js');
-  
+  const decodeWorkerRef = useRef<Worker>();
+
+  // Setup workers
   useEffect(() => {
-    if (result) {
-        if (result.message) {
-            setDecodedMessage(result.message);
+    encodeWorkerRef.current = new Worker('/encode-worker.js');
+    decodeWorkerRef.current = new Worker('/decode-worker.js');
+
+    encodeWorkerRef.current.onmessage = (event) => {
+        if(event.data.error) {
+             toast({ variant: "destructive", title: "Encoding Error", description: event.data.error });
+        } else {
+            const encodedUrl = event.data.encodedUrl;
+            setEncodedImageURL(encodedUrl);
+            setImagePreview(encodedUrl); // Update preview with encoded image
+            toast({
+                title: "Encoding Successful!",
+                description: "Your message has been hidden in the image.",
+            });
+        }
+        setIsProcessing(false);
+    };
+
+    decodeWorkerRef.current.onmessage = (event) => {
+        if (event.data.error) {
+            toast({ variant: "destructive", title: "Decoding Error", description: event.data.error });
+            setDecodedMessage("");
+        } else if (event.data.message) {
+            setDecodedMessage(event.data.message);
             toast({ title: "Decoding Successful!", description: "A secret message was found." });
         } else {
             setDecodedMessage(""); // Indicate attempt was made, no message found
             toast({ variant: "destructive", title: "No Message Found", description: "Could not find a hidden message in this image." });
         }
         setIsProcessing(false);
-    }
-  }, [result, toast]);
+    };
 
-  useEffect(() => {
-      if (workerError) {
-          console.error(workerError);
-          toast({ variant: "destructive", title: "Decoding Error", description: "An unexpected error occurred while decoding." });
-          setIsProcessing(false);
-      }
-  }, [workerError, toast]);
+    return () => {
+        encodeWorkerRef.current?.terminate();
+        decodeWorkerRef.current?.terminate();
+    }
+  }, [toast]);
 
 
   const toDataURL = (file: File): Promise<string> =>
@@ -78,25 +94,22 @@ export default function ImageCloak() {
       reader.readAsDataURL(file);
     });
 
-  const resetState = (tabChange = false) => {
-    if (!tabChange) {
+  const resetState = () => {
       setImagePreview(null);
       setImageFile(null);
       setEncodedImageURL(null);
-    }
-    setMessage("");
-    setMaxChars(0);
-    setAiAnalysis(null);
-    setDecodedMessage(null);
-    setIsProcessing(false);
-    setIsAiLoading(false);
-    if(fileInputRef.current) fileInputRef.current.value = "";
+      setMessage("");
+      setMaxChars(0);
+      setAiAnalysis(null);
+      setDecodedMessage(null);
+      setIsProcessing(false);
+      setIsAiLoading(false);
+      if(fileInputRef.current) fileInputRef.current.value = "";
   };
   
   const handleTabChange = (value: string) => {
     if (isProcessing) return;
     setActiveTab(value);
-    // When switching tabs, keep the image but clear other states
     setEncodedImageURL(null);
     setDecodedMessage(null);
     setMessage("");
@@ -112,63 +125,53 @@ export default function ImageCloak() {
       return;
     }
     
+    // Reset everything except the tab
     resetState();
     setImageFile(file);
-    setIsProcessing(true);
+    setImagePreview(URL.createObjectURL(file));
 
-    try {
-      const dataUrl = await toDataURL(file);
-      setImagePreview(dataUrl);
+    setIsProcessing(true); // Show loading state for canvas processing
 
-      const img = document.createElement('img');
-      img.onload = async () => {
-        const canvas = canvasRef.current;
-        if (canvas) {
-            canvas.width = img.width;
-            canvas.height = img.height;
-            const ctx = canvas.getContext('2d');
-            if (!ctx) return;
-            ctx.drawImage(img, 0, 0);
-            
-            const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-            const capacity = imageData ? Math.floor((imageData.data.length / 4) * 3 / 8) - END_OF_MESSAGE.length : 0;
-            setMaxChars(capacity > 0 ? capacity : 0);
+    const img = document.createElement('img');
+    img.onload = async () => {
+      const canvas = canvasRef.current;
+      if (canvas) {
+          canvas.width = img.width;
+          canvas.height = img.height;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) return;
+          ctx.drawImage(img, 0, 0);
+          
+          const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+          const END_OF_MESSAGE_LENGTH = 7; // "::EOM::"
+          const capacity = Math.floor((imageData.data.length / 4) * 3 / 8) - END_OF_MESSAGE_LENGTH;
+          setMaxChars(capacity > 0 ? capacity : 0);
 
-            // Fetch AI suggestion only for encode tab
-            if (activeTab === 'encode') {
-              setIsAiLoading(true);
-              try {
-                  const { maxCharacters } = await suggestMessageLength({ photoDataUri: dataUrl });
-                  setMaxChars(maxCharacters); // Prioritize AI suggestion
-              } catch (error) {
-                  console.error("AI analysis failed, using calculated max chars.", error);
-                  // Fallback to calculated capacity, already set
-              } finally {
-                  setIsAiLoading(false);
-              }
+          if (activeTab === 'encode') {
+            setIsAiLoading(true);
+            try {
+                const dataUrl = await toDataURL(file);
+                const { maxCharacters } = await suggestMessageLength({ photoDataUri: dataUrl });
+                setMaxChars(maxCharacters); // Prioritize AI suggestion
+            } catch (error) {
+                console.error("AI analysis failed, using calculated max chars.", error);
+            } finally {
+                setIsAiLoading(false);
             }
-        }
-        setIsProcessing(false);
-      };
-      img.onerror = () => {
+          }
+      }
+      setIsProcessing(false); // Hide loading state
+      URL.revokeObjectURL(img.src);
+    };
+    img.onerror = () => {
         toast({
             variant: "destructive",
             title: "Image Load Error",
             description: "Could not load the selected image.",
         });
         resetState();
-      }
-      img.src = dataUrl;
-
-    } catch (error) {
-      console.error(error);
-      toast({
-        variant: "destructive",
-        title: "File Read Failed",
-        description: "Could not read the selected file. Please try another one.",
-      });
-      resetState();
     }
+    img.src = URL.createObjectURL(file);
   };
 
   const handleImageUpload = (e: ChangeEvent<HTMLInputElement>) => {
@@ -182,32 +185,8 @@ export default function ImageCloak() {
     handleFileSelect(e.dataTransfer.files?.[0] ?? null);
   };
 
-  const encodeMessageToData = (data: Uint8ClampedArray, message: string) => {
-    const messageWithEOM = message + END_OF_MESSAGE;
-    let messageBits = '';
-    for (let i = 0; i < messageWithEOM.length; i++) {
-        messageBits += messageWithEOM.charCodeAt(i).toString(2).padStart(8, '0');
-    }
-
-    if (messageBits.length > (data.length / 4) * 3) {
-        throw new Error("Message is too long for the image.");
-    }
-    
-    let bitIndex = 0;
-    for (let i = 0; i < data.length; i++) {
-        if ((i + 1) % 4 !== 0) { // Skip alpha channel
-            if (bitIndex < messageBits.length) {
-                data[i] = (data[i] & 0xFE) | parseInt(messageBits[bitIndex], 2);
-                bitIndex++;
-            } else {
-                data[i] = (data[i] & 0xFE); // Zero out LSB for the rest to avoid accidental data from previous encodes
-            }
-        }
-    }
-  };
-
   const handleEncode = async () => {
-    if (!imageFile || !message) {
+    if (!imageFile || !message || !canvasRef.current) {
       toast({ title: "Missing Information", description: "Please provide an image and a message to encode." });
       return;
     }
@@ -220,61 +199,39 @@ export default function ImageCloak() {
     setAiAnalysis(null);
     setEncodedImageURL(null);
 
-    try {
-        const canvas = canvasRef.current;
-        const ctx = canvas?.getContext('2d');
-        if (!canvas || !ctx) {
-            throw new Error("Canvas not ready");
-        }
-        
-        const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-        encodeMessageToData(imageData.data, message);
-        ctx.putImageData(imageData, 0, 0);
-
-        const encodedUrl = canvas.toDataURL(imageFile.type, 1.0);
-        setEncodedImageURL(encodedUrl);
-        setImagePreview(encodedUrl); // Update preview with encoded image
-
-        toast({
-            title: "Encoding Successful!",
-            description: "Your message has been hidden in the image.",
-        });
-        
-        // Get AI analysis on the original image for insights
-        const dataUrl = await toDataURL(imageFile);
-        setIsAiLoading(true);
-        analyzeImageAndMessage({ imageDataUri: dataUrl, message }).then(setAiAnalysis).catch(e => console.error("AI analysis failed", e)).finally(() => setIsAiLoading(false));
-
-    } catch (error) {
-      console.error(error);
-      toast({ variant: "destructive", title: "Encoding Error", description: String(error) });
-    } finally {
-      setIsProcessing(false);
+    const ctx = canvasRef.current.getContext('2d', { willReadFrequently: true });
+    if (!ctx) {
+        setIsProcessing(false);
+        return;
     }
+    const imageData = ctx.getImageData(0, 0, canvasRef.current.width, canvasRef.current.height);
+    encodeWorkerRef.current?.postMessage({
+        imageData,
+        message,
+        fileType: imageFile.type,
+    }, [imageData.data.buffer]);
+        
+    // Get AI analysis on the original image for insights
+    const dataUrl = await toDataURL(imageFile);
+    setIsAiLoading(true);
+    analyzeImageAndMessage({ imageDataUri: dataUrl, message }).then(setAiAnalysis).catch(e => console.error("AI analysis failed", e)).finally(() => setIsAiLoading(false));
   };
 
   const handleDecode = async () => {
-    if (!imageFile) {
+    if (!imageFile || !canvasRef.current) {
       toast({ title: "Missing Image", description: "Please provide an image to decode." });
       return;
     }
     setIsProcessing(true);
     setDecodedMessage(null);
-    try {
-        const canvas = canvasRef.current;
-        const ctx = canvas?.getContext('2d', { willReadFrequently: true });
-        if (!canvas || !ctx || !worker) {
-            throw new Error("Canvas or worker not ready");
-        }
-        const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-        // Pass only the raw data to the worker
-        postMessage({ imageData: imageData.data.buffer }, [imageData.data.buffer]);
-
-    } catch (e) {
-        console.error(e);
-        toast({ variant: "destructive", title: "Decoding Error", description: "An error occurred while preparing to decode." });
+    
+    const ctx = canvasRef.current.getContext('2d', { willReadFrequently: true });
+    if (!ctx) {
         setIsProcessing(false);
+        return;
     }
+    const imageData = ctx.getImageData(0, 0, canvasRef.current.width, canvasRef.current.height);
+    decodeWorkerRef.current?.postMessage({ imageData }, [imageData.data.buffer]);
   };
   
   const handleDownload = () => {
@@ -302,15 +259,15 @@ export default function ImageCloak() {
             className={cn(
               "relative border-2 border-dashed rounded-lg p-6 text-center transition-colors duration-300",
               isDragging ? "border-primary bg-primary/10" : "border-border hover:border-primary/50",
-               isLoading && "cursor-not-allowed opacity-50"
+               (isProcessing && !imagePreview) && "cursor-not-allowed opacity-50"
             )}
             onDragLeave={() => setIsDragging(false)}
             onDragOver={(e) => e.preventDefault()}
-            onDrop={isLoading ? undefined : handleDrop}
+            onDrop={(isProcessing && !imagePreview) ? undefined : handleDrop}
           >
             {imagePreview ? (
               <div className="relative aspect-video">
-                <Image src={imagePreview} alt="Uploaded preview" fill objectFit="contain" className="rounded-md"/>
+                <Image src={imagePreview} alt="Uploaded preview" fill style={{objectFit:"contain"}} className="rounded-md"/>
                 {isProcessing && 
                     <div className="absolute inset-0 bg-background/50 flex items-center justify-center">
                         <Loader2 className="h-8 w-8 animate-spin text-primary"/>
@@ -319,18 +276,18 @@ export default function ImageCloak() {
               </div>
             ) : (
               <div className="flex flex-col items-center justify-center space-y-4 h-60">
-                <UploadCloud className="w-16 h-16 text-muted-foreground" />
+                 {isProcessing ? <Loader2 className="h-8 w-8 animate-spin text-primary"/> :  <UploadCloud className="w-16 h-16 text-muted-foreground" />}
                 <p className="text-muted-foreground">Drag & drop an image here, or click to browse.</p>
               </div>
             )}
-             <Input ref={fileInputRef} type="file" accept="image/*" className="absolute inset-0 w-full h-full opacity-0 cursor-pointer" onChange={handleImageUpload} disabled={isLoading} />
+             <Input ref={fileInputRef} type="file" accept="image/png,image/jpeg" className="absolute inset-0 w-full h-full opacity-0 cursor-pointer" onChange={handleImageUpload} disabled={(isProcessing && !imagePreview)} />
           </div>
         </CardContent>
         {imagePreview && (
           <CardFooter>
-            <Button variant="outline" className="w-full" onClick={() => fileInputRef.current?.click()} disabled={isLoading}>
+            <Button variant="outline" className="w-full" onClick={resetState} disabled={isLoading}>
               <ImageIcon className="mr-2" />
-              Change Image
+              Clear Image
             </Button>
           </CardFooter>
         )}
@@ -379,7 +336,7 @@ export default function ImageCloak() {
                      <Alert>
                         <Lightbulb className="h-4 w-4 animate-pulse" />
                         <AlertTitle>Analyzing...</AlertTitle>
-                        <AlertDescription>AI is analyzing the best encoding settings...</AlertDescription>
+                        <AlertDescription>AI is suggesting the ideal message length...</AlertDescription>
                     </Alert>
                 )}
                 {aiAnalysis && (
@@ -452,4 +409,3 @@ export default function ImageCloak() {
     </div>
   );
 }
-

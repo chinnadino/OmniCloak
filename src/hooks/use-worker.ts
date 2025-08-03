@@ -2,16 +2,22 @@
 
 import { useState, useEffect, useRef } from 'react';
 
+type WorkerResult = {
+    data: any;
+    error: any;
+}
+
 export const useWorker = (scriptPath: string) => {
     const [result, setResult] = useState<any>(null);
     const [error, setError] = useState<any>(null);
+    const [loading, setLoading] = useState(false);
     const workerRef = useRef<Worker | null>(null);
 
     useEffect(() => {
         const worker = new Worker(scriptPath);
         workerRef.current = worker;
 
-        worker.onmessage = (event) => {
+        worker.onmessage = (event: MessageEvent<WorkerResult>) => {
             if (event.data.error) {
                 setError(event.data.error);
                 setResult(null);
@@ -19,11 +25,13 @@ export const useWorker = (scriptPath: string) => {
                 setResult(event.data);
                 setError(null);
             }
+            setLoading(false);
         };
 
         worker.onerror = (err) => {
             setError(err);
             setResult(null);
+            setLoading(false);
         };
 
         return () => {
@@ -31,15 +39,18 @@ export const useWorker = (scriptPath: string) => {
         };
     }, [scriptPath]);
 
-    const postMessage = (message: any) => {
+    const postMessage = (message: any, transfer?: Transferable[]) => {
         if (workerRef.current) {
             setResult(null);
             setError(null);
-            workerRef.current.postMessage(message);
+            setLoading(true);
+            if (transfer) {
+                workerRef.current.postMessage(message, transfer);
+            } else {
+                workerRef.current.postMessage(message);
+            }
         }
     };
 
-    return { worker: workerRef.current, postMessage, result, error };
+    return { postMessage, result, error, loading };
 };
-
-    
