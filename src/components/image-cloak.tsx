@@ -21,16 +21,20 @@ type AiAnalysis = {
   suggestedSettings: string;
 } | null;
 
+const END_OF_MESSAGE = "::EOM::";
+
 export default function ImageCloak() {
   const { toast } = useToast();
   const [activeTab, setActiveTab] = useState("encode");
   
   // Shared state
   const [imagePreview, setImagePreview] = useState<string | null>(null);
+  const [encodedImageURL, setEncodedImageURL] = useState<string | null>(null);
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
 
   // Encode state
   const [message, setMessage] = useState("");
@@ -50,6 +54,7 @@ export default function ImageCloak() {
 
   const resetState = () => {
     setImagePreview(null);
+    setEncodedImageURL(null);
     setImageFile(null);
     setMessage("");
     setMaxChars(0);
@@ -76,8 +81,29 @@ export default function ImageCloak() {
       const dataUrl = await toDataURL(file);
       setImagePreview(dataUrl);
 
-      const { maxCharacters } = await suggestMessageLength({ photoDataUri: dataUrl });
-      setMaxChars(maxCharacters);
+      const img = document.createElement('img');
+      img.onload = async () => {
+        const canvas = canvasRef.current;
+        if (canvas) {
+            canvas.width = img.width;
+            canvas.height = img.height;
+            const ctx = canvas.getContext('2d');
+            ctx?.drawImage(img, 0, 0);
+            const imageData = ctx?.getImageData(0, 0, canvas.width, canvas.height);
+            const capacity = imageData ? Math.floor((imageData.data.length / 4) * 3 / 8) - END_OF_MESSAGE.length : 0;
+            setMaxChars(capacity);
+
+            try {
+                const { maxCharacters } = await suggestMessageLength({ photoDataUri: dataUrl });
+                setMaxChars(maxCharacters);
+            } catch (error) {
+                console.error("AI analysis failed, using calculated max chars.", error);
+                setMaxChars(capacity > 0 ? capacity : 0);
+            }
+        }
+      };
+      img.src = dataUrl;
+
     } catch (error) {
       console.error(error);
       toast({
@@ -102,27 +128,98 @@ export default function ImageCloak() {
     handleFileSelect(e.dataTransfer.files?.[0] ?? null);
   };
 
+  const encodeMessageToData = (data: Uint8ClampedArray, message: string) => {
+    const messageWithEOM = message + END_OF_MESSAGE;
+    let messageBits = '';
+    for (let i = 0; i < messageWithEOM.length; i++) {
+        messageBits += messageWithEOM.charCodeAt(i).toString(2).padStart(8, '0');
+    }
+
+    if (messageBits.length > data.length) {
+        throw new Error("Message is too long for the image.");
+    }
+    
+    let bitIndex = 0;
+    for (let i = 0; i < data.length; i++) {
+        if (i % 4 !== 3) { // Skip alpha channel
+            if (bitIndex < messageBits.length) {
+                data[i] = (data[i] & 0xFE) | parseInt(messageBits[bitIndex], 2);
+                bitIndex++;
+            } else {
+                data[i] = (data[i] & 0xFE); // Zero out LSB for the rest
+            }
+        }
+    }
+  };
+
   const handleEncode = async () => {
     if (!imageFile || !message) {
       toast({ title: "Missing Information", description: "Please provide an image and a message to encode." });
       return;
     }
+    if (message.length > maxChars) {
+      toast({ variant: "destructive", title: "Message too long", description: `The message exceeds the capacity of this image. Max: ${maxChars} chars.` });
+      return;
+    }
+
     setIsLoading(true);
     setAiAnalysis(null);
+    setEncodedImageURL(null);
+
     try {
-      const dataUrl = await toDataURL(imageFile);
-      const result = await analyzeImageAndMessage({ imageDataUri: dataUrl, message });
-      setAiAnalysis(result);
-      toast({
-        title: "Encoding Successful!",
-        description: "Your message has been simulated to be hidden in the image.",
-      });
+        const canvas = canvasRef.current;
+        const ctx = canvas?.getContext('2d');
+        if (!canvas || !ctx) {
+            throw new Error("Canvas not ready");
+        }
+        
+        const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        encodeMessageToData(imageData.data, message);
+        ctx.putImageData(imageData, 0, 0);
+
+        const encodedUrl = canvas.toDataURL(imageFile.type, 1.0);
+        setEncodedImageURL(encodedUrl);
+        setImagePreview(encodedUrl); // Update preview with encoded image
+
+        toast({
+            title: "Encoding Successful!",
+            description: "Your message has been hidden in the image.",
+        });
+        
+        // Optional: Get AI analysis on the original image
+        const dataUrl = await toDataURL(imageFile);
+        analyzeImageAndMessage({ imageDataUri: dataUrl, message }).then(setAiAnalysis).catch(e => console.error("AI analysis failed", e));
+
     } catch (error) {
       console.error(error);
-      toast({ variant: "destructive", title: "Encoding Error", description: "The AI analysis for encoding failed." });
+      toast({ variant: "destructive", title: "Encoding Error", description: String(error) });
     } finally {
       setIsLoading(false);
     }
+  };
+
+  const decodeMessageFromData = (data: Uint8ClampedArray): string | null => {
+    let binaryString = "";
+    for (let i = 0; i < data.length; i++) {
+        if (i % 4 !== 3) { // Skip alpha channel
+            binaryString += (data[i] & 1);
+        }
+    }
+
+    let message = "";
+    for (let i = 0; i < binaryString.length; i += 8) {
+        const byte = binaryString.slice(i, i + 8);
+        if (byte.length === 8) {
+            const charCode = parseInt(byte, 2);
+            message += String.fromCharCode(charCode);
+        }
+        
+        const eomIndex = message.indexOf(END_OF_MESSAGE);
+        if (eomIndex !== -1) {
+            return message.substring(0, eomIndex);
+        }
+    }
+    return null; // EOM not found
   };
 
   const handleDecode = async () => {
@@ -132,18 +229,35 @@ export default function ImageCloak() {
     }
     setIsLoading(true);
     setDecodedMessage(null);
-    // Simulate decoding process
-    setTimeout(() => {
-      setDecodedMessage("This is a secret message hidden inside the image. In a real application, this would be extracted from the image data.");
+    try {
+        const canvas = canvasRef.current;
+        const ctx = canvas?.getContext('2d', { willReadFrequently: true });
+        if (!canvas || !ctx) {
+            throw new Error("Canvas not ready");
+        }
+
+        const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        const extractedMessage = decodeMessageFromData(imageData.data);
+
+        if (extractedMessage) {
+            setDecodedMessage(extractedMessage);
+            toast({ title: "Decoding Successful!", description: "A secret message was found." });
+        } else {
+            setDecodedMessage("");
+            toast({ variant: "destructive", title: "No Message Found", description: "Could not find a hidden message in this image." });
+        }
+    } catch (error) {
+        console.error(error);
+        toast({ variant: "destructive", title: "Decoding Error", description: "An error occurred while decoding." });
+    } finally {
       setIsLoading(false);
-      toast({ title: "Decoding Successful!", description: "A secret message was found." });
-    }, 1500);
+    }
   };
   
   const handleDownload = () => {
-    if (!imagePreview || !imageFile) return;
+    if (!encodedImageURL || !imageFile) return;
     const link = document.createElement('a');
-    link.href = imagePreview;
+    link.href = encodedImageURL;
     link.download = `encoded-${imageFile.name}`;
     document.body.appendChild(link);
     link.click();
@@ -152,6 +266,7 @@ export default function ImageCloak() {
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-5 gap-8">
+      <canvas ref={canvasRef} className="hidden" />
       <Card className="lg:col-span-2 h-fit" onDragEnter={() => setIsDragging(true)}>
         <CardHeader>
           <CardTitle>Your Image</CardTitle>
@@ -245,7 +360,7 @@ export default function ImageCloak() {
                   {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                   Encode Message
                 </Button>
-                 {aiAnalysis && (
+                 {encodedImageURL && (
                     <Button onClick={handleDownload} variant="accent" className="w-full bg-accent text-accent-foreground hover:bg-accent/90">
                         <Download className="mr-2 h-4 w-4"/>
                         Download Image
@@ -261,7 +376,7 @@ export default function ImageCloak() {
                     <CardDescription>Extract a hidden message from the uploaded image.</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
-                    {decodedMessage ? (
+                    {decodedMessage !== null ? (
                          <div className="space-y-2">
                             <Label htmlFor="decoded-message">Extracted Message</Label>
                             <Textarea
@@ -269,6 +384,7 @@ export default function ImageCloak() {
                                 value={decodedMessage}
                                 readOnly
                                 rows={6}
+                                placeholder={!decodedMessage ? "No message found." : ""}
                                 className="bg-muted"
                             />
                         </div>
