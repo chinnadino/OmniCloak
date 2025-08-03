@@ -52,16 +52,24 @@ export default function ImageCloak() {
       reader.readAsDataURL(file);
     });
 
-  const resetState = () => {
-    setImagePreview(null);
-    setEncodedImageURL(null);
-    setImageFile(null);
+  const resetState = (tabChange = false) => {
+    if (!tabChange) {
+      setImagePreview(null);
+      setImageFile(null);
+      setEncodedImageURL(null);
+    }
     setMessage("");
     setMaxChars(0);
     setAiAnalysis(null);
     setDecodedMessage(null);
     setIsLoading(false);
   };
+  
+  const handleTabChange = (value: string) => {
+    if (isLoading) return;
+    setActiveTab(value);
+    resetState(true);
+  }
 
   const handleFileSelect = async (file: File | null) => {
     if (!file || !file.type.startsWith("image/")) {
@@ -88,17 +96,20 @@ export default function ImageCloak() {
             canvas.width = img.width;
             canvas.height = img.height;
             const ctx = canvas.getContext('2d');
-            ctx?.drawImage(img, 0, 0);
-            const imageData = ctx?.getImageData(0, 0, canvas.width, canvas.height);
-            const capacity = imageData ? Math.floor((imageData.data.length / 4) * 3 / 8) - END_OF_MESSAGE.length : 0;
-            setMaxChars(capacity);
-
-            try {
-                const { maxCharacters } = await suggestMessageLength({ photoDataUri: dataUrl });
-                setMaxChars(maxCharacters);
-            } catch (error) {
-                console.error("AI analysis failed, using calculated max chars.", error);
-                setMaxChars(capacity > 0 ? capacity : 0);
+            if (!ctx) return;
+            ctx.drawImage(img, 0, 0);
+            
+            if (activeTab === 'encode') {
+              const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+              const capacity = imageData ? Math.floor((imageData.data.length / 4) * 3 / 8) - END_OF_MESSAGE.length : 0;
+              
+              try {
+                  const { maxCharacters } = await suggestMessageLength({ photoDataUri: dataUrl });
+                  setMaxChars(maxCharacters);
+              } catch (error) {
+                  console.error("AI analysis failed, using calculated max chars.", error);
+                  setMaxChars(capacity > 0 ? capacity : 0);
+              }
             }
         }
       };
@@ -141,7 +152,7 @@ export default function ImageCloak() {
     
     let bitIndex = 0;
     for (let i = 0; i < data.length; i++) {
-        if (i % 4 !== 3) { // Skip alpha channel
+        if ((i + 1) % 4 !== 0) { // Skip alpha channel
             if (bitIndex < messageBits.length) {
                 data[i] = (data[i] & 0xFE) | parseInt(messageBits[bitIndex], 2);
                 bitIndex++;
@@ -201,7 +212,7 @@ export default function ImageCloak() {
   const decodeMessageFromData = (data: Uint8ClampedArray): string | null => {
     let binaryString = "";
     for (let i = 0; i < data.length; i++) {
-        if (i % 4 !== 3) { // Skip alpha channel
+        if ((i + 1) % 4 !== 0) { // Skip alpha channel
             binaryString += (data[i] & 1);
         }
     }
@@ -243,7 +254,7 @@ export default function ImageCloak() {
             setDecodedMessage(extractedMessage);
             toast({ title: "Decoding Successful!", description: "A secret message was found." });
         } else {
-            setDecodedMessage("");
+            setDecodedMessage(""); // Set to empty string to indicate an attempt was made
             toast({ variant: "destructive", title: "No Message Found", description: "Could not find a hidden message in this image." });
         }
     } catch (error) {
@@ -306,7 +317,7 @@ export default function ImageCloak() {
       </Card>
 
       <div className="lg:col-span-3">
-        <Tabs value={activeTab} onValueChange={(v) => { if(!isLoading) setActiveTab(v)}} className="w-full">
+        <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full">
           <TabsList className="grid w-full grid-cols-2">
             <TabsTrigger value="encode" disabled={!imagePreview}>
               <Lock className="mr-2 h-4 w-4"/> Encode
