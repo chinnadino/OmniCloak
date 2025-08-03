@@ -14,7 +14,8 @@ import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { Download, Image as ImageIcon, Key, Lightbulb, Loader2, Lock, UploadCloud } from "lucide-react";
 import Image from "next/image";
-import { useRef, useState, type ChangeEvent, type DragEvent } from "react";
+import { useRef, useState, type ChangeEvent, type DragEvent, useEffect } from "react";
+import { useWorker } from "@/hooks/use-worker";
 
 type AiAnalysis = {
   maxCharacters: number;
@@ -43,6 +44,30 @@ export default function ImageCloak() {
 
   // Decode state
   const [decodedMessage, setDecodedMessage] = useState<string | null>(null);
+  
+  const { worker, postMessage, result, error } = useWorker('/decode-worker.js');
+  
+  useEffect(() => {
+    if (result) {
+        if (result.message) {
+            setDecodedMessage(result.message);
+            toast({ title: "Decoding Successful!", description: "A secret message was found." });
+        } else {
+            setDecodedMessage(""); // Indicate attempt was made
+            toast({ variant: "destructive", title: "No Message Found", description: "Could not find a hidden message in this image." });
+        }
+        setIsLoading(false);
+    }
+  }, [result, toast]);
+
+  useEffect(() => {
+      if (error) {
+          console.error(error);
+          toast({ variant: "destructive", title: "Decoding Error", description: "An error occurred while decoding." });
+          setIsLoading(false);
+      }
+  }, [error, toast]);
+
 
   const toDataURL = (file: File): Promise<string> =>
     new Promise((resolve, reject) => {
@@ -209,30 +234,6 @@ export default function ImageCloak() {
     }
   };
 
-  const decodeMessageFromData = (data: Uint8ClampedArray): string | null => {
-    let binaryString = "";
-    for (let i = 0; i < data.length; i++) {
-        if ((i + 1) % 4 !== 0) { // Skip alpha channel
-            binaryString += (data[i] & 1);
-        }
-    }
-
-    let message = "";
-    for (let i = 0; i < binaryString.length; i += 8) {
-        const byte = binaryString.slice(i, i + 8);
-        if (byte.length === 8) {
-            const charCode = parseInt(byte, 2);
-            message += String.fromCharCode(charCode);
-        }
-        
-        const eomIndex = message.indexOf(END_OF_MESSAGE);
-        if (eomIndex !== -1) {
-            return message.substring(0, eomIndex);
-        }
-    }
-    return null; // EOM not found
-  };
-
   const handleDecode = async () => {
     if (!imageFile) {
       toast({ title: "Missing Image", description: "Please provide an image to decode." });
@@ -243,25 +244,16 @@ export default function ImageCloak() {
     try {
         const canvas = canvasRef.current;
         const ctx = canvas?.getContext('2d', { willReadFrequently: true });
-        if (!canvas || !ctx) {
-            throw new Error("Canvas not ready");
+        if (!canvas || !ctx || !worker) {
+            throw new Error("Canvas or worker not ready");
         }
-
         const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-        const extractedMessage = decodeMessageFromData(imageData.data);
+        postMessage({ imageData });
 
-        if (extractedMessage) {
-            setDecodedMessage(extractedMessage);
-            toast({ title: "Decoding Successful!", description: "A secret message was found." });
-        } else {
-            setDecodedMessage(""); // Set to empty string to indicate an attempt was made
-            toast({ variant: "destructive", title: "No Message Found", description: "Could not find a hidden message in this image." });
-        }
-    } catch (error) {
-        console.error(error);
-        toast({ variant: "destructive", title: "Decoding Error", description: "An error occurred while decoding." });
-    } finally {
-      setIsLoading(false);
+    } catch (e) {
+        console.error(e);
+        toast({ variant: "destructive", title: "Decoding Error", description: "An error occurred while preparing to decode." });
+        setIsLoading(false);
     }
   };
   
@@ -418,3 +410,5 @@ export default function ImageCloak() {
     </div>
   );
 }
+
+    
