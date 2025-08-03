@@ -41,7 +41,7 @@ export default function LoginPage() {
           </Button>
           <p className="text-xs text-center text-muted-foreground">
             Don&apos;t have an account?{' '}
-            <Link href="#" className="font-semibold underline hover:text-primary">
+            <Link href="/signup" className="font-semibold underline hover:text-primary">
               Sign up
             </Link>
           </p>
