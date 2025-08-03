@@ -1,5 +1,5 @@
 import ImageCloak from "@/components/image-cloak";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { LogOut } from "lucide-react";
 import Link from "next/link";
@@ -16,7 +16,6 @@ export default function AppPage() {
           </div>
           <div className="flex flex-1 items-center justify-end space-x-4">
             <Avatar>
-              <AvatarImage src="https://placehold.co/40x40.png" alt="User Avatar" data-ai-hint="avatar user" />
               <AvatarFallback>U</AvatarFallback>
             </Avatar>
             <Button variant="ghost" size="icon" asChild>
