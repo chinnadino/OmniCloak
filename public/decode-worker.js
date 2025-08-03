@@ -1,33 +1,42 @@
-// public/decode-worker.js
 self.onmessage = (event) => {
-    const { imageData } = event.data;
-    const data = new Uint8ClampedArray(imageData.data.buffer);
-    const END_OF_MESSAGE = "::EOM::";
-
     try {
-        let messageBits = "";
-        for (let i = 0; i < data.length; i++) {
-            if ((i + 1) % 4 !== 0) { // Skip alpha channel
-                messageBits += (data[i] & 1);
+        const imageData = event.data.imageData;
+        const data = imageData.data;
+        const END_OF_MESSAGE = "::EOM::";
+        let messageBits = [];
+
+        for (let i = 0; i < data.length; i += 4) {
+            // Check for the alpha channel, skip if it's fully transparent
+            if (data[i + 3] < 255) {
+                continue;
             }
+            // Extract the last bit from each color channel
+            messageBits.push(data[i] & 1);
+            messageBits.push(data[i + 1] & 1);
+            messageBits.push(data[i + 2] & 1);
         }
 
-        let decodedMessage = "";
+        // Convert bits to characters
+        let message = "";
         for (let i = 0; i < messageBits.length; i += 8) {
-            const byte = messageBits.slice(i, i + 8);
-            if (byte.length < 8) break; // In case of incomplete byte
-            
-            decodedMessage += String.fromCharCode(parseInt(byte, 2));
+            if (i + 8 > messageBits.length) break;
 
-            if (decodedMessage.endsWith(END_OF_MESSAGE)) {
-                self.postMessage({ message: decodedMessage.slice(0, -END_OF_MESSAGE.length) });
+            const byteBits = messageBits.slice(i, i + 8);
+            const byte = byteBits.reduce((acc, bit) => (acc << 1) | bit, 0);
+            message += String.fromCharCode(byte);
+
+            // Check for end-of-message marker
+            if (message.endsWith(END_OF_MESSAGE)) {
+                message = message.slice(0, -END_OF_MESSAGE.length);
+                self.postMessage({ message });
                 return;
             }
         }
-
-        // If EOM marker is not found
+        
+        // If loop finishes and no marker was found
         self.postMessage({ message: null });
-    } catch(e) {
+        
+    } catch (e) {
         self.postMessage({ error: e.message });
     }
 };

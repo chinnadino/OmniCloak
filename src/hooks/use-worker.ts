@@ -17,9 +17,9 @@ export const useWorker = (scriptPath: string) => {
         const worker = new Worker(scriptPath);
         workerRef.current = worker;
 
-        worker.onmessage = (event: MessageEvent<WorkerResult>) => {
+        worker.onmessage = (event: MessageEvent<any>) => {
             if (event.data.error) {
-                setError(event.data.error);
+                setError(new Error(event.data.error));
                 setResult(null);
             } else {
                 setResult(event.data);
