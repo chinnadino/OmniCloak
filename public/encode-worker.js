@@ -1,59 +1,31 @@
 // public/encode-worker.js
-
-const EOM = '::EOM::';
-
-// Function to convert a string to its binary representation
-function messageToBinary(message) {
-  let binary = '';
-  for (let i = 0; i < message.length; i++) {
-    const charCode = message.charCodeAt(i).toString(2);
-    binary += '0'.repeat(8 - charCode.length) + charCode;
-  }
-  return binary;
-}
-
-self.onmessage = function (e) {
-  try {
-    const { imageData, message, fileType } = e.data;
+self.onmessage = function (event) {
+    const { imageData, message } = event.data;
     const data = imageData.data;
-    
-    const binaryMessage = messageToBinary(message + EOM);
+    const msg = message + '::EOM::';
 
-    if (binaryMessage.length > (data.length / 4) * 3) {
-      throw new Error('Message is too long for this image.');
+    if (msg.length * 8 > data.length * 3 / 4) {
+        self.postMessage({ error: 'Message is too long for this image.' });
+        return;
     }
 
-    let charIndex = 0;
-    for (let i = 0; i < data.length; i++) {
-      if ((i + 1) % 4 === 0) { // Skip alpha channel
-        continue;
-      }
-      
-      if (charIndex < binaryMessage.length) {
-        // Clear the least significant bit
-        const originalValue = data[i];
-        const bit = parseInt(binaryMessage[charIndex], 2);
-        data[i] = (originalValue & 254) | bit;
-        charIndex++;
-      } else {
-        break; // Stop when the whole message is encoded
-      }
-    }
-    
-    // Convert the modified ImageData to a Data URL
-    const canvas = new OffscreenCanvas(imageData.width, imageData.height);
-    const ctx = canvas.getContext('2d');
-    ctx.putImageData(imageData, 0, 0);
-    
-    canvas.convertToBlob({ type: fileType }).then(blob => {
-        const reader = new FileReader();
-        reader.onload = function(event) {
-            self.postMessage({ encodedUrl: event.target.result });
-        };
-        reader.readAsDataURL(blob);
-    });
+    let bitIndex = 0;
+    for (let i = 0; i < msg.length; i++) {
+        const charCode = msg.charCodeAt(i);
+        for (let j = 0; j < 8; j++) {
+            const bit = (charCode >> (7 - j)) & 1;
+            
+            // Correctly set the LSB
+            data[bitIndex] = (data[bitIndex] & 0xFE) | bit;
 
-  } catch (error) {
-    self.postMessage({ error: error.message });
-  }
+            // Move to the next available color channel (skip alpha)
+            if ((bitIndex + 1) % 4 === 3) {
+                bitIndex += 2; // Skip alpha and move to next R
+            } else {
+                bitIndex++; // Move to next channel (G or B)
+            }
+        }
+    }
+
+    self.postMessage({ encodedImageData: imageData }, [imageData.data.buffer]);
 };
