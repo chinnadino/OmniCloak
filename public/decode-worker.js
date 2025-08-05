@@ -1,52 +1,53 @@
-self.onmessage = function (event) {
-    const { imageData } = event.data;
-    const data = imageData.data;
+self.onmessage = (e) => {
+  const { imageData } = e.data;
+  const data = imageData.data;
+  
+  const lengthHeaderBitLength = 32;
+  const bitsPerChar = 16;
 
-    let binaryLength = '';
-    // Read the first 32 bits to get the message length
-    for (let i = 0; i < 32; i++) {
-        const pixelIndex = i * 4;
-        if(pixelIndex + 2 >= data.length) {
-            postMessage({ message: null, error: 'Image is too small to contain a message.' });
-            return;
-        }
-        binaryLength += data[pixelIndex + 2] & 1;
-    }
+  // Check if image has enough data for even the length header
+  if (data.length < lengthHeaderBitLength * 4) {
+      self.postMessage({ error: 'Image data is corrupted or incomplete.' });
+      return;
+  }
+  
+  // 1. Decode the length of the message
+  let lengthBinary = '';
+  let dataIndex = 0;
+  for (let i = 0; i < lengthHeaderBitLength; i++) {
+    lengthBinary += (data[dataIndex + 2] & 1);
+    dataIndex += 4;
+  }
+  const messageBitLength = parseInt(lengthBinary, 2);
 
-    const messageLengthInBits = parseInt(binaryLength, 2);
+  // Safety check: if decoded length is nonsensical or too large for the image
+  if (isNaN(messageBitLength) || messageBitLength <= 0 || (lengthHeaderBitLength + messageBitLength) > data.length / 4) {
+      self.postMessage({ message: '' }); // Or post an error
+      return;
+  }
+  
+  // 2. Decode the message itself
+  let binaryMessage = '';
+  for (let i = 0; i < messageBitLength; i++) {
+    if (dataIndex >= data.length) {
+       self.postMessage({ error: 'Image data is corrupted or incomplete.' });
+       return;
+    }
+    binaryMessage += (data[dataIndex + 2] & 1);
+    dataIndex += 4;
+  }
+  
+  // 3. Convert binary string back to characters
+  let message = '';
+  for (let i = 0; i < binaryMessage.length; i += bitsPerChar) {
+    const charBinary = binaryMessage.substring(i, i + bitsPerChar);
+    const charCode = parseInt(charBinary, 2);
+    message += String.fromCharCode(charCode);
+  }
 
-    if (isNaN(messageLengthInBits) || messageLengthInBits <= 0) {
-        postMessage({ message: "" }); // No message found
-        return;
-    }
-    
-    // 32 bits for length + message bits
-    const totalBits = 32 + messageLengthInBits;
-    if (totalBits > data.length * 4) {
-        postMessage({ message: null, error: 'Image data is corrupted or incomplete.' });
-        return;
-    }
-
-    let binaryMessage = '';
-    // Start reading after the 32-bit length prefix
-    for (let i = 32; i < totalBits; i++) {
-         const pixelIndex = i * 4;
-         binaryMessage += data[pixelIndex + 2] & 1;
-    }
-
-    let message = '';
-    // Chars are 16 bits long
-    for (let i = 0; i < binaryMessage.length; i += 16) {
-        const binaryChar = binaryMessage.substring(i, i + 16);
-        if (binaryChar.length === 16) {
-            const charCode = parseInt(binaryChar, 2);
-            message += String.fromCharCode(charCode);
-        }
-    }
-    
-    if (message) {
-        postMessage({ message });
-    } else {
-        postMessage({ message: "" }); // No valid message decoded
-    }
+  if (message) {
+    self.postMessage({ message });
+  } else {
+    self.postMessage({ message: '' }); // No message found
+  }
 };
