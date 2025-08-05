@@ -1,34 +1,41 @@
 // public/decode-worker.js
-self.onmessage = function (event) {
-    const { imageData } = event.data;
-    const data = imageData.data;
-    const eom = '::EOM::';
-    let decodedMessage = '';
-    let charCode = 0;
-    let bitCount = 0;
 
-    for (let i = 0; i < data.length; i++) {
-        // Skip alpha channel
-        if ((i + 1) % 4 === 0) {
-            continue;
-        }
+const EOM_MARKER = "::EOM::";
 
-        const lsb = data[i] & 1;
-        charCode = (charCode << 1) | lsb;
-        bitCount++;
-
-        if (bitCount === 8) {
-            decodedMessage += String.fromCharCode(charCode);
-            bitCount = 0;
-            charCode = 0;
-
-            if (decodedMessage.endsWith(eom)) {
-                self.postMessage({ message: decodedMessage.slice(0, -eom.length) });
-                return;
-            }
+function fromBinary(binary) {
+    let str = '';
+    for (let i = 0; i < binary.length; i += 8) {
+        const byte = binary.slice(i, i + 8);
+        if (byte.length === 8) {
+            str += String.fromCharCode(parseInt(byte, 2));
         }
     }
+    return str;
+}
 
-    // If loop finishes and no EOM found
-    self.postMessage({ message: null });
+
+self.onmessage = function(event) {
+    try {
+        const { imageData } = event.data;
+        const data = imageData.data;
+        let binaryMessage = '';
+
+        for (let i = 0; i < data.length; i++) {
+             if ((i + 1) % 4 !== 0) { // Skip alpha channel
+                binaryMessage += (data[i] & 1).toString();
+             }
+        }
+        
+        const decodedText = fromBinary(binaryMessage);
+        const eomIndex = decodedText.indexOf(EOM_MARKER);
+
+        if (eomIndex !== -1) {
+            const message = decodedText.substring(0, eomIndex);
+            self.postMessage({ message });
+        } else {
+            self.postMessage({ message: null }); // No message found
+        }
+    } catch (e) {
+        self.postMessage({ error: e.message });
+    }
 };

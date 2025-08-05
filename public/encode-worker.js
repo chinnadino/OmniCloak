@@ -1,31 +1,55 @@
 // public/encode-worker.js
-self.onmessage = function (event) {
-    const { imageData, message } = event.data;
-    const data = imageData.data;
-    const msg = message + '::EOM::';
 
-    if (msg.length * 8 > data.length * 3 / 4) {
-        self.postMessage({ error: 'Message is too long for this image.' });
-        return;
+const EOM_MARKER = "::EOM::";
+
+function toBinary(str) {
+    let binary = '';
+    for (let i = 0; i < str.length; i++) {
+        let charCode = str.charCodeAt(i).toString(2);
+        binary += '0'.repeat(8 - charCode.length) + charCode;
     }
+    return binary;
+}
 
-    let bitIndex = 0;
-    for (let i = 0; i < msg.length; i++) {
-        const charCode = msg.charCodeAt(i);
-        for (let j = 0; j < 8; j++) {
-            const bit = (charCode >> (7 - j)) & 1;
-            
-            // Correctly set the LSB
-            data[bitIndex] = (data[bitIndex] & 0xFE) | bit;
+self.onmessage = function(event) {
+    try {
+        const { imageData, message, fileType } = event.data;
+        const data = imageData.data;
+        const binaryMessage = toBinary(message + EOM_MARKER);
 
-            // Move to the next available color channel (skip alpha)
-            if ((bitIndex + 1) % 4 === 3) {
-                bitIndex += 2; // Skip alpha and move to next R
-            } else {
-                bitIndex++; // Move to next channel (G or B)
-            }
+        if (binaryMessage.length > data.length / 4 * 3) {
+            throw new Error("Message is too long for this image.");
         }
-    }
 
-    self.postMessage({ encodedImageData: imageData }, [imageData.data.buffer]);
+        let dataIndex = 0;
+        for (let i = 0; i < binaryMessage.length; i++) {
+            // Find the next available color channel (skip alpha)
+            while ((dataIndex + 1) % 4 === 0) {
+                dataIndex++;
+            }
+
+            // Clear the least significant bit of the current color channel
+            data[dataIndex] &= 0xFE; 
+            
+            // Set the least significant bit to the message bit
+            data[dataIndex] |= parseInt(binaryMessage[i], 2);
+            
+            dataIndex++;
+        }
+
+        const canvas = new OffscreenCanvas(imageData.width, imageData.height);
+        const ctx = canvas.getContext('2d');
+        ctx.putImageData(imageData, 0, 0);
+
+        canvas.convertToBlob({ type: fileType }).then(blob => {
+            const reader = new FileReader();
+            reader.onload = () => {
+                self.postMessage({ encodedUrl: reader.result });
+            };
+            reader.readAsDataURL(blob);
+        });
+
+    } catch (e) {
+        self.postMessage({ error: e.message });
+    }
 };
