@@ -50,14 +50,15 @@ export default function ImageCloak() {
   // Effect to handle encoding results
   useEffect(() => {
     if (encodeResult) {
-      const { imageData, fileType } = encodeResult;
+      const { imageData } = encodeResult;
       const tempCanvas = document.createElement('canvas');
       tempCanvas.width = imageData.width;
       tempCanvas.height = imageData.height;
       const tempCtx = tempCanvas.getContext('2d');
       if (tempCtx) {
         tempCtx.putImageData(imageData, 0, 0);
-        const url = tempCanvas.toDataURL(fileType);
+        // Always use PNG for the output to ensure lossless storage of LSB data
+        const url = tempCanvas.toDataURL('image/png');
         setEncodedUrl(url);
         setImagePreview(url);
         toast({
@@ -138,6 +139,7 @@ export default function ImageCloak() {
       if (canvas) {
           canvas.width = img.width;
           canvas.height = img.height;
+          // Use willReadFrequently for performance
           const ctx = canvas.getContext('2d', { willReadFrequently: true });
           if (!ctx) return;
           ctx.drawImage(img, 0, 0);
@@ -145,18 +147,21 @@ export default function ImageCloak() {
           if (activeTab === 'encode') {
             setIsAiLoading(true);
             try {
+                // Calculation is a fallback, AI is preferred
                 const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-                // 32 bits for length, 16 bits per character
-                const capacity = Math.floor((imageData.data.length / 4 - 32) / 16);
-                setMaxChars(capacity > 0 ? capacity : 0);
-
+                const capacity = Math.floor((imageData.data.length / 4 * 3) / 8); // 3 bits per pixel (in R,G,B), 8 bits per char
+                
                 const dataUrl = await toDataURL(file);
                 const { maxCharacters } = await suggestMessageLength({ photoDataUri: dataUrl });
-                if (maxCharacters < capacity) {
-                  setMaxChars(maxCharacters);
-                }
+                
+                // Use the more conservative estimate between calculation and AI
+                setMaxChars(Math.min(capacity, maxCharacters));
+
             } catch (error) {
                 console.error("AI analysis failed, falling back to calculation", error);
+                const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                const capacity = Math.floor((imageData.data.length / 4 * 3) / 8);
+                setMaxChars(capacity > 0 ? capacity : 0);
             } finally {
                 setIsAiLoading(false);
             }
@@ -208,7 +213,6 @@ export default function ImageCloak() {
     postEncode({
         imageData,
         message,
-        fileType: imageFile.type,
     }, [imageData.data.buffer]);
         
     // Get AI analysis on the original image for insights
@@ -237,7 +241,9 @@ export default function ImageCloak() {
     if (!encodedUrl || !imageFile) return;
     const link = document.createElement('a');
     link.href = encodedUrl;
-    link.download = `encoded-${imageFile.name}`;
+    // Strip original extension and force .png
+    const name = imageFile.name.substring(0, imageFile.name.lastIndexOf('.')) || imageFile.name;
+    link.download = `encoded-${name}.png`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -408,3 +414,5 @@ export default function ImageCloak() {
     </div>
   );
 }
+
+    

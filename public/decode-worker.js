@@ -1,53 +1,75 @@
-self.onmessage = (e) => {
-  const { imageData } = e.data;
-  const data = imageData.data;
-  
-  const lengthHeaderBitLength = 32;
-  const bitsPerChar = 16;
+// public/decode-worker.js
+self.onmessage = (event) => {
+    try {
+        const { imageData } = event.data;
+        if (!imageData) {
+            throw new Error('Invalid data received by worker.');
+        }
 
-  // Check if image has enough data for even the length header
-  if (data.length < lengthHeaderBitLength * 4) {
-      self.postMessage({ error: 'Image data is corrupted or incomplete.' });
-      return;
-  }
-  
-  // 1. Decode the length of the message
-  let lengthBinary = '';
-  let dataIndex = 0;
-  for (let i = 0; i < lengthHeaderBitLength; i++) {
-    lengthBinary += (data[dataIndex + 2] & 1);
-    dataIndex += 4;
-  }
-  const messageBitLength = parseInt(lengthBinary, 2);
+        const data = imageData.data;
 
-  // Safety check: if decoded length is nonsensical or too large for the image
-  if (isNaN(messageBitLength) || messageBitLength <= 0 || (lengthHeaderBitLength + messageBitLength) > data.length / 4) {
-      self.postMessage({ message: '' }); // Or post an error
-      return;
-  }
-  
-  // 2. Decode the message itself
-  let binaryMessage = '';
-  for (let i = 0; i < messageBitLength; i++) {
-    if (dataIndex >= data.length) {
-       self.postMessage({ error: 'Image data is corrupted or incomplete.' });
-       return;
+        // 1. Read the message length (first 32 bits)
+        let msgLenBin = "";
+        let dataIndex = 0;
+
+        const lengthBits = 32;
+        const capacity = Math.floor(data.length / 4 * 3);
+
+        if (capacity < lengthBits) {
+             throw new Error("Image is too small to contain any message.");
+        }
+
+        for (let i = 0; i < lengthBits; i++) {
+             // Skip alpha channel
+            if ((dataIndex + 1) % 4 === 0) {
+                dataIndex++;
+            }
+            if (dataIndex >= data.length) {
+                throw new Error("Corrupted data: unexpected end of image while reading message length.");
+            }
+            msgLenBin += (data[dataIndex] & 1).toString();
+            dataIndex++;
+        }
+        
+        const msgLen = parseInt(msgLenBin, 2);
+
+        if (isNaN(msgLen) || msgLen <= 0) {
+            self.postMessage({ message: "" }); // No message found or invalid length
+            return;
+        }
+
+        if (capacity < lengthBits + msgLen) {
+            throw new Error(`Corrupted data: declared message length (${msgLen} bits) exceeds image capacity (${capacity} bits).`);
+        }
+
+        // 2. Read the message
+        let msgBin = "";
+        for (let i = 0; i < msgLen; i++) {
+            // Skip alpha channel
+            if ((dataIndex + 1) % 4 === 0) {
+                dataIndex++;
+            }
+            if (dataIndex >= data.length) {
+                throw new Error("Corrupted data: unexpected end of image while reading message body.");
+            }
+            msgBin += (data[dataIndex] & 1).toString();
+            dataIndex++;
+        }
+
+        // Convert binary string to characters
+        let message = "";
+        for (let i = 0; i < msgBin.length; i += 8) {
+            const byte = msgBin.slice(i, i + 8);
+            if (byte.length === 8) {
+                message += String.fromCharCode(parseInt(byte, 2));
+            }
+        }
+        
+        self.postMessage({ message });
+
+    } catch (error) {
+        self.postMessage({ error: error.message });
     }
-    binaryMessage += (data[dataIndex + 2] & 1);
-    dataIndex += 4;
-  }
-  
-  // 3. Convert binary string back to characters
-  let message = '';
-  for (let i = 0; i < binaryMessage.length; i += bitsPerChar) {
-    const charBinary = binaryMessage.substring(i, i + bitsPerChar);
-    const charCode = parseInt(charBinary, 2);
-    message += String.fromCharCode(charCode);
-  }
-
-  if (message) {
-    self.postMessage({ message });
-  } else {
-    self.postMessage({ message: '' }); // No message found
-  }
 };
+
+    

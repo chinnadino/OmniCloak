@@ -1,50 +1,42 @@
-self.onmessage = (e) => {
-  const { imageData, message } = e.data;
-  const data = imageData.data;
+// public/encode-worker.js
+self.onmessage = (event) => {
+    try {
+        const { imageData, message } = event.data;
+        if (!imageData || typeof message === 'undefined') {
+            throw new Error('Invalid data received by worker.');
+        }
 
-  // Each character is 16 bits (2 bytes)
-  const bitsPerChar = 16;
-  const messageBitLength = message.length * bitsPerChar;
-  
-  // We need 32 bits to store the length of the message
-  const lengthHeaderBitLength = 32;
-  const totalBitsNeeded = lengthHeaderBitLength + messageBitLength;
+        const data = imageData.data;
+        const msgBin = message.split('').map(char => char.charCodeAt(0).toString(2).padStart(8, '0')).join('');
+        const msgLenBin = msgBin.length.toString(2).padStart(32, '0');
+        const totalBin = msgLenBin + msgBin;
 
-  // Each pixel (4 bytes in the data array) can store 1 bit in our case (in the LSB of the blue channel)
-  const imageCapacityInBits = data.length / 4;
+        const capacity = Math.floor(data.length / 4 * 3);
+        if (totalBin.length > capacity) {
+            throw new Error(`Message too long for this image. Max bits: ${capacity}, required: ${totalBin.length}`);
+        }
+        
+        let dataIndex = 0;
+        for (let i = 0; i < totalBin.length; i++) {
+            // Skip alpha channel
+            if ((dataIndex + 1) % 4 === 0) {
+                dataIndex++;
+            }
+            if (dataIndex >= data.length) {
+                throw new Error("Ran out of space in image data during encoding.");
+            }
 
-  if (totalBitsNeeded > imageCapacityInBits) {
-    self.postMessage({ error: 'Message is too long for this image.' });
-    return;
-  }
-  
-  // 1. Convert message to a binary string
-  let binaryMessage = '';
-  for (let i = 0; i < message.length; i++) {
-    const charCode = message.charCodeAt(i);
-    // Use 16 bits for each character to support a wider range of characters
-    binaryMessage += charCode.toString(2).padStart(bitsPerChar, '0');
-  }
+            const bit = parseInt(totalBin[i], 10);
+            
+            // Clear the LSB and set it to the new bit
+            data[dataIndex] = (data[dataIndex] & 0xFE) | bit;
+            dataIndex++;
+        }
 
-  // 2. Encode the length of the binary message (32 bits)
-  const lengthBinary = binaryMessage.length.toString(2).padStart(lengthHeaderBitLength, '0');
-  
-  // Start encoding right after the header
-  let dataIndex = 0;
-  
-  // Encode the length header
-  for (let i = 0; i < lengthHeaderBitLength; i++) {
-    // Modify the LSB of the blue channel
-    data[dataIndex + 2] = (data[dataIndex + 2] & 254) | parseInt(lengthBinary[i], 2);
-    dataIndex += 4;
-  }
-
-  // 3. Encode the message itself
-  for (let i = 0; i < binaryMessage.length; i++) {
-    // Modify the LSB of the blue channel
-    data[dataIndex + 2] = (data[dataIndex + 2] & 254) | parseInt(binaryMessage[i], 2);
-    dataIndex += 4;
-  }
-
-  self.postMessage({ imageData, fileType: e.data.fileType }, [imageData.data.buffer]);
+        self.postMessage({ imageData }, [imageData.data.buffer]);
+    } catch (error) {
+        self.postMessage({ error: error.message });
+    }
 };
+
+    
