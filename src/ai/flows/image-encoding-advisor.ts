@@ -64,6 +64,7 @@ const analyzeImageAndMessageFlow = ai.defineFlow(
     name: 'analyzeImageAndMessageFlow',
     inputSchema: AnalyzeImageAndMessageInputSchema,
     outputSchema: AnalyzeImageAndMessageOutputSchema,
+    retries: 3,
   },
   async input => {
     const {output} = await analyzeImageAndMessagePrompt(input);

@@ -53,6 +53,7 @@ const suggestMessageLengthFlow = ai.defineFlow(
     name: 'suggestMessageLengthFlow',
     inputSchema: SuggestMessageLengthInputSchema,
     outputSchema: SuggestMessageLengthOutputSchema,
+    retries: 3,
   },
   async input => {
     const {output} = await prompt(input);
