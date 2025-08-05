@@ -1,55 +1,38 @@
-// public/encode-worker.js
+self.onmessage = function (event) {
+    const { imageData, message, fileType } = event.data;
+    const data = imageData.data;
 
-const EOM_MARKER = "::EOM::";
-
-function toBinary(str) {
-    let binary = '';
-    for (let i = 0; i < str.length; i++) {
-        let charCode = str.charCodeAt(i).toString(2);
-        binary += '0'.repeat(8 - charCode.length) + charCode;
+    if (!message) {
+        postMessage({ error: "No message to encode." });
+        return;
     }
-    return binary;
-}
 
-self.onmessage = function(event) {
-    try {
-        const { imageData, message, fileType } = event.data;
-        const data = imageData.data;
-        const binaryMessage = toBinary(message + EOM_MARKER);
-
-        if (binaryMessage.length > data.length / 4 * 3) {
-            throw new Error("Message is too long for this image.");
-        }
-
-        let dataIndex = 0;
-        for (let i = 0; i < binaryMessage.length; i++) {
-            // Find the next available color channel (skip alpha)
-            while ((dataIndex + 1) % 4 === 0) {
-                dataIndex++;
-            }
-
-            // Clear the least significant bit of the current color channel
-            data[dataIndex] &= 0xFE; 
-            
-            // Set the least significant bit to the message bit
-            data[dataIndex] |= parseInt(binaryMessage[i], 2);
-            
-            dataIndex++;
-        }
-
-        const canvas = new OffscreenCanvas(imageData.width, imageData.height);
-        const ctx = canvas.getContext('2d');
-        ctx.putImageData(imageData, 0, 0);
-
-        canvas.convertToBlob({ type: fileType }).then(blob => {
-            const reader = new FileReader();
-            reader.onload = () => {
-                self.postMessage({ encodedUrl: reader.result });
-            };
-            reader.readAsDataURL(blob);
-        });
-
-    } catch (e) {
-        self.postMessage({ error: e.message });
+    // Convert message to binary
+    let binaryMessage = '';
+    for (let i = 0; i < message.length; i++) {
+        const charCode = message.charCodeAt(i);
+        binaryMessage += charCode.toString(2).padStart(16, '0'); // Use 16 bits for broader character support
     }
+
+    const messageLengthInBits = binaryMessage.length;
+
+    // Convert the length to a 32-bit binary string
+    const binaryLength = messageLengthInBits.toString(2).padStart(32, '0');
+    
+    // The total data to embed is the length prefix + the message itself
+    const binaryToEmbed = binaryLength + binaryMessage;
+
+    if (binaryToEmbed.length > data.length * 4) {
+        postMessage({ error: "Message is too long for this image." });
+        return;
+    }
+
+    // Embed the binary data into the image's blue channel
+    for (let i = 0; i < binaryToEmbed.length; i++) {
+        const pixelIndex = i * 4;
+        // Use the blue channel (index 2)
+        data[pixelIndex + 2] = (data[pixelIndex + 2] & 0xFE) | parseInt(binaryToEmbed[i], 2);
+    }
+    
+    postMessage({ imageData, fileType }, [imageData.data.buffer]);
 };
