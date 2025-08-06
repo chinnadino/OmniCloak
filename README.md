@@ -40,6 +40,55 @@ This project is built with a modern web development stack, leveraging the streng
 
 ---
 
+## Running Locally
+
+To run this project in a local development environment using Visual Studio Code, follow these steps.
+
+### Prerequisites
+
+-   [Node.js](https://nodejs.org/) (version 18 or higher recommended)
+-   [npm](https://www.npmjs.com/) (usually comes with Node.js)
+-   An active [Firebase Project](https://console.firebase.google.com/) with Authentication enabled.
+-   A [Google AI Gemini API Key](https://ai.google.dev/gemini-api/docs/api-key).
+
+### 1. Setup
+
+**Install Dependencies:**
+Open a terminal in the project's root directory and run the following command to install all the necessary packages:
+```bash
+npm install
+```
+
+**Configure Environment Variables:**
+Create a new file named `.env` in the root of your project. This file will store your secret keys. Add your Google AI API key to it like this:
+
+```env
+GEMINI_API_KEY=YOUR_GEMINI_API_KEY
+```
+Replace `YOUR_GEMINI_API_KEY` with your actual key.
+
+### 2. Run the Development Servers
+
+This project requires two separate development servers to be running at the same time: one for the Next.js frontend and one for the Genkit AI flows.
+
+**Start the Next.js App:**
+In your terminal, run the following command to start the main application server:
+```bash
+npm run dev
+```
+This will typically make the application available at `http://localhost:3000`.
+
+**Start the Genkit Flows:**
+Open a **second terminal** and run this command to start the Genkit development server, which handles all the AI-powered features:
+```bash
+npm run genkit:watch
+```
+This command starts the Genkit tool UI and watches for any changes in your AI flow files.
+
+With both servers running, you can now access the application in your browser and use all of its features.
+
+---
+
 ## Project Structure Overview
 
 The project follows a standard Next.js App Router structure.
