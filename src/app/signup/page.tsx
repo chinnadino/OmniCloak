@@ -170,7 +170,7 @@ export default function SignupPage() {
             </p>
           </CardFooter>
         </form>
-      </card>
+      </Card>
     </main>
   );
 }
