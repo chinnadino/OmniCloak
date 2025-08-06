@@ -1,3 +1,4 @@
+
 "use client";
 
 import { analyzeImageAndMessage } from "@/ai/flows/image-encoding-advisor";
@@ -16,6 +17,8 @@ import { cn } from "@/lib/utils";
 import { Download, Image as ImageIcon, Key, Lightbulb, Loader2, Lock, UploadCloud } from "lucide-react";
 import Image from "next/image";
 import { useRef, useState, type ChangeEvent, type DragEvent, useEffect } from "react";
+import { analytics } from "@/lib/firebase";
+import { logEvent, type Analytics } from "firebase/analytics";
 
 type AiAnalysis = {
   maxCharacters: number;
@@ -47,6 +50,14 @@ export default function ImageCloak() {
 
   const isLoading = isEncoding || isDecoding;
 
+  const logAnalyticsEvent = (eventName: string) => {
+    analytics.then(instance => {
+      if(instance) {
+        logEvent(instance, eventName);
+      }
+    });
+  };
+
   // Effect to handle encoding results
   useEffect(() => {
     if (encodeResult) {
@@ -65,6 +76,7 @@ export default function ImageCloak() {
             title: "Encoding Successful!",
             description: "Your message has been hidden in the image.",
         });
+        logAnalyticsEvent("encode_success");
       }
     }
     if (encodeError) {
@@ -78,6 +90,7 @@ export default function ImageCloak() {
        if (decodeResult.message) {
             setDecodedMessage(decodeResult.message);
             toast({ title: "Decoding Successful!", description: "A secret message was found." });
+            logAnalyticsEvent("decode_success");
         } else {
             setDecodedMessage(""); // Indicate attempt was made, no message found
             toast({ variant: "destructive", title: "No Message Found", description: "Could not find a hidden message in this image." });
