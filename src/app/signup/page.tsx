@@ -44,11 +44,18 @@ export default function SignupPage() {
       });
       router.push('/app');
     } catch (error: any) {
-      console.error('Signup failed:', error);
+      let description = 'An unknown error occurred.';
+      if (error.code === 'auth/weak-password') {
+        description = 'Password should be at least 6 characters long.';
+      } else if (error.code === 'auth/email-already-in-use') {
+        description = 'This email address is already in use.';
+      } else {
+        description = error.message;
+      }
       toast({
         variant: 'destructive',
         title: 'Sign-up Failed',
-        description: error.message || 'An unknown error occurred.',
+        description: description,
       });
     } finally {
       setIsLoading(false);
