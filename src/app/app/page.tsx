@@ -1,11 +1,29 @@
+"use client";
+
 import ImageCloak from "@/components/image-cloak";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { LogOut } from "lucide-react";
-import Link from "next/link";
 import { Logo } from "@/components/logo";
+import { useAuth } from "@/components/auth-provider";
+import { getAuth, signOut } from "firebase/auth";
+import { app } from "@/lib/firebase";
+import { useRouter } from "next/navigation";
 
 export default function AppPage() {
+  const { user } = useAuth();
+  const router = useRouter();
+  const auth = getAuth(app);
+
+  const handleLogout = async () => {
+    try {
+      await signOut(auth);
+      router.push('/');
+    } catch (error) {
+      console.error('Logout failed:', error);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-background">
       <header className="sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
@@ -16,13 +34,11 @@ export default function AppPage() {
           </div>
           <div className="flex flex-1 items-center justify-end space-x-4">
             <Avatar>
-              <AvatarFallback>U</AvatarFallback>
+              <AvatarFallback>{user?.displayName?.charAt(0) || 'U'}</AvatarFallback>
             </Avatar>
-            <Button variant="ghost" size="icon" asChild>
-                <Link href="/">
-                    <LogOut className="h-5 w-5"/>
-                    <span className="sr-only">Logout</span>
-                </Link>
+            <Button variant="ghost" size="icon" onClick={handleLogout}>
+                <LogOut className="h-5 w-5"/>
+                <span className="sr-only">Logout</span>
             </Button>
           </div>
         </div>
