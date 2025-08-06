@@ -1,3 +1,4 @@
+
 "use client";
 
 import Link from 'next/link';
@@ -26,6 +27,10 @@ export default function LoginPage() {
     setIsLoading(true);
     try {
       await signInWithEmailAndPassword(auth, email, password);
+      toast({
+        title: 'Login Successful',
+        description: "Welcome back! You're being redirected.",
+      });
       router.push('/app');
     } catch (error: any) {
       let description = 'An unknown error occurred.';

@@ -38,6 +38,10 @@ export default function SignupPage() {
     try {
       const userCredential = await createUserWithEmailAndPassword(auth, email, password);
       await updateProfile(userCredential.user, { displayName: name });
+      toast({
+        title: 'Signup Successful',
+        description: "Your account has been created. You're being redirected.",
+      });
       router.push('/app');
     } catch (error: any) {
       console.error('Signup failed:', error);
