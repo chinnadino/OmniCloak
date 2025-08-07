@@ -55,6 +55,7 @@ export default function LoginPage() {
   const handleLogin = async (e: FormEvent) => {
     e.preventDefault();
     setIsLoading(true);
+    let isSuccess = false;
     try {
       await signInWithEmailAndPassword(auth, email, password);
       await logActivity('login', email, 'success');
@@ -62,7 +63,7 @@ export default function LoginPage() {
         title: 'Login Successful',
         description: "Welcome back! You're being redirected.",
       });
-      router.push('/app');
+      isSuccess = true;
     } catch (error: any) {
       let description = 'An unknown error occurred.';
       if (error.code === 'auth/invalid-credential' || error.code === 'auth/wrong-password' || error.code === 'auth/user-not-found') {
@@ -79,6 +80,9 @@ export default function LoginPage() {
       });
     } finally {
       setIsLoading(false);
+      if (isSuccess) {
+        router.push('/app');
+      }
     }
   };
 
@@ -94,7 +98,7 @@ export default function LoginPage() {
     setIsResetting(true);
     try {
       await sendPasswordResetEmail(auth, resetEmail);
-       await logActivity('password_reset_request', resetEmail, 'success');
+      await logActivity('password_reset_request', resetEmail, 'success');
       toast({
         title: "Password Reset Email Sent",
         description: "Check your inbox for a link to reset your password.",
