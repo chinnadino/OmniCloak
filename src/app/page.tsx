@@ -38,9 +38,9 @@ export default function LoginPage() {
   const router = useRouter();
   const auth = getAuth(app);
 
-  const logActivity = async (action: string, userEmail: string, status: 'success' | 'failure', error?: string) => {
+  const logActivity = (action: string, userEmail: string, status: 'success' | 'failure', error?: string) => {
     try {
-      await addDoc(collection(db, "activity-logs"), {
+      addDoc(collection(db, "activity-logs"), {
         email: userEmail,
         action: action,
         status: status,
@@ -58,7 +58,7 @@ export default function LoginPage() {
     let isSuccess = false;
     try {
       await signInWithEmailAndPassword(auth, email, password);
-      await logActivity('login', email, 'success');
+      logActivity('login', email, 'success');
       toast({
         title: 'Login Successful',
         description: "Welcome back! You're being redirected.",
@@ -68,10 +68,10 @@ export default function LoginPage() {
       let description = 'An unknown error occurred.';
       if (error.code === 'auth/invalid-credential' || error.code === 'auth/wrong-password' || error.code === 'auth/user-not-found') {
         description = 'Invalid email or password. Please try again.';
-         await logActivity('login', email, 'failure', 'Invalid credentials');
+         logActivity('login', email, 'failure', 'Invalid credentials');
       } else {
         description = error.message;
-        await logActivity('login', email, 'failure', error.code);
+        logActivity('login', email, 'failure', error.code);
       }
       toast({
         variant: 'destructive',
@@ -98,7 +98,7 @@ export default function LoginPage() {
     setIsResetting(true);
     try {
       await sendPasswordResetEmail(auth, resetEmail);
-      await logActivity('password_reset_request', resetEmail, 'success');
+      logActivity('password_reset_request', resetEmail, 'success');
       toast({
         title: "Password Reset Email Sent",
         description: "Check your inbox for a link to reset your password.",
@@ -112,7 +112,7 @@ export default function LoginPage() {
       } else {
         description = error.message;
       }
-      await logActivity('password_reset_request', resetEmail, 'failure', error.code);
+      logActivity('password_reset_request', resetEmail, 'failure', error.code);
       toast({
         variant: "destructive",
         title: "Reset Failed",

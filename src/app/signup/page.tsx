@@ -27,9 +27,9 @@ export default function SignupPage() {
   const router = useRouter();
   const auth = getAuth(app);
 
-  const logActivity = async (action: string, userEmail: string, status: 'success' | 'failure', error?: string) => {
+  const logActivity = (action: string, userEmail: string, status: 'success' | 'failure', error?: string) => {
     try {
-      await addDoc(collection(db, "activity-logs"), {
+      addDoc(collection(db, "activity-logs"), {
         email: userEmail,
         action: action,
         status: status,
@@ -56,7 +56,7 @@ export default function SignupPage() {
     try {
       const userCredential = await createUserWithEmailAndPassword(auth, email, password);
       await updateProfile(userCredential.user, { displayName: name });
-      await logActivity('signup', email, 'success');
+      logActivity('signup', email, 'success');
       toast({
         title: 'Signup Successful',
         description: "Your account has been created. You're being redirected.",
@@ -71,7 +71,7 @@ export default function SignupPage() {
       } else {
         description = error.message;
       }
-      await logActivity('signup', email, 'failure', error.code);
+      logActivity('signup', email, 'failure', error.code);
       toast({
         variant: 'destructive',
         title: 'Sign-up Failed',
