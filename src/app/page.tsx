@@ -60,7 +60,7 @@ export default function LoginPage() {
     try {
       await signInWithEmailAndPassword(auth, email, password);
       loggedIn = true;
-      logActivity('login', email, 'success');
+      await logActivity('login', email, 'success');
       toast({
         title: 'Login Successful',
         description: "Welcome back! You're being redirected.",
@@ -69,10 +69,10 @@ export default function LoginPage() {
       let description = 'An unknown error occurred.';
       if (error.code === 'auth/invalid-credential' || error.code === 'auth/wrong-password' || error.code === 'auth/user-not-found') {
         description = 'Invalid email or password. Please try again.';
-         logActivity('login', email, 'failure', 'Invalid credentials');
+         await logActivity('login', email, 'failure', 'Invalid credentials');
       } else {
         description = error.message;
-        logActivity('login', email, 'failure', error.code);
+        await logActivity('login', email, 'failure', error.code);
       }
       toast({
         variant: 'destructive',
@@ -99,7 +99,7 @@ export default function LoginPage() {
     setIsResetting(true);
     try {
       await sendPasswordResetEmail(auth, resetEmail);
-      logActivity('password_reset_request', resetEmail, 'success');
+      await logActivity('password_reset_request', resetEmail, 'success');
       toast({
         title: "Password Reset Email Sent",
         description: "Check your inbox for a link to reset your password.",
@@ -113,7 +113,7 @@ export default function LoginPage() {
       } else {
         description = error.message;
       }
-      logActivity('password_reset_request', resetEmail, 'failure', error.code);
+      await logActivity('password_reset_request', resetEmail, 'failure', error.code);
       toast({
         variant: "destructive",
         title: "Reset Failed",
