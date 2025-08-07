@@ -12,7 +12,8 @@ import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
-import { useWorker } from "@/hooks/use-worker";
+import { useEncodeWorker } from "@/hooks/use-encode-worker";
+import { useDecodeWorker } from "@/hooks/use-decode-worker";
 import { cn } from "@/lib/utils";
 import { Download, Image as ImageIcon, Key, Lightbulb, Loader2, Lock, UploadCloud } from "lucide-react";
 import Image from "next/image";
@@ -45,18 +46,18 @@ export default function ImageCloak() {
   const [message, setMessage] = useState("");
   const [maxChars, setMaxChars] = useState(0);
   const [aiAnalysis, setAiAnalysis] = useState<AiAnalysis>(null);
-  const { postMessage: postEncode, result: encodeResult, error: encodeError, loading: isEncoding } = useWorker('/encode-worker.js');
+  const { postMessage: postEncode, result: encodeResult, error: encodeError, loading: isEncoding } = useEncodeWorker();
   
   // Decode state
   const [decodedMessage, setDecodedMessage] = useState<string | null>(null);
-  const { postMessage: postDecode, result: decodeResult, error: decodeError, loading: isDecoding } = useWorker('/decode-worker.js');
+  const { postMessage: postDecode, result: decodeResult, error: decodeError, loading: isDecoding } = useDecodeWorker();
 
   const isLoading = isEncoding || isDecoding;
 
-  const logActivity = async (action: string) => {
+  const logActivity = (action: string) => {
     if (!user || !user.email) return;
     try {
-      await addDoc(collection(db, "activity-logs"), {
+       addDoc(collection(db, "activity-logs"), {
         email: user.email,
         action: action,
         status: 'success',
@@ -436,5 +437,3 @@ export default function ImageCloak() {
     </div>
   );
 }
-
-    

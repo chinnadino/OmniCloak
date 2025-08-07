@@ -3,20 +3,15 @@
 
 import { useState, useEffect, useRef } from 'react';
 
-type WorkerResult = {
-    data: any;
-    error: any;
-}
-
-export const useWorker = (scriptPath: string) => {
+export const useDecodeWorker = () => {
     const [result, setResult] = useState<any>(null);
     const [error, setError] = useState<any>(null);
     const [loading, setLoading] = useState(false);
     const workerRef = useRef<Worker | null>(null);
 
     useEffect(() => {
-        // Use `new URL` to create the worker. This is the recommended approach for Next.js/Turbopack.
-        const worker = new Worker(new URL(scriptPath, import.meta.url));
+        // Use `new URL` with a static path to the worker script.
+        const worker = new Worker(new URL('/decode-worker.js', import.meta.url));
         workerRef.current = worker;
 
         worker.onmessage = (event: MessageEvent<any>) => {
@@ -39,7 +34,7 @@ export const useWorker = (scriptPath: string) => {
         return () => {
             worker.terminate();
         };
-    }, [scriptPath]);
+    }, []);
 
     const postMessage = (message: any, transfer?: Transferable[]) => {
         if (workerRef.current) {
