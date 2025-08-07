@@ -52,7 +52,7 @@ export default function SignupPage() {
       return;
     }
     setIsLoading(true);
-    let isSuccess = false;
+
     try {
       const userCredential = await createUserWithEmailAndPassword(auth, email, password);
       await updateProfile(userCredential.user, { displayName: name });
@@ -61,7 +61,7 @@ export default function SignupPage() {
         title: 'Signup Successful',
         description: "Your account has been created. You're being redirected.",
       });
-      isSuccess = true;
+      router.push('/app');
     } catch (error: any) {
       let description = 'An unknown error occurred.';
       if (error.code === 'auth/weak-password') {
@@ -77,11 +77,7 @@ export default function SignupPage() {
         title: 'Sign-up Failed',
         description: description,
       });
-    } finally {
       setIsLoading(false);
-      if(isSuccess) {
-        router.push('/app');
-      }
     }
   };
 

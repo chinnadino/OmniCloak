@@ -55,7 +55,7 @@ export default function LoginPage() {
   const handleLogin = async (e: FormEvent) => {
     e.preventDefault();
     setIsLoading(true);
-    let isSuccess = false;
+    
     try {
       await signInWithEmailAndPassword(auth, email, password);
       logActivity('login', email, 'success');
@@ -63,7 +63,7 @@ export default function LoginPage() {
         title: 'Login Successful',
         description: "Welcome back! You're being redirected.",
       });
-      isSuccess = true;
+      router.push('/app');
     } catch (error: any) {
       let description = 'An unknown error occurred.';
       if (error.code === 'auth/invalid-credential' || error.code === 'auth/wrong-password' || error.code === 'auth/user-not-found') {
@@ -78,11 +78,7 @@ export default function LoginPage() {
         title: 'Login Failed',
         description: description,
       });
-    } finally {
       setIsLoading(false);
-      if (isSuccess) {
-        router.push('/app');
-      }
     }
   };
 
