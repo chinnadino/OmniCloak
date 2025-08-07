@@ -1,33 +1,48 @@
-
 rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Default deny all
+    // Default deny all access
     match /{document=**} {
       allow read, write: if false;
     }
 
-    // Allow anyone to log login and signup events.
-    // These are public-write, but other rules prevent read/update/delete.
+    // Allow unauthenticated writes for login events, but only with valid data.
+    // The timestamp must be a server timestamp.
     match /login_events/{eventId} {
-      allow create: if true;
+      allow create: if request.resource.data.timestamp == request.time &&
+                       request.resource.data.email is string &&
+                       request.resource.data.status is string &&
+                       (request.resource.data.status == 'success' || request.resource.data.status == 'failure') &&
+                       (!('reason' in request.resource.data) || request.resource.data.reason is string);
       allow read, update, delete: if false;
     }
 
+    // Allow unauthenticated writes for signup events, but only with valid data.
+    // The timestamp must be a server timestamp.
     match /signup_events/{eventId} {
-      allow create: if true;
+      allow create: if request.resource.data.timestamp == request.time &&
+                       request.resource.data.email is string &&
+                       request.resource.data.displayName is string &&
+                       request.resource.data.status is string &&
+                       (request.resource.data.status == 'success' || request.resource.data.status == 'failure') &&
+                       (!('reason' in request.resource.data) || request.resource.data.reason is string);
       allow read, update, delete: if false;
     }
 
-    // Allow authenticated users to log encode/decode events
+    // Allow authenticated users to write to their own encode/decode events.
+    // The timestamp must be a server timestamp.
     match /encode_events/{eventId} {
-      allow create: if request.auth != null;
+      allow create: if request.auth != null &&
+                       request.resource.data.timestamp == request.time &&
+                       request.resource.data.userEmail == request.auth.token.email;
       allow read, update, delete: if false;
     }
 
     match /decode_events/{eventId} {
-      allow create: if request.auth != null;
+      allow create: if request.auth != null &&
+                       request.resource.data.timestamp == request.time &&
+                       request.resource.data.userEmail == request.auth.token.email;
       allow read, update, delete: if false;
     }
   }
