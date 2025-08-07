@@ -3,16 +3,14 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Default to denying all access to other collections
-    match /{document=**} {
-      allow read, write: if false;
-    }
-
-    // Allow authenticated users to create activity logs,
-    // but not read, update, or delete them.
+    // Allow authenticated users to create activity logs, but not read, update, or delete them.
     match /activity-logs/{logId} {
-      allow read, update, delete: if false;
       allow create: if request.auth != null;
+      allow read, update, delete: if false;
+    }
+    // Deny all other access to prevent unauthorized data access.
+    match /{document=**} {
+        allow read, write: if false;
     }
   }
 }
