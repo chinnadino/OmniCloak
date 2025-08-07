@@ -3,17 +3,15 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    // By default, deny all reads and writes
+    // Default deny all reads and writes
     match /{document=**} {
       allow read, write: if false;
     }
 
-    // Allow users to create documents in the 'activity-logs' collection
-    // if they are authenticated.
+    // Allow authenticated users to create documents in the 'activity-logs' collection.
+    // Deny read, update, and delete for all users to keep logs secure.
     match /activity-logs/{logId} {
       allow create: if request.auth != null;
-
-      // Explicitly deny read, update, and delete for security.
       allow read, update, delete: if false;
     }
   }
