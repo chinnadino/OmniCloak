@@ -10,9 +10,10 @@ import { KeyRound, AtSign, User, Loader2, Eye, EyeOff } from 'lucide-react';
 import { Logo } from '@/components/logo';
 import { useState, type FormEvent } from 'react';
 import { getAuth, createUserWithEmailAndPassword, updateProfile } from 'firebase/auth';
-import { app } from '@/lib/firebase';
+import { app, analytics } from '@/lib/firebase';
 import { useToast } from '@/hooks/use-toast';
 import { useRouter } from 'next/navigation';
+import { logEvent } from 'firebase/analytics';
 
 export default function SignupPage() {
   const [name, setName] = useState('');
@@ -40,6 +41,7 @@ export default function SignupPage() {
     try {
       const userCredential = await createUserWithEmailAndPassword(auth, email, password);
       await updateProfile(userCredential.user, { displayName: name });
+      analytics.then(instance => instance && logEvent(instance, 'sign_up'));
       toast({
         title: 'Signup Successful',
         description: "Your account has been created. You're being redirected.",
@@ -54,6 +56,7 @@ export default function SignupPage() {
       } else {
         description = error.message;
       }
+      analytics.then(instance => instance && logEvent(instance, 'signup_failed', { reason: error.code }));
       toast({
         variant: 'destructive',
         title: 'Sign-up Failed',

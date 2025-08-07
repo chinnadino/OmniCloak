@@ -10,7 +10,7 @@ import { KeyRound, AtSign, Loader2, Eye, EyeOff } from 'lucide-react';
 import { Logo } from '@/components/logo';
 import { useState, type FormEvent } from 'react';
 import { getAuth, sendPasswordResetEmail, signInWithEmailAndPassword } from 'firebase/auth';
-import { app } from '@/lib/firebase';
+import { app, analytics } from '@/lib/firebase';
 import { useToast } from '@/hooks/use-toast';
 import { useRouter } from 'next/navigation';
 import {
@@ -23,6 +23,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { logEvent } from 'firebase/analytics';
 
 
 export default function LoginPage() {
@@ -42,6 +43,7 @@ export default function LoginPage() {
     setIsLoading(true);
     try {
       await signInWithEmailAndPassword(auth, email, password);
+      analytics.then(instance => instance && logEvent(instance, 'login'));
       toast({
         title: 'Login Successful',
         description: "Welcome back! You're being redirected.",
@@ -51,8 +53,10 @@ export default function LoginPage() {
       let description = 'An unknown error occurred.';
       if (error.code === 'auth/invalid-credential' || error.code === 'auth/wrong-password' || error.code === 'auth/user-not-found') {
         description = 'Invalid email or password. Please try again.';
+        analytics.then(instance => instance && logEvent(instance, 'login_failed', { reason: 'invalid_credentials' }));
       } else {
         description = error.message;
+        analytics.then(instance => instance && logEvent(instance, 'login_failed', { reason: error.code }));
       }
       toast({
         variant: 'destructive',
@@ -76,6 +80,7 @@ export default function LoginPage() {
     setIsResetting(true);
     try {
       await sendPasswordResetEmail(auth, resetEmail);
+      analytics.then(instance => instance && logEvent(instance, 'password_reset_request'));
       toast({
         title: "Password Reset Email Sent",
         description: "Check your inbox for a link to reset your password.",
