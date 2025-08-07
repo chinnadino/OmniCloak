@@ -69,10 +69,14 @@ export default function LoginPage() {
       let description = 'An unknown error occurred.';
       if (error.code === 'auth/invalid-credential' || error.code === 'auth/wrong-password' || error.code === 'auth/user-not-found') {
         description = 'Invalid email or password. Please try again.';
-         await logActivity('login', email, 'failure', 'Invalid credentials');
+        await logActivity('login', email, 'failure', 'Invalid credentials');
+        // Log as a standard message, not an error, since this is an expected user action.
+        console.log(`Login failed for ${email}: Invalid credentials.`);
       } else {
         description = error.message;
         await logActivity('login', email, 'failure', error.code);
+        // Log unexpected errors as actual errors.
+        console.error('Login failed:', error);
       }
       toast({
         variant: 'destructive',
