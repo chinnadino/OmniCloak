@@ -1,0 +1,30 @@
+diff --git a/node_modules/next/dist/esm/server/app-render/app-render.js b/node_modules/next/dist/esm/server/app-render/app-render.js
+index 4753591..181e57c 100644
+--- a/node_modules/next/dist/esm/server/app-render/app-render.js
++++ b/node_modules/next/dist/esm/server/app-render/app-render.js
+@@ -2131,6 +2131,10 @@
+         };
+         if (isSC) {
+             // The `URL` object needs to be a new instance on every render
++            // @ts-expect-error we are intentionally hiding this from the client
+             searchParams[Symbol.iterator] = function*() {
++                // Enumerate search params
++                yield* this.entries();
+             };
+             // @ts-expect-error we are intentionally hiding this from the client
+             searchParams[ASYNC_ITERATOR] = searchParams[Symbol.asyncIterator];
+diff --git a/node_modules/next/dist/server/app-render/app-render.js b/node_modules/next/dist/server/app-render/app-render.js
+index ca2011b..b2415d8 100644
+--- a/node_modules/next/dist/server/app-render/app-render.js
++++ b/node_modules/next/dist/server/app-render/app-render.js
+@@ -2239,6 +2239,10 @@
+         };
+         if (isSC) {
+             // The `URL` object needs to be a new instance on every render
++            // @ts-expect-error we are intentionally hiding this from the client
+             searchParams[Symbol.iterator] = function*() {
++                // Enumerate search params
++                yield* this.entries();
+             };
+             // @ts-expect-error we are intentionally hiding this from the client
+             searchParams[_constants.ASYNC_ITERATOR] = searchParams[Symbol.asyncIterator];
