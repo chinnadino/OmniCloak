@@ -54,10 +54,10 @@ export default function ImageCloak() {
 
   const isLoading = isEncoding || isDecoding;
 
-  const logActivity = (action: string) => {
+  const logActivity = async (action: string) => {
     if (!user || !user.email) return;
     try {
-       addDoc(collection(db, "activity-logs"), {
+       await addDoc(collection(db, "activity-logs"), {
         email: user.email,
         action: action,
         status: 'success',

@@ -38,9 +38,9 @@ export default function LoginPage() {
   const router = useRouter();
   const auth = getAuth(app);
 
-  const logActivity = (action: string, userEmail: string, status: 'success' | 'failure', error?: string) => {
+  const logActivity = async (action: string, userEmail: string, status: 'success' | 'failure', error?: string) => {
     try {
-      addDoc(collection(db, "activity-logs"), {
+      await addDoc(collection(db, "activity-logs"), {
         email: userEmail,
         action: action,
         status: status,
@@ -55,15 +55,16 @@ export default function LoginPage() {
   const handleLogin = async (e: FormEvent) => {
     e.preventDefault();
     setIsLoading(true);
+    let loggedIn = false;
     
     try {
       await signInWithEmailAndPassword(auth, email, password);
+      loggedIn = true;
       logActivity('login', email, 'success');
       toast({
         title: 'Login Successful',
         description: "Welcome back! You're being redirected.",
       });
-      router.push('/app');
     } catch (error: any) {
       let description = 'An unknown error occurred.';
       if (error.code === 'auth/invalid-credential' || error.code === 'auth/wrong-password' || error.code === 'auth/user-not-found') {
@@ -78,7 +79,11 @@ export default function LoginPage() {
         title: 'Login Failed',
         description: description,
       });
-      setIsLoading(false);
+    } finally {
+        setIsLoading(false);
+        if(loggedIn) {
+            router.push('/app');
+        }
     }
   };
 

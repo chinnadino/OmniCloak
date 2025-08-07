@@ -27,9 +27,9 @@ export default function SignupPage() {
   const router = useRouter();
   const auth = getAuth(app);
 
-  const logActivity = (action: string, userEmail: string, status: 'success' | 'failure', error?: string) => {
+  const logActivity = async (action: string, userEmail: string, status: 'success' | 'failure', error?: string) => {
     try {
-      addDoc(collection(db, "activity-logs"), {
+      await addDoc(collection(db, "activity-logs"), {
         email: userEmail,
         action: action,
         status: status,
@@ -52,16 +52,17 @@ export default function SignupPage() {
       return;
     }
     setIsLoading(true);
+    let signedUp = false;
 
     try {
       const userCredential = await createUserWithEmailAndPassword(auth, email, password);
       await updateProfile(userCredential.user, { displayName: name });
+      signedUp = true;
       logActivity('signup', email, 'success');
       toast({
         title: 'Signup Successful',
         description: "Your account has been created. You're being redirected.",
       });
-      router.push('/app');
     } catch (error: any) {
       let description = 'An unknown error occurred.';
       if (error.code === 'auth/weak-password') {
@@ -77,7 +78,11 @@ export default function SignupPage() {
         title: 'Sign-up Failed',
         description: description,
       });
-      setIsLoading(false);
+    } finally {
+        setIsLoading(false);
+        if (signedUp) {
+            router.push('/app');
+        }
     }
   };
 
