@@ -10,8 +10,8 @@ export const useDecodeWorker = () => {
     const workerRef = useRef<Worker | null>(null);
 
     useEffect(() => {
-        // Use `new URL` with a static path to the worker script.
-        const worker = new Worker(new URL('/decode-worker.js', import.meta.url));
+        // Use `new URL` with a static path to the worker script in the public directory.
+        const worker = new Worker(new URL('/decode-worker.js', window.location.origin));
         workerRef.current = worker;
 
         worker.onmessage = (event: MessageEvent<any>) => {
