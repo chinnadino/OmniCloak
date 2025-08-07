@@ -38,16 +38,13 @@ export default function LoginPage() {
   const router = useRouter();
   const auth = getAuth(app);
 
-  const logActivity = async (action: string, userEmail: string, status: 'success' | 'failure', error?: string) => {
-    // Only log successful events for authenticated users
-    if (status !== 'success') return;
+  const logActivity = async (action: string, userEmail: string) => {
     try {
       await addDoc(collection(db, "activity-logs"), {
         email: userEmail,
         action: action,
-        status: status,
+        status: 'success',
         timestamp: serverTimestamp(),
-        error: error || null,
       });
     } catch (e) {
       console.error("Error adding document: ", e);
@@ -62,7 +59,7 @@ export default function LoginPage() {
     try {
       await signInWithEmailAndPassword(auth, email, password);
       loggedIn = true;
-      await logActivity('login', email, 'success');
+      await logActivity('login', email);
       toast({
         title: 'Login Successful',
         description: "Welcome back! You're being redirected.",
@@ -101,8 +98,6 @@ export default function LoginPage() {
     setIsResetting(true);
     try {
       await sendPasswordResetEmail(auth, resetEmail);
-      // This log is fine as it's a requested action, not a failed login.
-      await logActivity('password_reset_request', resetEmail, 'success');
       toast({
         title: "Password Reset Email Sent",
         description: "Check your inbox for a link to reset your password.",
