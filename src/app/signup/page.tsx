@@ -28,6 +28,8 @@ export default function SignupPage() {
   const auth = getAuth(app);
 
   const logActivity = async (action: string, userEmail: string, status: 'success' | 'failure', error?: string) => {
+    // Only log successful events for authenticated users
+    if (status !== 'success') return;
     try {
       await addDoc(collection(db, "activity-logs"), {
         email: userEmail,
@@ -58,7 +60,7 @@ export default function SignupPage() {
       const userCredential = await createUserWithEmailAndPassword(auth, email, password);
       await updateProfile(userCredential.user, { displayName: name });
       signedUp = true;
-      logActivity('signup', email, 'success');
+      await logActivity('signup', email, 'success');
       toast({
         title: 'Signup Successful',
         description: "Your account has been created. You're being redirected.",
@@ -72,7 +74,6 @@ export default function SignupPage() {
       } else {
         description = error.message;
       }
-      logActivity('signup', email, 'failure', error.code);
       toast({
         variant: 'destructive',
         title: 'Sign-up Failed',
