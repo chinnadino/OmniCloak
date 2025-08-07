@@ -33,6 +33,10 @@ This project is built with a modern web development stack, leveraging the streng
     -   **ShadCN UI**: A collection of beautifully designed, accessible, and reusable UI components built on top of Tailwind CSS and Radix UI.
     -   **Lucide React**: Provides a library of clean and consistent icons.
 
+-   **Form Management**:
+    -   **React Hook Form**: Used for building performant and flexible forms.
+    -   **Zod**: Provides schema validation for forms, ensuring data integrity.
+
 -   **Generative AI**:
     -   **Google AI (Gemini)**: The underlying large language models that power the AI analysis features in the application.
 
