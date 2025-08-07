@@ -10,10 +10,10 @@ import { KeyRound, AtSign, User, Loader2, Eye, EyeOff } from 'lucide-react';
 import { Logo } from '@/components/logo';
 import { useState, type FormEvent } from 'react';
 import { getAuth, createUserWithEmailAndPassword, updateProfile } from 'firebase/auth';
-import { app, analytics } from '@/lib/firebase';
+import { app, db } from '@/lib/firebase';
 import { useToast } from '@/hooks/use-toast';
 import { useRouter } from 'next/navigation';
-import { logEvent } from 'firebase/analytics';
+import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
 
 export default function SignupPage() {
   const [name, setName] = useState('');
@@ -26,6 +26,20 @@ export default function SignupPage() {
   const { toast } = useToast();
   const router = useRouter();
   const auth = getAuth(app);
+
+  const logActivity = async (action: string, userEmail: string, status: 'success' | 'failure', error?: string) => {
+    try {
+      await addDoc(collection(db, "activity-logs"), {
+        email: userEmail,
+        action: action,
+        status: status,
+        timestamp: serverTimestamp(),
+        error: error || null,
+      });
+    } catch (e) {
+      console.error("Error adding document: ", e);
+    }
+  };
 
   const handleSignup = async (e: FormEvent) => {
     e.preventDefault();
@@ -41,7 +55,7 @@ export default function SignupPage() {
     try {
       const userCredential = await createUserWithEmailAndPassword(auth, email, password);
       await updateProfile(userCredential.user, { displayName: name });
-      analytics.then(instance => instance && logEvent(instance, 'sign_up'));
+      await logActivity('signup', email, 'success');
       toast({
         title: 'Signup Successful',
         description: "Your account has been created. You're being redirected.",
@@ -56,7 +70,7 @@ export default function SignupPage() {
       } else {
         description = error.message;
       }
-      analytics.then(instance => instance && logEvent(instance, 'signup_failed', { reason: error.code }));
+      await logActivity('signup', email, 'failure', error.code);
       toast({
         variant: 'destructive',
         title: 'Sign-up Failed',
