@@ -38,16 +38,16 @@ export default function LoginPage() {
   const router = useRouter();
   const auth = getAuth(app);
 
-  const logActivity = async (action: string, userEmail: string) => {
+  const logLoginAttempt = async (status: 'success' | 'failure', errorReason?: string) => {
     try {
-      await addDoc(collection(db, "activity-logs"), {
-        email: userEmail,
-        action: action,
-        status: 'success',
+      await addDoc(collection(db, "login_events"), {
+        email: email,
+        status: status,
+        reason: errorReason || null,
         timestamp: serverTimestamp(),
       });
     } catch (e) {
-      console.error("Error adding document: ", e);
+      console.error("Error logging login event: ", e);
     }
   };
 
@@ -59,20 +59,24 @@ export default function LoginPage() {
     try {
       await signInWithEmailAndPassword(auth, email, password);
       loggedIn = true;
-      await logActivity('login', email);
+      await logLoginAttempt('success');
       toast({
         title: 'Login Successful',
         description: "Welcome back! You're being redirected.",
       });
     } catch (error: any) {
       let description = 'An unknown error occurred.';
+      let reason = 'unknown_error';
       if (error.code === 'auth/invalid-credential' || error.code === 'auth/wrong-password' || error.code === 'auth/user-not-found') {
         description = 'Invalid email or password. Please try again.';
+        reason = 'invalid_credentials';
         console.log(`Login failed for ${email}: Invalid credentials.`);
       } else {
         description = error.message;
+        reason = error.code;
         console.error('Login failed:', error);
       }
+      await logLoginAttempt('failure', reason);
       toast({
         variant: 'destructive',
         title: 'Login Failed',

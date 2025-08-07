@@ -54,17 +54,16 @@ export default function ImageCloak() {
 
   const isLoading = isEncoding || isDecoding;
 
-  const logActivity = async (action: string) => {
+  const logOperation = async (collectionName: string, data: object) => {
     if (!user || !user.email) return;
     try {
-       await addDoc(collection(db, "activity-logs"), {
-        email: user.email,
-        action: action,
-        status: 'success',
+      await addDoc(collection(db, collectionName), {
+        ...data,
+        userEmail: user.email,
         timestamp: serverTimestamp(),
       });
     } catch (e) {
-      console.error("Error adding document: ", e);
+      console.error(`Error logging to ${collectionName}:`, e);
     }
   };
 
@@ -86,11 +85,12 @@ export default function ImageCloak() {
             title: "Encoding Successful!",
             description: "Your message has been hidden in the image.",
         });
-        logActivity("encode_success");
+        logOperation("encode_events", { status: 'success', messageLength: message.length, imageName: imageFile?.name });
       }
     }
     if (encodeError) {
         toast({ variant: "destructive", title: "Encoding Error", description: encodeError.message || "An unknown error occurred." });
+        logOperation("encode_events", { status: 'failure', error: encodeError.message, imageName: imageFile?.name });
     }
   }, [encodeResult, encodeError, toast]);
 
@@ -100,15 +100,17 @@ export default function ImageCloak() {
        if (decodeResult.message) {
             setDecodedMessage(decodeResult.message);
             toast({ title: "Decoding Successful!", description: "A secret message was found." });
-            logActivity("decode_success");
+            logOperation("decode_events", { status: 'success', foundMessage: true, imageName: imageFile?.name });
         } else {
             setDecodedMessage(""); // Indicate attempt was made, no message found
             toast({ variant: "destructive", title: "No Message Found", description: "Could not find a hidden message in this image." });
+            logOperation("decode_events", { status: 'success', foundMessage: false, imageName: imageFile?.name });
         }
     }
     if (decodeError) {
         toast({ variant: "destructive", title: "Decoding Error", description: decodeError.message || "An unknown error occurred." });
         setDecodedMessage(null);
+        logOperation("decode_events", { status: 'failure', error: decodeError.message, imageName: imageFile?.name });
     }
   }, [decodeResult, decodeError, toast]);
 

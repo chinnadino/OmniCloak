@@ -27,19 +27,17 @@ export default function SignupPage() {
   const router = useRouter();
   const auth = getAuth(app);
 
-  const logActivity = async (action: string, userEmail: string, status: 'success' | 'failure', error?: string) => {
-    // Only log successful events for authenticated users
-    if (status !== 'success') return;
+  const logSignupAttempt = async (status: 'success' | 'failure', errorReason?: string) => {
     try {
-      await addDoc(collection(db, "activity-logs"), {
-        email: userEmail,
-        action: action,
+      await addDoc(collection(db, "signup_events"), {
+        email: email,
+        displayName: name,
         status: status,
+        reason: errorReason || null,
         timestamp: serverTimestamp(),
-        error: error || null,
       });
     } catch (e) {
-      console.error("Error adding document: ", e);
+      console.error("Error logging signup event: ", e);
     }
   };
 
@@ -60,20 +58,25 @@ export default function SignupPage() {
       const userCredential = await createUserWithEmailAndPassword(auth, email, password);
       await updateProfile(userCredential.user, { displayName: name });
       signedUp = true;
-      await logActivity('signup', email, 'success');
+      await logSignupAttempt('success');
       toast({
         title: 'Signup Successful',
         description: "Your account has been created. You're being redirected.",
       });
     } catch (error: any) {
       let description = 'An unknown error occurred.';
+      let reason = 'unknown_error';
       if (error.code === 'auth/weak-password') {
         description = 'Password should be at least 6 characters long.';
+        reason = 'weak-password';
       } else if (error.code === 'auth/email-already-in-use') {
         description = 'This email address is already in use.';
+        reason = 'email-already-in-use';
       } else {
         description = error.message;
+        reason = error.code;
       }
+      await logSignupAttempt('failure', reason);
       toast({
         variant: 'destructive',
         title: 'Sign-up Failed',
