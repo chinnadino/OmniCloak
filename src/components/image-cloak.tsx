@@ -427,5 +427,3 @@ export default function ImageCloak() {
     </div>
   );
 }
-
-    
