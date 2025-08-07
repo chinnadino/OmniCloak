@@ -17,8 +17,10 @@ import { cn } from "@/lib/utils";
 import { Download, Image as ImageIcon, Key, Lightbulb, Loader2, Lock, UploadCloud } from "lucide-react";
 import Image from "next/image";
 import { useRef, useState, type ChangeEvent, type DragEvent, useEffect } from "react";
-import { analytics } from "@/lib/firebase";
-import { logEvent, type Analytics } from "firebase/analytics";
+import { db } from "@/lib/firebase";
+import { addDoc, collection, serverTimestamp } from "firebase/firestore";
+import { useAuth } from "./auth-provider";
+
 
 type AiAnalysis = {
   maxCharacters: number;
@@ -27,6 +29,7 @@ type AiAnalysis = {
 
 export default function ImageCloak() {
   const { toast } = useToast();
+  const { user } = useAuth();
   const [activeTab, setActiveTab] = useState("encode");
   
   // Shared state
@@ -50,12 +53,18 @@ export default function ImageCloak() {
 
   const isLoading = isEncoding || isDecoding;
 
-  const logAnalyticsEvent = (eventName: string) => {
-    analytics.then(instance => {
-      if(instance) {
-        logEvent(instance, eventName);
-      }
-    });
+  const logActivity = async (action: string) => {
+    if (!user || !user.email) return;
+    try {
+      await addDoc(collection(db, "activity-logs"), {
+        email: user.email,
+        action: action,
+        status: 'success',
+        timestamp: serverTimestamp(),
+      });
+    } catch (e) {
+      console.error("Error adding document: ", e);
+    }
   };
 
   // Effect to handle encoding results
@@ -76,7 +85,7 @@ export default function ImageCloak() {
             title: "Encoding Successful!",
             description: "Your message has been hidden in the image.",
         });
-        logAnalyticsEvent("encode_success");
+        logActivity("encode_success");
       }
     }
     if (encodeError) {
@@ -90,7 +99,7 @@ export default function ImageCloak() {
        if (decodeResult.message) {
             setDecodedMessage(decodeResult.message);
             toast({ title: "Decoding Successful!", description: "A secret message was found." });
-            logAnalyticsEvent("decode_success");
+            logActivity("decode_success");
         } else {
             setDecodedMessage(""); // Indicate attempt was made, no message found
             toast({ variant: "destructive", title: "No Message Found", description: "Could not find a hidden message in this image." });
@@ -427,3 +436,5 @@ export default function ImageCloak() {
     </div>
   );
 }
+
+    
