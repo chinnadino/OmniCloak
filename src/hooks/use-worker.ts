@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useEffect, useRef } from 'react';
@@ -14,7 +15,8 @@ export const useWorker = (scriptPath: string) => {
     const workerRef = useRef<Worker | null>(null);
 
     useEffect(() => {
-        const worker = new Worker(scriptPath);
+        // Use `new URL` to create the worker. This is the recommended approach for Next.js/Turbopack.
+        const worker = new Worker(new URL(scriptPath, import.meta.url));
         workerRef.current = worker;
 
         worker.onmessage = (event: MessageEvent<any>) => {
