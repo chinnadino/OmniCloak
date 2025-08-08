@@ -94,34 +94,34 @@ export default function LoginPage() {
     }
     setIsResetting(true);
     try {
+      // We always want to show a success message to prevent user enumeration.
+      // We'll still try to send the email and log it.
       await sendPasswordResetEmail(auth, resetEmail);
-      
-      // Log the password reset request using the server action
       await logPasswordResetRequest(resetEmail);
-
-      toast({
-        title: "Password Reset Email Sent",
-        description: "Check your inbox for a link to reset your password.",
-      });
-
-      setShowResetDialog(false);
-      setResetEmail("");
     } catch (error: any) {
-      console.error("Password reset error:", error);
-      let description = 'An unknown error occurred.';
-      if (error.code === 'auth/user-not-found') {
-        description = 'No user found with this email address.';
-      } else {
-        description = error.message;
+      // We only log the error, but don't show it to the user unless it's not a 'user-not-found' error.
+      if (error.code !== 'auth/user-not-found') {
+         console.error("Password reset error:", error);
+         toast({
+            variant: "destructive",
+            title: "Reset Failed",
+            description: "An unexpected error occurred. Please try again later.",
+         });
+         setIsResetting(false);
+         return;
       }
-      toast({
-        variant: "destructive",
-        title: "Reset Failed",
-        description: description,
-      });
-    } finally {
-      setIsResetting(false);
-    }
+       // If the user is not found, we still want to log the attempt.
+       await logPasswordResetRequest(resetEmail);
+    } 
+
+    // Always show success to the user.
+    toast({
+        title: "Password Reset Requested",
+        description: "If an account with that email exists, a reset link has been sent.",
+    });
+    setShowResetDialog(false);
+    setResetEmail("");
+    setIsResetting(false);
   };
 
 
