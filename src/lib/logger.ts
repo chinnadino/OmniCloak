@@ -64,3 +64,5 @@ export const logEncodeDecode = async (type: 'encode' | 'decode', data: any) => {
         console.error(`Error logging ${type} event:`, e);
     }
 };
+
+    
