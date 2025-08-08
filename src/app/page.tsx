@@ -85,28 +85,30 @@ export default function LoginPage() {
     
     try {
       await sendPasswordResetEmail(auth, resetEmail);
+      toast({
+          title: "Password Reset Requested",
+          description: "If an account with that email exists, a reset link has been sent.",
+      });
     } catch (error: any) {
-      if (error.code === 'auth/too-many-requests') {
+       let description = "An unknown error occurred while trying to send the reset email.";
+       if (error.code === 'auth/too-many-requests') {
+          description = "You've requested a password reset too many times. Please wait a moment before trying again.";
+       } else if (error.code !== 'auth/user-not-found') {
+          // We don't want to reveal if a user exists or not for security reasons,
+          // but we can log other errors.
+          console.error("Password reset error:", error);
+       }
+       // For user-facing toast, we always show a generic success message
+       // to avoid user enumeration attacks. The actual error is logged to console.
         toast({
-           variant: "destructive",
-           title: "Too Many Requests",
-           description: "You've requested a password reset too many times. Please wait a moment before trying again.",
-        });
-        setIsResetting(false);
-        return; 
-      }
-      if (error.code !== 'auth/user-not-found') {
-         console.error("Password reset error:", error);
-      }
-    } 
-
-    toast({
-        title: "Password Reset Requested",
-        description: "If an account with that email exists, a reset link has been sent.",
-    });
-    setShowResetDialog(false);
-    setResetEmail("");
-    setIsResetting(false);
+          title: "Password Reset Requested",
+          description: "If an account with that email exists, a reset link has been sent.",
+      });
+    } finally {
+      setShowResetDialog(false);
+      setResetEmail("");
+      setIsResetting(false);
+    }
   };
 
 
