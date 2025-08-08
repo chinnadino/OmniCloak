@@ -4,45 +4,43 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Helper function to check if a user is authenticated
-    function isAuthenticated() {
-      return request.auth != null;
+    // Helper function to check for timestamp immutability
+    function isTimestampUnchanged() {
+      return request.resource.data.timestamp == resource.data.timestamp;
     }
 
-    // Helper function to verify a server timestamp on creation
-    function isServerTimestamp() {
-      return request.resource.data.timestamp == request.time;
+    // Authenticated users can write their own encode/decode events.
+    // No one can update or delete them. Timestamp cannot be changed.
+    match /encode_events/{docId} {
+      allow create: if request.auth != null && request.resource.data.timestamp == request.time;
+      allow update, delete: if false;
     }
 
-    // Unauthenticated events can only be created, not read, updated, or deleted.
-    // This allows for secure, anonymous logging of specific events.
-    match /login_failure_events/{logId} {
-      allow read, update, delete: if false;
-      allow create: if isServerTimestamp();
+    match /decode_events/{docId} {
+      allow create: if request.auth != null && request.resource.data.timestamp == request.time;
+      allow update, delete: if false;
     }
 
-    match /signup_events/{logId} {
-      allow read, update, delete: if false;
-      allow create: if isServerTimestamp();
+    // Unauthenticated events (login/signup) can be created by anyone.
+    // They cannot be updated or deleted. Timestamp cannot be changed.
+    match /login_success_events/{docId} {
+      allow create: if request.resource.data.timestamp == request.time;
+      allow update, delete: if false;
+    }
+
+    match /login_failure_events/{docId} {
+      // Anyone can log a failed login attempt.
+      allow create: if request.resource.data.timestamp == request.time;
+      allow update, delete: if false;
     }
     
-    // Authenticated events can only be created by signed-in users and cannot be changed.
-    match /login_success_events/{logId} {
-       allow read, update, delete: if false;
-       allow create: if isAuthenticated() && isServerTimestamp();
-    }
-
-    match /encode_events/{logId} {
-       allow read, update, delete: if false;
-       allow create: if isAuthenticated() && isServerTimestamp();
+    match /signup_events/{docId} {
+      // Anyone can log a signup attempt.
+      allow create: if request.resource.data.timestamp == request.time;
+      allow update, delete: if false;
     }
     
-    match /decode_events/{logId} {
-      allow read, update, delete: if false;
-      allow create: if isAuthenticated() && isServerTimestamp();
-    }
-
-    // Fallback rule: Deny all other access
+    // Default deny all other reads/writes
     match /{document=**} {
       allow read, write: if false;
     }
