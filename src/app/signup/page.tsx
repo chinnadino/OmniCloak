@@ -9,11 +9,11 @@ import { Button } from '@/components/ui/button';
 import { KeyRound, AtSign, User, Loader2, Eye, EyeOff } from 'lucide-react';
 import { Logo } from '@/components/logo';
 import { useState, type FormEvent } from 'react';
-import { getAuth, createUserWithEmailAndPassword, updateProfile, type User as FirebaseUser } from 'firebase/auth';
-import { app, db } from '@/lib/firebase';
+import { getAuth, createUserWithEmailAndPassword, updateProfile } from 'firebase/auth';
+import { app } from '@/lib/firebase';
 import { useToast } from '@/hooks/use-toast';
 import { useRouter } from 'next/navigation';
-import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
+import { logSignup } from '@/lib/logger';
 
 export default function SignupPage() {
   const [name, setName] = useState('');
@@ -26,20 +26,6 @@ export default function SignupPage() {
   const { toast } = useToast();
   const router = useRouter();
   const auth = getAuth(app);
-
-  const logSignupAttempt = async (status: 'success' | 'failure', data: { email: string, name: string, reason?: string }) => {
-    try {
-      await addDoc(collection(db, "signup_events"), {
-        email: data.email,
-        displayName: data.name,
-        status: status,
-        reason: data.reason || null,
-        timestamp: serverTimestamp(),
-      });
-    } catch (e) {
-      console.error("Error logging signup event: ", e);
-    }
-  };
 
   const handleSignup = async (e: FormEvent) => {
     e.preventDefault();
@@ -57,7 +43,7 @@ export default function SignupPage() {
       const userCredential = await createUserWithEmailAndPassword(auth, email, password);
       await updateProfile(userCredential.user, { displayName: name });
       
-      await logSignupAttempt('success', { email, name });
+      await logSignup('success', { email, name });
       
       toast({
         title: 'Signup Successful',
@@ -78,7 +64,7 @@ export default function SignupPage() {
         reason = error.code;
       }
       
-      await logSignupAttempt('failure', { email, name, reason });
+      await logSignup('failure', { email, name, reason });
 
       toast({
         variant: 'destructive',

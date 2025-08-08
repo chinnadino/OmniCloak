@@ -9,8 +9,8 @@ import { Button } from '@/components/ui/button';
 import { KeyRound, AtSign, Loader2, Eye, EyeOff } from 'lucide-react';
 import { Logo } from '@/components/logo';
 import { useState, type FormEvent } from 'react';
-import { getAuth, sendPasswordResetEmail, signInWithEmailAndPassword, type User } from 'firebase/auth';
-import { app, db } from '@/lib/firebase';
+import { getAuth, sendPasswordResetEmail, signInWithEmailAndPassword } from 'firebase/auth';
+import { app } from '@/lib/firebase';
 import { useToast } from '@/hooks/use-toast';
 import { useRouter } from 'next/navigation';
 import {
@@ -23,7 +23,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
+import { logLogin } from '@/lib/logger';
 
 
 export default function LoginPage() {
@@ -38,37 +38,13 @@ export default function LoginPage() {
   const router = useRouter();
   const auth = getAuth(app);
 
-  const logLoginSuccess = async (user: User) => {
-    if (!user.email) return;
-    try {
-      await addDoc(collection(db, "login_success_events"), {
-        email: user.email,
-        timestamp: serverTimestamp(),
-      });
-    } catch (e) {
-      console.error("Error logging successful login: ", e);
-    }
-  };
-
-  const logLoginFailure = async (email: string, reason: string) => {
-    try {
-      await addDoc(collection(db, "login_failure_events"), {
-        email: email,
-        reason: reason,
-        timestamp: serverTimestamp(),
-      });
-    } catch (e) {
-      console.error("Error logging failed login: ", e);
-    }
-  };
-
   const handleLogin = async (e: FormEvent) => {
     e.preventDefault();
     setIsLoading(true);
     
     try {
       const userCredential = await signInWithEmailAndPassword(auth, email, password);
-      await logLoginSuccess(userCredential.user);
+      await logLogin('success', { email: userCredential.user.email! });
       toast({
         title: 'Login Successful',
         description: "Welcome back! You're being redirected.",
@@ -85,7 +61,7 @@ export default function LoginPage() {
         description = error.message;
         reason = error.code;
       }
-      await logLoginFailure(email, reason);
+      await logLogin('failure', { email, reason });
       toast({
         variant: 'destructive',
         title: 'Login Failed',

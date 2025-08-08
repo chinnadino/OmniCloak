@@ -18,8 +18,7 @@ import { cn } from "@/lib/utils";
 import { Download, Image as ImageIcon, Key, Lightbulb, Loader2, Lock, UploadCloud } from "lucide-react";
 import Image from "next/image";
 import { useRef, useState, type ChangeEvent, type DragEvent, useEffect } from "react";
-import { db } from "@/lib/firebase";
-import { addDoc, collection, serverTimestamp } from "firebase/firestore";
+import { logEncodeDecode } from "@/lib/logger";
 import { useAuth } from "./auth-provider";
 
 
@@ -54,19 +53,6 @@ export default function ImageCloak() {
 
   const isLoading = isEncoding || isDecoding;
 
-  const logOperation = async (collectionName: string, data: object) => {
-    if (!user || !user.email) return;
-    try {
-      await addDoc(collection(db, collectionName), {
-        ...data,
-        userEmail: user.email,
-        timestamp: serverTimestamp(),
-      });
-    } catch (e) {
-      console.error(`Error logging to ${collectionName}:`, e);
-    }
-  };
-
   // Effect to handle encoding results
   useEffect(() => {
     if (encodeResult) {
@@ -84,7 +70,7 @@ export default function ImageCloak() {
             title: "Encoding Successful!",
             description: "Your message has been hidden in the image.",
         });
-        logOperation("encode_events", { status: 'success', messageLength: message.length, imageName: imageFile?.name });
+        logEncodeDecode("encode", { userEmail: user?.email, status: 'success', messageLength: message.length, imageName: imageFile?.name });
       }
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -93,7 +79,7 @@ export default function ImageCloak() {
   useEffect(() => {
     if (encodeError) {
         toast({ variant: "destructive", title: "Encoding Error", description: encodeError.message || "An unknown error occurred." });
-        logOperation("encode_events", { status: 'failure', error: encodeError.message, imageName: imageFile?.name });
+        logEncodeDecode("encode", { userEmail: user?.email, status: 'failure', error: encodeError.message, imageName: imageFile?.name });
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [encodeError]);
@@ -104,11 +90,11 @@ export default function ImageCloak() {
        if (decodeResult.message) {
             setDecodedMessage(decodeResult.message);
             toast({ title: "Decoding Successful!", description: "A secret message was found." });
-            logOperation("decode_events", { status: 'success', foundMessage: true, imageName: imageFile?.name });
+            logEncodeDecode("decode", { userEmail: user?.email, status: 'success', foundMessage: true, imageName: imageFile?.name });
         } else {
             setDecodedMessage(""); // Indicate attempt was made, no message found
             toast({ variant: "destructive", title: "No Message Found", description: "Could not find a hidden message in this image." });
-            logOperation("decode_events", { status: 'success', foundMessage: false, imageName: imageFile?.name });
+            logEncodeDecode("decode", { userEmail: user?.email, status: 'success', foundMessage: false, imageName: imageFile?.name });
         }
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -118,7 +104,7 @@ export default function ImageCloak() {
     if (decodeError) {
         toast({ variant: "destructive", title: "Decoding Error", description: decodeError.message || "An unknown error occurred." });
         setDecodedMessage(null);
-        logOperation("decode_events", { status: 'failure', error: decodeError.message, imageName: imageFile?.name });
+        logEncodeDecode("decode", { userEmail: user?.email, status: 'failure', error: decodeError.message, imageName: imageFile?.name });
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [decodeError]);
