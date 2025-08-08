@@ -10,7 +10,7 @@ import { KeyRound, AtSign, Loader2, Eye, EyeOff } from 'lucide-react';
 import { Logo } from '@/components/logo';
 import { useState, type FormEvent } from 'react';
 import { getAuth, sendPasswordResetEmail, signInWithEmailAndPassword } from 'firebase/auth';
-import { app } from '@/lib/firebase';
+import { app, db } from '@/lib/firebase';
 import { useToast } from '@/hooks/use-toast';
 import { useRouter } from 'next/navigation';
 import {
@@ -23,6 +23,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
 
 
 export default function LoginPage() {
@@ -37,6 +38,29 @@ export default function LoginPage() {
   const router = useRouter();
   const auth = getAuth(app);
 
+  const logLoginSuccess = async () => {
+    try {
+      await addDoc(collection(db, "login_success_events"), {
+        email: email,
+        timestamp: serverTimestamp(),
+      });
+    } catch (e) {
+      console.error("Error logging successful login: ", e);
+    }
+  };
+
+  const logLoginFailure = async (reason: string) => {
+    try {
+      await addDoc(collection(db, "login_failure_events"), {
+        email: email,
+        reason: reason,
+        timestamp: serverTimestamp(),
+      });
+    } catch (e) {
+      console.error("Error logging failed login: ", e);
+    }
+  };
+
   const handleLogin = async (e: FormEvent) => {
     e.preventDefault();
     setIsLoading(true);
@@ -45,17 +69,23 @@ export default function LoginPage() {
     try {
       await signInWithEmailAndPassword(auth, email, password);
       loggedIn = true;
+      await logLoginSuccess();
       toast({
         title: 'Login Successful',
         description: "Welcome back! You're being redirected.",
       });
     } catch (error: any) {
       let description = 'An unknown error occurred.';
+      let reason = 'unknown_error';
+
       if (error.code === 'auth/invalid-credential' || error.code === 'auth/wrong-password' || error.code === 'auth/user-not-found') {
         description = 'Invalid email or password. Please try again.';
+        reason = 'invalid_credential';
       } else {
         description = error.message;
+        reason = error.code;
       }
+      await logLoginFailure(reason);
       toast({
         variant: 'destructive',
         title: 'Login Failed',
