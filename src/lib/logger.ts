@@ -45,17 +45,17 @@ export const logEncodeDecode = async (type: 'encode' | 'decode', data: any) => {
         const logData: any = {
             userEmail: data.userEmail,
             status: data.status,
-            imageName: data.imageName,
+            imageName: data.imageName || 'unknown',
             timestamp: serverTimestamp(),
         };
 
         if (data.status === 'failure') {
-            logData.error = data.error;
+            logData.error = data.error || 'Unknown error';
         } else {
             if (type === 'encode') {
-               logData.messageLength = data.messageLength;
+               logData.messageLength = data.messageLength || 0;
             } else { // decode
-               logData.foundMessage = data.foundMessage;
+               logData.foundMessage = data.foundMessage || false;
             }
         }
 
@@ -64,3 +64,5 @@ export const logEncodeDecode = async (type: 'encode' | 'decode', data: any) => {
         console.error(`Error logging ${type} event:`, e);
     }
 };
+
+    

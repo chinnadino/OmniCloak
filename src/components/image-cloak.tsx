@@ -96,7 +96,7 @@ export default function ImageCloak() {
         });
       }
     }
-  }, [encodeResult, imageFile?.name, message.length]);
+  }, [encodeResult, imageFile, message]);
 
   useEffect(() => {
     if (encodeError) {
@@ -106,7 +106,7 @@ export default function ImageCloak() {
             data: { status: 'failure', error: encodeError.message, imageName: imageFile?.name }
         });
     }
-  }, [encodeError, imageFile?.name]);
+  }, [encodeError, imageFile]);
 
   // Effect to handle decoding results
   useEffect(() => {
@@ -127,7 +127,7 @@ export default function ImageCloak() {
             });
         }
     }
-  }, [decodeResult, imageFile?.name]);
+  }, [decodeResult, imageFile]);
   
   useEffect(() => {
     if (decodeError) {
@@ -138,7 +138,7 @@ export default function ImageCloak() {
             data: { status: 'failure', error: decodeError.message, imageName: imageFile?.name }
         });
     }
-  }, [decodeError, imageFile?.name]);
+  }, [decodeError, imageFile]);
 
 
   const toDataURL = (file: File): Promise<string> =>
@@ -468,3 +468,5 @@ export default function ImageCloak() {
     </div>
   );
 }
+
+    
