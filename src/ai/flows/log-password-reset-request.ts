@@ -22,6 +22,8 @@ export type PasswordResetRequestInput = z.infer<typeof PasswordResetRequestInput
 
 // This is the main exported function that the client will call.
 export async function logPasswordResetRequest(input: PasswordResetRequestInput): Promise<void> {
+  // This was missing. The client was calling an empty function.
+  // Now, it correctly invokes the Genkit flow.
   await logPasswordResetRequestFlow(input);
 }
 
