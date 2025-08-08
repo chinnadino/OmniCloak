@@ -47,13 +47,18 @@ This project is built with a modern web development stack, leveraging the streng
 
 ## Database
 
--   **Database**: **Firebase Firestore** is used as the backend NoSQL document database for storing application activity logs.
+-   **Database**: **Firebase Firestore** is used as the backend NoSQL document database.
+-   **Purpose**: While the app's core encoding/decoding functionality can operate without a database, Firestore is crucial for turning the tool into a robust and manageable service. It provides:
+    -   **Security Auditing**: Logging failed login attempts helps identify malicious activity like brute-force attacks.
+    -   **Usage Analytics**: Tracking successful encodes/decodes offers insights into how users interact with the application.
+    -   **Troubleshooting**: A detailed log of user actions is invaluable for debugging user-reported issues.
+
 -   **Data Model**: The application uses separate collections for different types of events to keep the data organized and easy to analyze:
     -   `login_events`: Logs all user login attempts, capturing both successes and failures (e.g., invalid credentials).
     -   `signup_events`: Logs all user registration attempts, including successes and failures (e.g., email already in use).
     -   `encode_events`: Logs each successful or failed image encoding operation performed by authenticated users.
     -   `decode_events`: Logs each successful or failed image decoding operation performed by authenticated users.
--   **Security**: Access to the database is managed by **Firestore Security Rules**. These rules ensure that authenticated users can write their own encoding/decoding logs, while allowing unauthenticated logging for critical events like failed logins in a secure, structured manner.
+-   **Security**: Access to the database is managed by **Firestore Security Rules**. These rules ensure that authenticated users can write their own encoding/decoding logs, while allowing unauthenticated logging for critical events like failed logins in a secure, structured manner. Timestamps are enforced on the server-side to ensure log integrity.
 
 ---
 
