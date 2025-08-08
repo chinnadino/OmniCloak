@@ -61,11 +61,9 @@ export default function LoginPage() {
       if (error.code === 'auth/invalid-credential' || error.code === 'auth/wrong-password' || error.code === 'auth/user-not-found') {
         description = 'Invalid email or password. Please try again.';
         reason = 'invalid_credentials';
-        console.log(`Login failed for ${email}: Invalid credentials.`);
       } else {
         description = error.message;
         reason = error.code;
-        console.error('Login failed:', error);
       }
       // if (reason) {
       //   await logLoginAttempt('failure', reason);
