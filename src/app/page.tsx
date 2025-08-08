@@ -69,7 +69,7 @@ export default function LoginPage() {
       });
     } catch (error: any) {
       let description = 'An unknown error occurred.';
-      let reason = 'unknown_error';
+      let reason: string | undefined;
       if (error.code === 'auth/invalid-credential' || error.code === 'auth/wrong-password' || error.code === 'auth/user-not-found') {
         description = 'Invalid email or password. Please try again.';
         reason = 'invalid_credentials';
