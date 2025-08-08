@@ -112,7 +112,7 @@ export default function LoginPage() {
         title: "Password Reset Email Sent",
         description: "Check your inbox for a link to reset your password.",
       });
-      // Log the successful request via the server-side flow
+      // Log the successful request via the server-side flow AFTER the user is notified.
       await logPasswordResetRequest({ email: resetEmail, status: 'success' });
       setShowResetDialog(false);
       setResetEmail("");

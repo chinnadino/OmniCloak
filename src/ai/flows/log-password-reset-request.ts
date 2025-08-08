@@ -1,5 +1,6 @@
-// Implemented by Gemini.
+
 'use server';
+
 /**
  * @fileOverview A flow for logging password reset requests.
  *
@@ -21,14 +22,8 @@ const PasswordResetRequestInputSchema = z.object({
 export type PasswordResetRequestInput = z.infer<typeof PasswordResetRequestInputSchema>;
 
 // This is the main exported function that the client will call.
-export async function logPasswordResetRequest(input: PasswordResetRequestInput): Promise<void> {
-  // This was missing. The client was calling an empty function.
-  // Now, it correctly invokes the Genkit flow.
-  await logPasswordResetRequestFlow(input);
-}
-
-// This defines the Genkit flow that runs on the server.
-const logPasswordResetRequestFlow = ai.defineFlow(
+// It is defined as a Genkit flow that runs on the server.
+export const logPasswordResetRequest = ai.defineFlow(
   {
     name: 'logPasswordResetRequestFlow',
     inputSchema: PasswordResetRequestInputSchema,
@@ -42,6 +37,7 @@ const logPasswordResetRequestFlow = ai.defineFlow(
         reason: input.errorReason || null,
         timestamp: serverTimestamp(),
       });
+      console.log(`Password reset event logged for ${input.email}`);
     } catch (e) {
       // Log the error on the server for debugging, but don't throw to the client.
       console.error('Failed to log password reset request:', e);
