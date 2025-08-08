@@ -14,14 +14,18 @@ const firebaseConfig = {
   "messagingSenderId": "731484183221"
 };
 
+let db: admin.firestore.Firestore;
+let auth: admin.auth.Auth;
+
 if (!admin.apps.length) {
   admin.initializeApp({
-    // Use application default credentials on the server
     credential: admin.credential.applicationDefault(),
     databaseURL: `https://${firebaseConfig.projectId}.firebaseio.com`,
     projectId: firebaseConfig.projectId,
   });
 }
 
-export const db = admin.firestore();
-export const auth = admin.auth();
+db = admin.firestore();
+auth = admin.auth();
+
+export { db, auth };
