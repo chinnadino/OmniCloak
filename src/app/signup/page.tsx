@@ -27,13 +27,13 @@ export default function SignupPage() {
   const router = useRouter();
   const auth = getAuth(app);
 
-  const logSignupAttempt = async (status: 'success' | 'failure', user: FirebaseUser | null, errorReason?: string) => {
+  const logSignupAttempt = async (status: 'success' | 'failure', data: { email: string, name: string, reason?: string }) => {
     try {
       await addDoc(collection(db, "signup_events"), {
-        email: user?.email || email,
-        displayName: user?.displayName || name,
+        email: data.email,
+        displayName: data.name,
         status: status,
-        reason: errorReason || null,
+        reason: data.reason || null,
         timestamp: serverTimestamp(),
       });
     } catch (e) {
@@ -52,17 +52,18 @@ export default function SignupPage() {
       return;
     }
     setIsLoading(true);
-    let signedUpUser: FirebaseUser | null = null;
 
     try {
       const userCredential = await createUserWithEmailAndPassword(auth, email, password);
       await updateProfile(userCredential.user, { displayName: name });
-      signedUpUser = userCredential.user;
-      await logSignupAttempt('success', signedUpUser);
+      
+      await logSignupAttempt('success', { email, name });
+      
       toast({
         title: 'Signup Successful',
         description: "Your account has been created. You're being redirected.",
       });
+      router.push('/app');
     } catch (error: any) {
       let description = 'An unknown error occurred.';
       let reason = 'unknown_error';
@@ -76,7 +77,9 @@ export default function SignupPage() {
         description = error.message;
         reason = error.code;
       }
-      await logSignupAttempt('failure', null, reason);
+      
+      await logSignupAttempt('failure', { email, name, reason });
+
       toast({
         variant: 'destructive',
         title: 'Sign-up Failed',
@@ -84,9 +87,6 @@ export default function SignupPage() {
       });
     } finally {
         setIsLoading(false);
-        if (signedUpUser) {
-            router.push('/app');
-        }
     }
   };
 

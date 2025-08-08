@@ -65,16 +65,15 @@ export default function LoginPage() {
   const handleLogin = async (e: FormEvent) => {
     e.preventDefault();
     setIsLoading(true);
-    let loggedInUser: User | null = null;
     
     try {
       const userCredential = await signInWithEmailAndPassword(auth, email, password);
-      loggedInUser = userCredential.user;
-      await logLoginSuccess(loggedInUser);
+      await logLoginSuccess(userCredential.user);
       toast({
         title: 'Login Successful',
         description: "Welcome back! You're being redirected.",
       });
+      router.push('/app');
     } catch (error: any) {
       let description = 'An unknown error occurred.';
       let reason = 'unknown_error';
@@ -94,9 +93,6 @@ export default function LoginPage() {
       });
     } finally {
         setIsLoading(false);
-        if(loggedInUser) {
-            router.push('/app');
-        }
     }
   };
 
