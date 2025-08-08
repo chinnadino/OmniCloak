@@ -73,16 +73,14 @@ export default function ImageCloak() {
         logEncodeDecode("encode", { userEmail: user?.email, status: 'success', messageLength: message.length, imageName: imageFile?.name });
       }
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [encodeResult, user]);
+  }, [encodeResult, user, message, imageFile?.name]);
 
   useEffect(() => {
     if (encodeError) {
         toast({ variant: "destructive", title: "Encoding Error", description: encodeError.message || "An unknown error occurred." });
         logEncodeDecode("encode", { userEmail: user?.email, status: 'failure', error: encodeError.message, imageName: imageFile?.name });
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [encodeError, user]);
+  }, [encodeError, user, imageFile?.name]);
 
   // Effect to handle decoding results
   useEffect(() => {
@@ -97,8 +95,7 @@ export default function ImageCloak() {
             logEncodeDecode("decode", { userEmail: user?.email, status: 'success', foundMessage: false, imageName: imageFile?.name });
         }
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [decodeResult, user]);
+  }, [decodeResult, user, imageFile?.name]);
   
   useEffect(() => {
     if (decodeError) {
@@ -106,8 +103,7 @@ export default function ImageCloak() {
         setDecodedMessage(null);
         logEncodeDecode("decode", { userEmail: user?.email, status: 'failure', error: decodeError.message, imageName: imageFile?.name });
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [decodeError, user]);
+  }, [decodeError, user, imageFile?.name]);
 
 
   const toDataURL = (file: File): Promise<string> =>
