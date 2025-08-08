@@ -4,7 +4,6 @@
 import { useAuth } from "@/components/auth-provider";
 import { Loader2, User, LogOut } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect } from "react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Logo } from "@/components/logo";
@@ -28,12 +27,6 @@ export default function AppLayout({
   const { user, loading } = useAuth();
   const router = useRouter();
   const auth = getAuth(app);
-
-  useEffect(() => {
-    if (!loading && !user) {
-      router.push("/");
-    }
-  }, [user, loading, router]);
   
   const handleLogout = async () => {
     try {
@@ -53,7 +46,9 @@ export default function AppLayout({
   }
 
   if (!user) {
-    return (
+    // This can happen briefly on redirect, AuthProvider will handle the redirect.
+    // Show a loader to prevent flashing content.
+     return (
       <div className="flex h-screen items-center justify-center">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
       </div>
