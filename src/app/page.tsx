@@ -23,7 +23,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { logPasswordResetRequest } from '@/app/actions';
 
 
 export default function LoginPage() {
@@ -38,10 +37,6 @@ export default function LoginPage() {
   const router = useRouter();
   const auth = getAuth(app);
 
-  const logLoginAttempt = async (status: 'success' | 'failure', errorReason?: string) => {
-    // This function will be implemented later
-  };
-
   const handleLogin = async (e: FormEvent) => {
     e.preventDefault();
     setIsLoading(true);
@@ -50,24 +45,17 @@ export default function LoginPage() {
     try {
       await signInWithEmailAndPassword(auth, email, password);
       loggedIn = true;
-      // await logLoginAttempt('success');
       toast({
         title: 'Login Successful',
         description: "Welcome back! You're being redirected.",
       });
     } catch (error: any) {
       let description = 'An unknown error occurred.';
-      let reason: string | undefined;
       if (error.code === 'auth/invalid-credential' || error.code === 'auth/wrong-password' || error.code === 'auth/user-not-found') {
         description = 'Invalid email or password. Please try again.';
-        reason = 'invalid_credentials';
       } else {
         description = error.message;
-        reason = error.code;
       }
-      // if (reason) {
-      //   await logLoginAttempt('failure', reason);
-      // }
       toast({
         variant: 'destructive',
         title: 'Login Failed',
@@ -92,14 +80,9 @@ export default function LoginPage() {
     }
     setIsResetting(true);
     
-    // Always log the attempt, regardless of the outcome on the client.
-    await logPasswordResetRequest(resetEmail);
-
     try {
       await sendPasswordResetEmail(auth, resetEmail);
     } catch (error: any) {
-      // We handle specific errors to give the user feedback, but we still
-      // show a generic success message for 'auth/user-not-found' to prevent enumeration.
       if (error.code === 'auth/too-many-requests') {
         toast({
            variant: "destructive",
@@ -107,11 +90,10 @@ export default function LoginPage() {
            description: "You've requested a password reset too many times. Please wait a moment before trying again.",
         });
         setIsResetting(false);
-        return; // Exit the function here
+        return; 
       }
-       // For other errors, we can log them but we won't expose them to the user.
-       // 'auth/user-not-found' will fall through and show the success message.
       if (error.code !== 'auth/user-not-found') {
+         // We can log other errors to the console for debugging if needed, but we don't expose them.
          console.error("Password reset error:", error);
       }
     } 
