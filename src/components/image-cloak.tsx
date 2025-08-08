@@ -27,6 +27,11 @@ type AiAnalysis = {
   suggestedSettings: string;
 } | null;
 
+type OperationToLog = {
+    type: 'encode' | 'decode';
+    data: any;
+} | null;
+
 export default function ImageCloak() {
   const { toast } = useToast();
   const { user } = useAuth();
@@ -51,7 +56,22 @@ export default function ImageCloak() {
   const [decodedMessage, setDecodedMessage] = useState<string | null>(null);
   const { postMessage: postDecode, result: decodeResult, error: decodeError, loading: isDecoding } = useDecodeWorker();
 
+  // Logging state
+  const [operationToLog, setOperationToLog] = useState<OperationToLog>(null);
+
   const isLoading = isEncoding || isDecoding;
+
+  // Dedicated effect for logging to solve race conditions
+  useEffect(() => {
+    if (operationToLog && user) {
+        logEncodeDecode(operationToLog.type, {
+            ...operationToLog.data,
+            userEmail: user.email,
+        });
+        // Clear the operation after logging
+        setOperationToLog(null);
+    }
+  }, [operationToLog, user]);
 
   // Effect to handle encoding results
   useEffect(() => {
@@ -70,17 +90,23 @@ export default function ImageCloak() {
             title: "Encoding Successful!",
             description: "Your message has been hidden in the image.",
         });
-        logEncodeDecode("encode", { userEmail: user?.email, status: 'success', messageLength: message.length, imageName: imageFile?.name });
+        setOperationToLog({
+            type: 'encode',
+            data: { status: 'success', messageLength: message.length, imageName: imageFile?.name }
+        });
       }
     }
-  }, [encodeResult, user, message, imageFile?.name]);
+  }, [encodeResult, message, imageFile?.name]);
 
   useEffect(() => {
     if (encodeError) {
         toast({ variant: "destructive", title: "Encoding Error", description: encodeError.message || "An unknown error occurred." });
-        logEncodeDecode("encode", { userEmail: user?.email, status: 'failure', error: encodeError.message, imageName: imageFile?.name });
+        setOperationToLog({
+            type: 'encode',
+            data: { status: 'failure', error: encodeError.message, imageName: imageFile?.name }
+        });
     }
-  }, [encodeError, user, imageFile?.name]);
+  }, [encodeError, imageFile?.name]);
 
   // Effect to handle decoding results
   useEffect(() => {
@@ -88,22 +114,31 @@ export default function ImageCloak() {
        if (decodeResult.message) {
             setDecodedMessage(decodeResult.message);
             toast({ title: "Decoding Successful!", description: "A secret message was found." });
-            logEncodeDecode("decode", { userEmail: user?.email, status: 'success', foundMessage: true, imageName: imageFile?.name });
+            setOperationToLog({
+                type: 'decode',
+                data: { status: 'success', foundMessage: true, imageName: imageFile?.name }
+            });
         } else {
             setDecodedMessage(""); // Indicate attempt was made, no message found
             toast({ variant: "destructive", title: "No Message Found", description: "Could not find a hidden message in this image." });
-            logEncodeDecode("decode", { userEmail: user?.email, status: 'success', foundMessage: false, imageName: imageFile?.name });
+            setOperationToLog({
+                type: 'decode',
+                data: { status: 'success', foundMessage: false, imageName: imageFile?.name }
+            });
         }
     }
-  }, [decodeResult, user, imageFile?.name]);
+  }, [decodeResult, imageFile?.name]);
   
   useEffect(() => {
     if (decodeError) {
         toast({ variant: "destructive", title: "Decoding Error", description: decodeError.message || "An unknown error occurred." });
         setDecodedMessage(null);
-        logEncodeDecode("decode", { userEmail: user?.email, status: 'failure', error: decodeError.message, imageName: imageFile?.name });
+        setOperationToLog({
+            type: 'decode',
+            data: { status: 'failure', error: decodeError.message, imageName: imageFile?.name }
+        });
     }
-  }, [decodeError, user, imageFile?.name]);
+  }, [decodeError, imageFile?.name]);
 
 
   const toDataURL = (file: File): Promise<string> =>
@@ -126,12 +161,13 @@ export default function ImageCloak() {
       setDecodedMessage(null);
       setEncodedUrl(null);
       setIsAiLoading(false);
+      setOperationToLog(null);
   };
   
   const handleTabChange = (value: string) => {
     if (isLoading) return;
     setActiveTab(value);
-    setDecodedMessage(null);
+    resetState(true);
   }
 
   const handleFileSelect = (file: File | null) => {
@@ -219,6 +255,7 @@ export default function ImageCloak() {
 
     setAiAnalysis(null);
     setEncodedUrl(null);
+    setOperationToLog(null);
 
     const ctx = canvasRef.current.getContext('2d', { willReadFrequently: true });
     if (!ctx) {
@@ -243,6 +280,7 @@ export default function ImageCloak() {
       return;
     }
     setDecodedMessage(null);
+    setOperationToLog(null);
     
     const ctx = canvasRef.current.getContext('2d', { willReadFrequently: true });
     if (!ctx) {
@@ -430,5 +468,3 @@ export default function ImageCloak() {
     </div>
   );
 }
-
-    
