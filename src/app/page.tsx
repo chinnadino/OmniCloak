@@ -39,15 +39,15 @@ export default function LoginPage() {
   const auth = getAuth(app);
 
   const logLoginAttempt = async (status: 'success' | 'failure', errorReason?: string) => {
+    const collectionName = status === 'success' ? 'login_success_events' : 'login_failure_events';
     try {
-      await addDoc(collection(db, "login_events"), {
+      await addDoc(collection(db, collectionName), {
         email: email,
-        status: status,
         reason: errorReason || null,
         timestamp: serverTimestamp(),
       });
     } catch (e) {
-      console.error("Error logging login event: ", e);
+      console.error(`Error logging to ${collectionName}: `, e);
     }
   };
 
