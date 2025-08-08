@@ -68,7 +68,7 @@ export default function LoginPage() {
     } catch (e) {
       // This error is expected if Firestore rules don't allow unauthenticated writes.
       // We will log it to the console for debugging but not show a toast to the user.
-      console.error('Error logging password reset request: ', e);
+      console.error('Error logging password reset request (expected for unauthenticated users): ', e);
     }
   };
 
@@ -125,8 +125,6 @@ export default function LoginPage() {
     setIsResetting(true);
     try {
       await sendPasswordResetEmail(auth, resetEmail);
-      // The user gets the email. Now, attempt to log this event.
-      // This may fail due to permissions, but that's okay.
       await logPasswordResetRequest('success'); 
       toast({
         title: "Password Reset Email Sent",
@@ -135,8 +133,6 @@ export default function LoginPage() {
       setShowResetDialog(false);
       setResetEmail("");
     } catch (error: any) {
-      // This catch block will primarily handle errors from sendPasswordResetEmail itself.
-      // We'll also log the failure of the send attempt.
       let description = 'An unknown error occurred.';
       let reason = 'unknown_error';
       if (error.code === 'auth/user-not-found') {
