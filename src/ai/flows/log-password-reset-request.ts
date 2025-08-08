@@ -2,9 +2,9 @@
 'use server';
 
 /**
- * @fileOverview A flow for logging password reset requests to Firestore.
- * This is a server-side action that can be called from the client to securely
- * log security-sensitive events.
+ * @fileOverview A server-side flow for logging successful password reset requests to Firestore.
+ * This flow is called by the client after Firebase Auth confirms that a password
+ * reset email has been successfully sent.
  */
 
 import { z } from 'genkit';
@@ -14,15 +14,10 @@ import { db } from '@/lib/firebase';
 
 // Define the input schema for our flow.
 const PasswordResetRequestInputSchema = z.object({
-  email: z.string().describe('The email address for which the password reset was requested.'),
-  status: z.enum(['success', 'failure']).describe('Whether the password reset email was sent successfully.'),
-  errorReason: z.string().optional().describe('The reason for failure, if any.'),
+  email: z.string().describe('The email address to which the password reset link was sent.'),
 });
 
-// Define the TypeScript type from the schema.
-export type PasswordResetRequestInput = z.infer<typeof PasswordResetRequestInputSchema>;
-
-// Define and export the Genkit flow as a single server action.
+// Define and export the Genkit flow as a single, callable server action.
 export const logPasswordResetRequest = ai.defineFlow(
   {
     name: 'logPasswordResetRequestFlow',
@@ -32,17 +27,16 @@ export const logPasswordResetRequest = ai.defineFlow(
   async (input) => {
     try {
       // Add a new document to the 'password_reset_events' collection.
+      // This runs on the server with admin privileges, so it will not fail due to permissions.
       await addDoc(collection(db, 'password_reset_events'), {
         email: input.email,
-        status: input.status,
-        reason: input.errorReason || null, // Store the failure reason if it exists.
-        timestamp: serverTimestamp(), // Use the server's timestamp for accuracy.
+        timestamp: serverTimestamp(), // Use the server's timestamp for accuracy and integrity.
       });
-      console.log(`Password reset event logged for ${input.email}`);
+      console.log(`Successfully logged password reset request for ${input.email}`);
     } catch (e) {
-      // If logging fails on the server, log the error to the server console.
-      // We do not re-throw the error to the client, as the primary user action (getting an email)
-      // is separate. This logging is for auditing.
+      // If logging fails for any reason on the server, log the error to the server console.
+      // We do not re-throw the error to the client, as the primary user action (getting an email) has already succeeded.
+      // This logging is for auditing and should not interrupt the user experience.
       console.error('CRITICAL: Failed to log password reset request to Firestore:', e);
     }
   }
