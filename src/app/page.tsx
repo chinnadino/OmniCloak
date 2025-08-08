@@ -93,14 +93,16 @@ export default function LoginPage() {
       return;
     }
     setIsResetting(true);
+    
+    // Always log the attempt, regardless of the outcome on the client.
+    await logPasswordResetRequest(resetEmail);
+
     try {
-      // We always want to show a success message to prevent user enumeration.
-      // We'll still try to send the email and log it.
       await sendPasswordResetEmail(auth, resetEmail);
-      await logPasswordResetRequest(resetEmail);
     } catch (error: any) {
+      // We handle specific errors to give the user feedback, but we still
+      // show a generic success message for 'auth/user-not-found' to prevent enumeration.
       if (error.code === 'auth/too-many-requests') {
-        await logPasswordResetRequest(resetEmail); // Log the attempt even if rate-limited
         toast({
            variant: "destructive",
            title: "Too Many Requests",
@@ -109,22 +111,14 @@ export default function LoginPage() {
         setIsResetting(false);
         return; // Exit the function here
       }
-      // We only log other errors, but don't show them to the user unless it's not a 'user-not-found' error.
+       // For other errors, we can log them but we won't expose them to the user.
+       // 'auth/user-not-found' will fall through and show the success message.
       if (error.code !== 'auth/user-not-found') {
          console.error("Password reset error:", error);
-         toast({
-            variant: "destructive",
-            title: "Reset Failed",
-            description: "An unexpected error occurred. Please try again later.",
-         });
-         setIsResetting(false);
-         return; // Exit the function here
       }
-       // If the user is not found, we still want to log the attempt.
-       await logPasswordResetRequest(resetEmail);
     } 
 
-    // Always show success to the user.
+    // Always show success to the user to prevent email enumeration.
     toast({
         title: "Password Reset Requested",
         description: "If an account with that email exists, a reset link has been sent.",
