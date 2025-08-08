@@ -77,6 +77,7 @@ The project follows a standard Next.js App Router structure.
     -   `page.tsx`: The login page.
     -   `signup/page.tsx`: The user registration page.
     -   `app/page.tsx`: The main application page where the encoding/decoding happens.
+    -   `app/profile/page.tsx`: The user profile page.
     -   `layout.tsx`: The root layout for the application.
     -   `globals.css`: The global stylesheet, including Tailwind CSS directives and CSS variables for the ShadCN UI theme.
 
