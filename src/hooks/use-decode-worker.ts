@@ -10,6 +10,8 @@ export const useDecodeWorker = () => {
     const workerRef = useRef<Worker | null>(null);
 
     useEffect(() => {
+        if (typeof window === 'undefined') return;
+        
         // Use `new URL` with a static path to the worker script in the public directory.
         const worker = new Worker(new URL('/decode-worker.js', window.location.origin));
         workerRef.current = worker;
