@@ -44,7 +44,7 @@ export default function LoginPage() {
     
     try {
       const userCredential = await signInWithEmailAndPassword(auth, email, password);
-      await logLogin('success', { email: userCredential.user.email! });
+      logLogin('success', { email: userCredential.user.email! });
       toast({
         title: 'Login Successful',
         description: "Welcome back! You're being redirected.",
@@ -61,7 +61,7 @@ export default function LoginPage() {
         description = error.message;
         reason = error.code;
       }
-      await logLogin('failure', { email, reason });
+      logLogin('failure', { email, reason });
       toast({
         variant: 'destructive',
         title: 'Login Failed',

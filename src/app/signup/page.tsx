@@ -43,7 +43,7 @@ export default function SignupPage() {
       const userCredential = await createUserWithEmailAndPassword(auth, email, password);
       await updateProfile(userCredential.user, { displayName: name });
       
-      await logSignup('success', { email, name });
+      logSignup('success', { email, name });
       
       toast({
         title: 'Signup Successful',
@@ -64,7 +64,7 @@ export default function SignupPage() {
         reason = error.code;
       }
       
-      await logSignup('failure', { email, name, reason });
+      logSignup('failure', { email, name, reason });
 
       toast({
         variant: 'destructive',
