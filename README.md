@@ -62,6 +62,12 @@ This project is built with a modern web development stack, leveraging the streng
 -   **Security**: Access to the database is managed by **Firestore Security Rules**. These rules ensure that authenticated users can write their own encoding/decoding logs, while allowing unauthenticated logging for critical events like failed logins in a secure, structured manner. Timestamps are enforced on the server-side to ensure log integrity.
 
 ---
+## Limitations & Best Practices
+
+-   **Image Compression**: The steganography method used is sensitive to image compression. Sending the encoded image through messaging apps (like WhatsApp, iMessage, Signal, etc.) will **destroy the hidden message**.
+-   **Sharing Encoded Images**: To ensure the message can be decoded, the recipient must receive the **exact, original PNG file**. The best way to share it is as a file attachment in an email or through a file-sharing service like Google Drive or Dropbox.
+
+---
 
 ## Project Structure Overview
 
@@ -96,4 +102,5 @@ The project follows a standard Next.js App Router structure.
 -   `next.config.ts`: Configuration file for the Next.js framework.
 -   `tailwind.config.ts`: Configuration file for Tailwind CSS.
 -   `package.json`: Lists the project's dependencies and scripts.
+
 
