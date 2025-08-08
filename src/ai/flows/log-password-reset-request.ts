@@ -21,8 +21,6 @@ const PasswordResetRequestInputSchema = z.object({
 
 export type PasswordResetRequestInput = z.infer<typeof PasswordResetRequestInputSchema>;
 
-// This is the main exported function that the client will call.
-// It is defined as a Genkit flow that runs on the server.
 export const logPasswordResetRequest = ai.defineFlow(
   {
     name: 'logPasswordResetRequestFlow',
@@ -39,8 +37,10 @@ export const logPasswordResetRequest = ai.defineFlow(
       });
       console.log(`Password reset event logged for ${input.email}`);
     } catch (e) {
-      // Log the error on the server for debugging, but don't throw to the client.
       console.error('Failed to log password reset request:', e);
+      // We do not re-throw the error to the client.
+      // The primary action for the user (getting an email) is separate.
+      // This logging is for auditing purposes.
     }
   }
 );
