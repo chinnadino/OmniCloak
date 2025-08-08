@@ -92,7 +92,7 @@ export default function ImageCloak() {
         toast({ variant: "destructive", title: "Encoding Error", description: encodeError.message || "An unknown error occurred." });
         logOperation("encode_events", { status: 'failure', error: encodeError.message, imageName: imageFile?.name });
     }
-  }, [encodeResult, encodeError, toast]);
+  }, [encodeResult, encodeError]);
 
   // Effect to handle decoding results
   useEffect(() => {
@@ -112,7 +112,7 @@ export default function ImageCloak() {
         setDecodedMessage(null);
         logOperation("decode_events", { status: 'failure', error: decodeError.message, imageName: imageFile?.name });
     }
-  }, [decodeResult, decodeError, toast]);
+  }, [decodeResult, decodeError]);
 
 
   const toDataURL = (file: File): Promise<string> =>
