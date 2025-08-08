@@ -24,7 +24,6 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
-import { logPasswordResetRequest } from '@/ai/flows/log-password-reset-request';
 
 
 export default function LoginPage() {
@@ -109,8 +108,12 @@ export default function LoginPage() {
     try {
       await sendPasswordResetEmail(auth, resetEmail);
       
-      // Correctly call the server-side function with the expected object format.
-      await logPasswordResetRequest({ email: resetEmail });
+      // Log the password reset request directly to Firestore
+      await addDoc(collection(db, 'password_reset_events'), {
+        email: resetEmail,
+        timestamp: serverTimestamp(),
+        status: 'success',
+      });
 
       toast({
         title: "Password Reset Email Sent",
