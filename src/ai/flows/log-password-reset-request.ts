@@ -12,16 +12,13 @@ import { ai } from '@/ai/genkit';
 import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 
-// Define the input schema for our flow.
+// Define the input schema for our flow. It expects an object with an email property.
 const PasswordResetRequestInputSchema = z.object({
   email: z.string().describe('The email address to which the password reset link was sent.'),
 });
-export type PasswordResetRequestInput = z.infer<typeof PasswordResetRequestInputSchema>;
 
-/**
- * This is the exported function and Genkit flow that the client-side code calls.
- * It runs on the server and logs the password reset request to Firestore.
- */
+// This is the Genkit flow and the exported Server Action in one.
+// The client-side code calls this function directly.
 export const logPasswordResetRequest = ai.defineFlow(
   {
     name: 'logPasswordResetRequestFlow',
@@ -31,11 +28,11 @@ export const logPasswordResetRequest = ai.defineFlow(
   async (input) => {
     try {
       // Add a new document to the 'password_reset_events' collection.
-      // This runs on the server with admin privileges, so it will not fail due to permissions.
+      // This runs on the server with admin privileges.
       await addDoc(collection(db, 'password_reset_events'), {
         email: input.email,
         timestamp: serverTimestamp(), // Use the server's timestamp for accuracy and integrity.
-        status: 'success', // Explicitly log the status
+        status: 'success', // Explicitly log the status.
       });
       console.log(`Successfully logged password reset request for ${input.email}`);
     } catch (e) {
@@ -46,3 +43,6 @@ export const logPasswordResetRequest = ai.defineFlow(
     }
   }
 );
+
+// We need to export the type for the client to use.
+export type PasswordResetRequestInput = z.infer<typeof PasswordResetRequestInputSchema>;
