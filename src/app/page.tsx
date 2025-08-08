@@ -54,24 +54,6 @@ export default function LoginPage() {
     }
   };
 
-  const logPasswordResetRequest = async (status: 'success' | 'failure', errorReason?: string) => {
-    try {
-      const logData: { email: string; timestamp: any; status: string; reason?: string } = {
-        email: resetEmail,
-        timestamp: serverTimestamp(),
-        status: status,
-      };
-      if (status === 'failure' && errorReason) {
-        logData.reason = errorReason;
-      }
-      await addDoc(collection(db, 'password_reset_events'), logData);
-    } catch (e) {
-      // This error is expected if Firestore rules don't allow unauthenticated writes.
-      // We will log it to the console for debugging but not show a toast to the user.
-      console.error('Error logging password reset request (expected for unauthenticated users): ', e);
-    }
-  };
-
   const handleLogin = async (e: FormEvent) => {
     e.preventDefault();
     setIsLoading(true);
@@ -125,7 +107,6 @@ export default function LoginPage() {
     setIsResetting(true);
     try {
       await sendPasswordResetEmail(auth, resetEmail);
-      await logPasswordResetRequest('success'); 
       toast({
         title: "Password Reset Email Sent",
         description: "Check your inbox for a link to reset your password.",
@@ -134,15 +115,11 @@ export default function LoginPage() {
       setResetEmail("");
     } catch (error: any) {
       let description = 'An unknown error occurred.';
-      let reason = 'unknown_error';
       if (error.code === 'auth/user-not-found') {
         description = 'No user found with this email address.';
-        reason = 'user-not-found';
       } else {
         description = error.message;
-        reason = error.code;
       }
-      await logPasswordResetRequest('failure', reason);
       toast({
         variant: "destructive",
         title: "Reset Failed",
