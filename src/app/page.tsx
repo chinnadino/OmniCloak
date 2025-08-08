@@ -97,7 +97,9 @@ export default function LoginPage() {
         reason = error.code;
         console.error('Login failed:', error);
       }
-      await logLoginAttempt('failure', reason);
+      if (reason) {
+        await logLoginAttempt('failure', reason);
+      }
       toast({
         variant: 'destructive',
         title: 'Login Failed',
@@ -123,7 +125,8 @@ export default function LoginPage() {
     setIsResetting(true);
     try {
       await sendPasswordResetEmail(auth, resetEmail);
-      // Even if the next line fails due to permissions, the user gets the email.
+      // The user gets the email. Now, attempt to log this event.
+      // This may fail due to permissions, but that's okay.
       await logPasswordResetRequest('success'); 
       toast({
         title: "Password Reset Email Sent",
@@ -132,7 +135,8 @@ export default function LoginPage() {
       setShowResetDialog(false);
       setResetEmail("");
     } catch (error: any) {
-      // This catch block will primarily handle errors from sendPasswordResetEmail.
+      // This catch block will primarily handle errors from sendPasswordResetEmail itself.
+      // We'll also log the failure of the send attempt.
       let description = 'An unknown error occurred.';
       let reason = 'unknown_error';
       if (error.code === 'auth/user-not-found') {
