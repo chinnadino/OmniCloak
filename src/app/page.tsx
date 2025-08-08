@@ -108,12 +108,16 @@ export default function LoginPage() {
     setIsResetting(true);
     try {
       await sendPasswordResetEmail(auth, resetEmail);
+      
+      // The user-facing notification is the most important part. Show this immediately.
       toast({
         title: "Password Reset Email Sent",
         description: "Check your inbox for a link to reset your password.",
       });
-      // Log the successful request via the server-side flow AFTER the user is notified.
+
+      // Now, call the server-side flow to log the event. This runs in the background.
       await logPasswordResetRequest({ email: resetEmail, status: 'success' });
+
       setShowResetDialog(false);
       setResetEmail("");
     } catch (error: any) {
