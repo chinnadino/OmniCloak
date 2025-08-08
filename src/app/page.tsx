@@ -100,7 +100,7 @@ export default function LoginPage() {
       await logPasswordResetRequest(resetEmail);
     } catch (error: any) {
       if (error.code === 'auth/too-many-requests') {
-        console.error("Password reset error:", error);
+        await logPasswordResetRequest(resetEmail); // Log the attempt even if rate-limited
         toast({
            variant: "destructive",
            title: "Too Many Requests",
