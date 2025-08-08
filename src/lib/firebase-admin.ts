@@ -19,17 +19,29 @@ function getFirebaseAdmin() {
     return admin.app();
   }
 
-  const serviceAccount = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT_KEY || '{}');
+  const serviceAccountKey = process.env.FIREBASE_SERVICE_ACCOUNT_KEY;
+  if (!serviceAccountKey) {
+    console.warn("FIREBASE_SERVICE_ACCOUNT_KEY environment variable is not set. Admin SDK will not be initialized.");
+    // Return a mock or null object to avoid crashing the app during development
+    // if you don't need admin features locally. Or ensure the env var is set.
+    return null; 
+  }
 
-  return admin.initializeApp({
-    credential: admin.credential.cert(serviceAccount),
-    databaseURL: `https://${firebaseConfig.projectId}.firebaseio.com`,
-    projectId: firebaseConfig.projectId,
-  });
+  try {
+    const serviceAccount = JSON.parse(serviceAccountKey);
+    return admin.initializeApp({
+      credential: admin.credential.cert(serviceAccount),
+      databaseURL: `https://${firebaseConfig.projectId}.firebaseio.com`,
+      projectId: firebaseConfig.projectId,
+    });
+  } catch (error) {
+    console.error("Failed to parse FIREBASE_SERVICE_ACCOUNT_KEY:", error);
+    return null;
+  }
 }
 
 const app = getFirebaseAdmin();
-const db = admin.firestore(app);
-const auth = admin.auth(app);
+const db = app ? admin.firestore(app) : null;
+const auth = app ? admin.auth(app) : null;
 
 export { db, auth };
