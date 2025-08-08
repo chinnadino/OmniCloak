@@ -41,10 +41,25 @@ export const logEncodeDecode = async (type: 'encode' | 'decode', data: any) => {
     }
     try {
         const collectionName = type === 'encode' ? 'encode_events' : 'decode_events';
-        await addDoc(collection(db, collectionName), {
-            ...data,
+        
+        const logData: any = {
+            userEmail: data.userEmail,
+            status: data.status,
+            imageName: data.imageName,
             timestamp: serverTimestamp(),
-        });
+        };
+
+        if (data.error) {
+            logData.error = data.error;
+        }
+        
+        if (type === 'encode') {
+           logData.messageLength = data.messageLength;
+        } else { // decode
+           logData.foundMessage = data.foundMessage;
+        }
+
+        await addDoc(collection(db, collectionName), logData);
     } catch (e) {
         console.error(`Error logging ${type} event:`, e);
     }
