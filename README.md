@@ -13,7 +13,7 @@
 - **AI-Powered Assistance**:
   - **Optimal Message Length**: Before encoding, an AI-powered flow analyzes the uploaded image to suggest the maximum number of characters that can be hidden without significantly degrading image quality.
   - **Encoding Advisor**: After encoding, another AI flow provides an analysis of the settings used, offering insights for future use.
-- **Privacy First**: To ensure user privacy, we do not log or record any information about the images or messages you encode or decode. Your activity is your own.
+- **Privacy First**: To ensure user privacy, we do not store the user's encoding and decoding activities. We do not log or record any information about the images or the content of the messages you encode or decode. Your activity is your own.
 - **Responsive UI**: The interface is designed to be intuitive and responsive, with clear loading states and feedback for all operations.
 - **Performant Background Processing**: Computationally intensive tasks like encoding and decoding are performed in the background using Web Workers. This prevents the user interface from freezing, even when processing large images.
 
@@ -102,3 +102,4 @@ The project follows a standard Next.js App Router structure.
 -   `next.config.ts`: Configuration file for the Next.js framework.
 -   `tailwind.config.ts`: Configuration file for Tailwind CSS.
 -   `package.json`: Lists the project's dependencies and scripts.
+
