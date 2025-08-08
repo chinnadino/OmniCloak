@@ -54,7 +54,8 @@ This project is built with a modern web development stack, leveraging the streng
     -   **Troubleshooting**: A detailed log of user actions is invaluable for debugging user-reported issues.
 
 -   **Data Model**: The application uses separate collections for different types of events to keep the data organized and easy to analyze:
-    -   `login_events`: Logs all user login attempts, capturing both successes and failures (e.g., invalid credentials).
+    -   `login_success_events`: Logs all successful user login attempts.
+    -   `login_failure_events`: Logs all failed user login attempts (e.g., invalid credentials).
     -   `signup_events`: Logs all user registration attempts, including successes and failures (e.g., email already in use).
     -   `encode_events`: Logs each successful or failed image encoding operation performed by authenticated users.
     -   `decode_events`: Logs each successful or failed image decoding operation performed by authenticated users.
@@ -95,3 +96,4 @@ The project follows a standard Next.js App Router structure.
 -   `next.config.ts`: Configuration file for the Next.js framework.
 -   `tailwind.config.ts`: Configuration file for Tailwind CSS.
 -   `package.json`: Lists the project's dependencies and scripts.
+
