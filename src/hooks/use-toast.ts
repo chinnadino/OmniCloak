@@ -152,10 +152,6 @@ function toast({ ...props }: Toast) {
       toast: { ...props, id },
     })
   const dismiss = () => dispatch({ type: "DISMISS_TOAST", toastId: id })
-  
-  // Dismiss all existing toasts before adding a new one
-  dispatch({ type: "DISMISS_TOAST" });
-
 
   dispatch({
     type: "ADD_TOAST",
