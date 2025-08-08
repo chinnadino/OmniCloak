@@ -107,14 +107,11 @@ export default function LoginPage() {
     }
     setIsResetting(true);
     try {
-      // 1. Send the email via Firebase Auth.
       await sendPasswordResetEmail(auth, resetEmail);
-
-      // 2. On success, call the server-side flow to log the event.
-      // This is now guaranteed to call the correct server logic.
+      
+      // Correctly call the server-side function to log the event.
       await logPasswordResetRequest({ email: resetEmail });
 
-      // 3. Notify the user that the email was sent.
       toast({
         title: "Password Reset Email Sent",
         description: "Check your inbox for a link to reset your password.",
@@ -123,7 +120,6 @@ export default function LoginPage() {
       setShowResetDialog(false);
       setResetEmail("");
     } catch (error: any) {
-      // This catch block handles errors from sendPasswordResetEmail (e.g., user not found).
       let description = 'An unknown error occurred.';
       if (error.code === 'auth/user-not-found') {
         description = 'No user found with this email address.';
