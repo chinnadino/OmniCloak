@@ -57,6 +57,7 @@ This project is built with a modern web development stack, leveraging the streng
     -   `login_success_events`: Logs all successful user login attempts.
     -   `login_failure_events`: Logs all failed user login attempts (e.g., invalid credentials).
     -   `signup_events`: Logs all user registration attempts, including successes and failures (e.g., email already in use).
+    -   `password_reset_events`: Logs all password reset requests, including successes and failures.
     -   `encode_events`: Logs each successful or failed image encoding operation performed by authenticated users.
     -   `decode_events`: Logs each successful or failed image decoding operation performed by authenticated users.
 -   **Security**: Access to the database is managed by **Firestore Security Rules**. These rules ensure that authenticated users can write their own encoding/decoding logs, while allowing unauthenticated logging for critical events like failed logins in a secure, structured manner. Timestamps are enforced on the server-side to ensure log integrity.
