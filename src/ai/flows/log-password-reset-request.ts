@@ -18,8 +18,12 @@ const PasswordResetRequestInputSchema = z.object({
 });
 export type PasswordResetRequestInput = z.infer<typeof PasswordResetRequestInputSchema>;
 
-// Define the Genkit flow that contains the logging logic.
-const logPasswordResetRequestFlow = ai.defineFlow(
+
+/**
+ * Defines and exports the Genkit flow as a single, callable server action.
+ * When the client calls this function, it executes with server-side privileges.
+ */
+export const logPasswordResetRequest = ai.defineFlow(
   {
     name: 'logPasswordResetRequestFlow',
     inputSchema: PasswordResetRequestInputSchema,
@@ -42,11 +46,3 @@ const logPasswordResetRequestFlow = ai.defineFlow(
     }
   }
 );
-
-
-// Export a single, callable server action that executes the flow.
-// This is the function that the client-side code will import and call.
-export async function logPasswordResetRequest(input: PasswordResetRequestInput): Promise<void> {
-  // This line was the missing piece. It correctly invokes the Genkit flow.
-  return logPasswordResetRequestFlow(input);
-}
