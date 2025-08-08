@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { KeyRound, AtSign, User, Loader2, Eye, EyeOff } from 'lucide-react';
 import { Logo } from '@/components/logo';
 import { useState, type FormEvent } from 'react';
-import { getAuth, createUserWithEmailAndPassword, updateProfile } from 'firebase/auth';
+import { getAuth, createUserWithEmailAndPassword, updateProfile, type User as FirebaseUser } from 'firebase/auth';
 import { app, db } from '@/lib/firebase';
 import { useToast } from '@/hooks/use-toast';
 import { useRouter } from 'next/navigation';
@@ -27,11 +27,11 @@ export default function SignupPage() {
   const router = useRouter();
   const auth = getAuth(app);
 
-  const logSignupAttempt = async (status: 'success' | 'failure', errorReason?: string) => {
+  const logSignupAttempt = async (status: 'success' | 'failure', user: FirebaseUser | null, errorReason?: string) => {
     try {
       await addDoc(collection(db, "signup_events"), {
-        email: email,
-        displayName: name,
+        email: user?.email || email,
+        displayName: user?.displayName || name,
         status: status,
         reason: errorReason || null,
         timestamp: serverTimestamp(),
@@ -52,13 +52,13 @@ export default function SignupPage() {
       return;
     }
     setIsLoading(true);
-    let signedUp = false;
+    let signedUpUser: FirebaseUser | null = null;
 
     try {
       const userCredential = await createUserWithEmailAndPassword(auth, email, password);
       await updateProfile(userCredential.user, { displayName: name });
-      signedUp = true;
-      await logSignupAttempt('success');
+      signedUpUser = userCredential.user;
+      await logSignupAttempt('success', signedUpUser);
       toast({
         title: 'Signup Successful',
         description: "Your account has been created. You're being redirected.",
@@ -76,7 +76,7 @@ export default function SignupPage() {
         description = error.message;
         reason = error.code;
       }
-      await logSignupAttempt('failure', reason);
+      await logSignupAttempt('failure', null, reason);
       toast({
         variant: 'destructive',
         title: 'Sign-up Failed',
@@ -84,7 +84,7 @@ export default function SignupPage() {
       });
     } finally {
         setIsLoading(false);
-        if (signedUp) {
+        if (signedUpUser) {
             router.push('/app');
         }
     }

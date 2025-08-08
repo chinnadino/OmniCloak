@@ -77,7 +77,6 @@ export default function ImageCloak() {
       const tempCtx = tempCanvas.getContext('2d');
       if (tempCtx) {
         tempCtx.putImageData(imageData, 0, 0);
-        // Always use PNG for the output to ensure lossless storage of LSB data
         const url = tempCanvas.toDataURL('image/png');
         setEncodedUrl(url);
         setImagePreview(url);
@@ -88,11 +87,16 @@ export default function ImageCloak() {
         logOperation("encode_events", { status: 'success', messageLength: message.length, imageName: imageFile?.name });
       }
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [encodeResult]);
+
+  useEffect(() => {
     if (encodeError) {
         toast({ variant: "destructive", title: "Encoding Error", description: encodeError.message || "An unknown error occurred." });
         logOperation("encode_events", { status: 'failure', error: encodeError.message, imageName: imageFile?.name });
     }
-  }, [encodeResult, encodeError]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [encodeError]);
 
   // Effect to handle decoding results
   useEffect(() => {
@@ -107,12 +111,17 @@ export default function ImageCloak() {
             logOperation("decode_events", { status: 'success', foundMessage: false, imageName: imageFile?.name });
         }
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [decodeResult]);
+  
+  useEffect(() => {
     if (decodeError) {
         toast({ variant: "destructive", title: "Decoding Error", description: decodeError.message || "An unknown error occurred." });
         setDecodedMessage(null);
         logOperation("decode_events", { status: 'failure', error: decodeError.message, imageName: imageFile?.name });
     }
-  }, [decodeResult, decodeError]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [decodeError]);
 
 
   const toDataURL = (file: File): Promise<string> =>
