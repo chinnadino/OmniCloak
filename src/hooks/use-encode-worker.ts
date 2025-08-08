@@ -12,8 +12,8 @@ export const useEncodeWorker = () => {
     useEffect(() => {
         if (typeof window === 'undefined') return;
 
-        // Use `new URL` with a static path to the worker script in the public directory.
-        const worker = new Worker(new URL('/encode-worker.js', window.location.origin));
+        // Use a static path to the worker script in the public directory.
+        const worker = new Worker('/encode-worker.js');
         workerRef.current = worker;
 
         worker.onmessage = (event: MessageEvent<any>) => {
