@@ -22,7 +22,7 @@ export type PasswordResetRequestInput = z.infer<typeof PasswordResetRequestInput
  * This is the exported function and Genkit flow that the client-side code calls.
  * It runs on the server and logs the password reset request to Firestore.
  */
-const logPasswordResetRequestFlow = ai.defineFlow(
+export const logPasswordResetRequest = ai.defineFlow(
   {
     name: 'logPasswordResetRequestFlow',
     inputSchema: PasswordResetRequestInputSchema,
@@ -46,10 +46,3 @@ const logPasswordResetRequestFlow = ai.defineFlow(
     }
   }
 );
-
-
-export async function logPasswordResetRequest(input: PasswordResetRequestInput): Promise<void> {
-  // This is the critical line that was missing.
-  // It ensures the exported function actually executes the Genkit flow.
-  return logPasswordResetRequestFlow(input);
-}

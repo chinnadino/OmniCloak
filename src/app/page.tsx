@@ -109,7 +109,7 @@ export default function LoginPage() {
     try {
       await sendPasswordResetEmail(auth, resetEmail);
       
-      // Correctly call the server-side function to log the event.
+      // Correctly call the server-side function with the expected object format.
       await logPasswordResetRequest({ email: resetEmail });
 
       toast({
