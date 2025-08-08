@@ -107,7 +107,7 @@ export default function LoginPage() {
            description: "You've requested a password reset too many times. Please wait a moment before trying again.",
         });
         setIsResetting(false);
-        return;
+        return; // Exit the function here
       }
       // We only log other errors, but don't show them to the user unless it's not a 'user-not-found' error.
       if (error.code !== 'auth/user-not-found') {
@@ -118,7 +118,7 @@ export default function LoginPage() {
             description: "An unexpected error occurred. Please try again later.",
          });
          setIsResetting(false);
-         return;
+         return; // Exit the function here
       }
        // If the user is not found, we still want to log the attempt.
        await logPasswordResetRequest(resetEmail);
