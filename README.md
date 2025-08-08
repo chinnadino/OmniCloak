@@ -1,6 +1,6 @@
 # ImageCloak: Secure Steganography Tool
 
-ImageCloak is a modern web application designed for secure steganography, allowing users to embed and extract secret messages hidden within images. Built with a robust tech stack including Next.js, React, and TypeScript, it leverages Web Workers for performant, non-blocking image processing. The application is enhanced with AI-powered features using Google's Genkit and Gemini models to provide users with intelligent suggestions for optimal message encoding. All user activities, such as encoding, decoding, and login attempts, are securely logged to immutable collections in Firebase Firestore, ensuring a tamper-proof audit trail.
+**Abstract:** ImageCloak is a modern web application designed for secure steganography, allowing users to embed and extract secret messages hidden within images. Built with a robust tech stack including Next.js, React, and TypeScript, it leverages Web Workers for performant, non-blocking image processing. The application is enhanced with AI-powered features using Google's Genkit and Gemini models to provide users with intelligent suggestions for optimal message encoding. All user activities, such as encoding, decoding, and login attempts, are securely logged to immutable collections in Firebase Firestore, ensuring a tamper-proof audit trail.
 
 ---
 
@@ -102,6 +102,3 @@ The project follows a standard Next.js App Router structure.
 -   `next.config.ts`: Configuration file for the Next.js framework.
 -   `tailwind.config.ts`: Configuration file for Tailwind CSS.
 -   `package.json`: Lists the project's dependencies and scripts.
-
-
-
