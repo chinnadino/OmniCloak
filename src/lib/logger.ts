@@ -33,36 +33,4 @@ export const logLogin = async (status: 'success' | 'failure', data: { email: str
         console.error(`Error logging ${status} login: `, e);
     }
 }
-
-export const logEncodeDecode = async (type: 'encode' | 'decode', data: any) => {
-    if (!data.userEmail) {
-        console.error("User email is missing, cannot log event.");
-        return;
-    }
-    try {
-        const collectionName = type === 'encode' ? 'encode_events' : 'decode_events';
-        
-        const logData: any = {
-            userEmail: data.userEmail,
-            status: data.status,
-            imageName: data.imageName || 'unknown',
-            timestamp: serverTimestamp(),
-        };
-
-        if (data.status === 'failure') {
-            logData.error = data.error || 'Unknown error';
-        } else {
-            if (type === 'encode') {
-               logData.messageLength = data.messageLength || 0;
-            } else { // decode
-               logData.foundMessage = data.foundMessage || false;
-            }
-        }
-
-        await addDoc(collection(db, collectionName), logData);
-    } catch (e) {
-        console.error(`Error logging ${type} event:`, e);
-    }
-};
-
     

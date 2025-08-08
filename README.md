@@ -1,6 +1,6 @@
 # ImageCloak: Secure Steganography Tool
 
-**Abstract:** ImageCloak is a modern web application designed for secure steganography, allowing users to embed and extract secret messages hidden within images. Built with a robust tech stack including Next.js, React, and TypeScript, it leverages Web Workers for performant, non-blocking image processing. The application is enhanced with AI-powered features using Google's Genkit and Gemini models to provide users with intelligent suggestions for optimal message encoding. All user activities, such as encoding, decoding, and login attempts, are securely logged to immutable collections in Firebase Firestore, ensuring a tamper-proof audit trail.
+**Abstract:** ImageCloak is a modern web application designed for secure steganography, allowing users to embed and extract secret messages hidden within images. Built with a robust tech stack including Next.js, React, and TypeScript, it leverages Web Workers for performant, non-blocking image processing. The application is enhanced with AI-powered features using Google's Genkit and Gemini models to provide users with intelligent suggestions for optimal message encoding. All user authentication activities, such as login and signup attempts, are securely logged to immutable collections in Firebase Firestore, ensuring a tamper-proof audit trail.
 
 ---
 
@@ -13,6 +13,7 @@
 - **AI-Powered Assistance**:
   - **Optimal Message Length**: Before encoding, an AI-powered flow analyzes the uploaded image to suggest the maximum number of characters that can be hidden without significantly degrading image quality.
   - **Encoding Advisor**: After encoding, another AI flow provides an analysis of the settings used, offering insights for future use.
+- **Privacy First**: To ensure user privacy, we do not log or record any information about the images or messages you encode or decode. Your activity is your own.
 - **Responsive UI**: The interface is designed to be intuitive and responsive, with clear loading states and feedback for all operations.
 - **Performant Background Processing**: Computationally intensive tasks like encoding and decoding are performed in the background using Web Workers. This prevents the user interface from freezing, even when processing large images.
 
@@ -50,16 +51,14 @@ This project is built with a modern web development stack, leveraging the streng
 -   **Database**: **Firebase Firestore** is used as the backend NoSQL document database.
 -   **Purpose**: While the app's core encoding/decoding functionality can operate without a database, Firestore is crucial for turning the tool into a robust and manageable service. It provides:
     -   **Security Auditing**: Logging failed login attempts helps identify malicious activity like brute-force attacks.
-    -   **Usage Analytics**: Tracking successful encodes/decodes offers insights into how users interact with the application.
-    -   **Troubleshooting**: A detailed log of user actions is invaluable for debugging user-reported issues.
+    -   **Usage Analytics**: Tracking successful logins and signups offers insights into user acquisition.
+    -   **Troubleshooting**: A detailed log of user authentication actions is invaluable for debugging user-reported issues.
 
 -   **Data Model**: The application uses separate collections for different types of events to keep the data organized and easy to analyze:
     -   `login_success_events`: Logs all successful user login attempts.
     -   `login_failure_events`: Logs all failed user login attempts (e.g., invalid credentials).
     -   `signup_events`: Logs all user registration attempts, including successes and failures (e.g., email already in use).
-    -   `encode_events`: Logs each successful or failed image encoding operation performed by authenticated users.
-    -   `decode_events`: Logs each successful or failed image decoding operation performed by authenticated users.
--   **Security**: Access to the database is managed by **Firestore Security Rules**. These rules ensure that authenticated users can write their own encoding/decoding logs, while allowing unauthenticated logging for critical events like failed logins in a secure, structured manner. Timestamps are enforced on the server-side to ensure log integrity.
+-   **Security**: Access to the database is managed by **Firestore Security Rules**. These rules ensure that authenticated users can write their own logs, while allowing unauthenticated logging for critical events like failed logins in a secure, structured manner. Timestamps are enforced on the server-side to ensure log integrity.
 
 ---
 ## Limitations & Best Practices

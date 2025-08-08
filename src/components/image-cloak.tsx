@@ -18,8 +18,6 @@ import { cn } from "@/lib/utils";
 import { Download, Image as ImageIcon, Key, Lightbulb, Loader2, Lock, UploadCloud } from "lucide-react";
 import Image from "next/image";
 import { useRef, useState, type ChangeEvent, type DragEvent, useEffect } from "react";
-import { logEncodeDecode } from "@/lib/logger";
-import { useAuth } from "./auth-provider";
 
 
 type AiAnalysis = {
@@ -27,14 +25,8 @@ type AiAnalysis = {
   suggestedSettings: string;
 } | null;
 
-type OperationToLog = {
-    type: 'encode' | 'decode';
-    data: any;
-} | null;
-
 export default function ImageCloak() {
   const { toast } = useToast();
-  const { user } = useAuth();
   const [activeTab, setActiveTab] = useState("encode");
   
   // Shared state
@@ -56,22 +48,7 @@ export default function ImageCloak() {
   const [decodedMessage, setDecodedMessage] = useState<string | null>(null);
   const { postMessage: postDecode, result: decodeResult, error: decodeError, loading: isDecoding } = useDecodeWorker();
 
-  // Logging state
-  const [operationToLog, setOperationToLog] = useState<OperationToLog>(null);
-
   const isLoading = isEncoding || isDecoding;
-
-  // Dedicated effect for logging to solve race conditions
-  useEffect(() => {
-    if (operationToLog && user?.email) {
-        logEncodeDecode(operationToLog.type, {
-            ...operationToLog.data,
-            userEmail: user.email,
-        });
-        // Clear the operation after logging
-        setOperationToLog(null);
-    }
-  }, [operationToLog, user]);
 
   // Effect to handle encoding results
   useEffect(() => {
@@ -90,23 +67,15 @@ export default function ImageCloak() {
             title: "Encoding Successful!",
             description: "Your message has been hidden in the image.",
         });
-        setOperationToLog({
-            type: 'encode',
-            data: { status: 'success', messageLength: message.length, imageName: imageFile?.name }
-        });
       }
     }
-  }, [encodeResult, imageFile, message, toast]);
+  }, [encodeResult, toast]);
 
   useEffect(() => {
     if (encodeError) {
         toast({ variant: "destructive", title: "Encoding Error", description: encodeError.message || "An unknown error occurred." });
-        setOperationToLog({
-            type: 'encode',
-            data: { status: 'failure', error: encodeError.message, imageName: imageFile?.name }
-        });
     }
-  }, [encodeError, imageFile, toast]);
+  }, [encodeError, toast]);
 
   // Effect to handle decoding results
   useEffect(() => {
@@ -114,31 +83,19 @@ export default function ImageCloak() {
        if (decodeResult.message) {
             setDecodedMessage(decodeResult.message);
             toast({ title: "Decoding Successful!", description: "A secret message was found." });
-            setOperationToLog({
-                type: 'decode',
-                data: { status: 'success', foundMessage: true, imageName: imageFile?.name }
-            });
         } else {
             setDecodedMessage(""); // Indicate attempt was made, no message found
             toast({ variant: "destructive", title: "No Message Found", description: "Could not find a hidden message in this image." });
-            setOperationToLog({
-                type: 'decode',
-                data: { status: 'success', foundMessage: false, imageName: imageFile?.name }
-            });
         }
     }
-  }, [decodeResult, imageFile, toast]);
+  }, [decodeResult, toast]);
   
   useEffect(() => {
     if (decodeError) {
         toast({ variant: "destructive", title: "Decoding Error", description: decodeError.message || "An unknown error occurred." });
         setDecodedMessage(null);
-        setOperationToLog({
-            type: 'decode',
-            data: { status: 'failure', error: decodeError.message, imageName: imageFile?.name }
-        });
     }
-  }, [decodeError, imageFile, toast]);
+  }, [decodeError, toast]);
 
 
   const toDataURL = (file: File): Promise<string> =>
@@ -161,7 +118,6 @@ export default function ImageCloak() {
       setDecodedMessage(null);
       setEncodedUrl(null);
       setIsAiLoading(false);
-      setOperationToLog(null);
   };
   
   const handleTabChange = (value: string) => {
@@ -255,7 +211,6 @@ export default function ImageCloak() {
 
     setAiAnalysis(null);
     setEncodedUrl(null);
-    setOperationToLog(null);
 
     const ctx = canvasRef.current.getContext('2d', { willReadFrequently: true });
     if (!ctx) {
@@ -280,7 +235,6 @@ export default function ImageCloak() {
       return;
     }
     setDecodedMessage(null);
-    setOperationToLog(null);
     
     const ctx = canvasRef.current.getContext('2d', { willReadFrequently: true });
     if (!ctx) {
