@@ -63,7 +63,7 @@ export default function ImageCloak() {
 
   // Dedicated effect for logging to solve race conditions
   useEffect(() => {
-    if (operationToLog && user) {
+    if (operationToLog && user?.email) {
         logEncodeDecode(operationToLog.type, {
             ...operationToLog.data,
             userEmail: user.email,
@@ -96,7 +96,7 @@ export default function ImageCloak() {
         });
       }
     }
-  }, [encodeResult, message, imageFile?.name]);
+  }, [encodeResult]);
 
   useEffect(() => {
     if (encodeError) {
@@ -106,7 +106,7 @@ export default function ImageCloak() {
             data: { status: 'failure', error: encodeError.message, imageName: imageFile?.name }
         });
     }
-  }, [encodeError, imageFile?.name]);
+  }, [encodeError]);
 
   // Effect to handle decoding results
   useEffect(() => {
@@ -127,7 +127,7 @@ export default function ImageCloak() {
             });
         }
     }
-  }, [decodeResult, imageFile?.name]);
+  }, [decodeResult]);
   
   useEffect(() => {
     if (decodeError) {
@@ -138,7 +138,7 @@ export default function ImageCloak() {
             data: { status: 'failure', error: decodeError.message, imageName: imageFile?.name }
         });
     }
-  }, [decodeError, imageFile?.name]);
+  }, [decodeError]);
 
 
   const toDataURL = (file: File): Promise<string> =>
@@ -468,3 +468,5 @@ export default function ImageCloak() {
     </div>
   );
 }
+
+    
