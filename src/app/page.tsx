@@ -10,7 +10,7 @@ import { KeyRound, AtSign, Loader2, Eye, EyeOff } from 'lucide-react';
 import { Logo } from '@/components/logo';
 import { useState, type FormEvent } from 'react';
 import { getAuth, sendPasswordResetEmail, signInWithEmailAndPassword } from 'firebase/auth';
-import { app, db } from '@/lib/firebase';
+import { app } from '@/lib/firebase';
 import { useToast } from '@/hooks/use-toast';
 import { useRouter } from 'next/navigation';
 import {
@@ -23,7 +23,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
+import { logPasswordResetRequest } from '@/app/actions';
 
 
 export default function LoginPage() {
@@ -39,19 +39,7 @@ export default function LoginPage() {
   const auth = getAuth(app);
 
   const logLoginAttempt = async (status: 'success' | 'failure', errorReason?: string) => {
-    const collectionName = status === 'success' ? 'login_success_events' : 'login_failure_events';
-    try {
-      const logData: { email: string; timestamp: any; reason?: string } = {
-        email: email,
-        timestamp: serverTimestamp(),
-      };
-      if (status === 'failure' && errorReason) {
-        logData.reason = errorReason;
-      }
-      await addDoc(collection(db, collectionName), logData);
-    } catch (e) {
-      console.error(`Error logging to ${collectionName}: `, e);
-    }
+    // This function will be implemented later
   };
 
   const handleLogin = async (e: FormEvent) => {
@@ -62,7 +50,7 @@ export default function LoginPage() {
     try {
       await signInWithEmailAndPassword(auth, email, password);
       loggedIn = true;
-      await logLoginAttempt('success');
+      // await logLoginAttempt('success');
       toast({
         title: 'Login Successful',
         description: "Welcome back! You're being redirected.",
@@ -79,9 +67,9 @@ export default function LoginPage() {
         reason = error.code;
         console.error('Login failed:', error);
       }
-      if (reason) {
-        await logLoginAttempt('failure', reason);
-      }
+      // if (reason) {
+      //   await logLoginAttempt('failure', reason);
+      // }
       toast({
         variant: 'destructive',
         title: 'Login Failed',
@@ -108,12 +96,8 @@ export default function LoginPage() {
     try {
       await sendPasswordResetEmail(auth, resetEmail);
       
-      // Log the password reset request directly to Firestore
-      await addDoc(collection(db, 'password_reset_events'), {
-        email: resetEmail,
-        timestamp: serverTimestamp(),
-        status: 'success',
-      });
+      // Log the password reset request using the server action
+      await logPasswordResetRequest(resetEmail);
 
       toast({
         title: "Password Reset Email Sent",
@@ -123,6 +107,7 @@ export default function LoginPage() {
       setShowResetDialog(false);
       setResetEmail("");
     } catch (error: any) {
+      console.error("Password reset error:", error);
       let description = 'An unknown error occurred.';
       if (error.code === 'auth/user-not-found') {
         description = 'No user found with this email address.';
