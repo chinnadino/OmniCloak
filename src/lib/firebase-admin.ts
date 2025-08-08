@@ -14,18 +14,22 @@ const firebaseConfig = {
   "messagingSenderId": "731484183221"
 };
 
-let db: admin.firestore.Firestore;
-let auth: admin.auth.Auth;
+function getFirebaseAdmin() {
+  if (admin.apps.length > 0) {
+    return admin.app();
+  }
 
-if (!admin.apps.length) {
-  admin.initializeApp({
-    credential: admin.credential.applicationDefault(),
+  const serviceAccount = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT_KEY || '{}');
+
+  return admin.initializeApp({
+    credential: admin.credential.cert(serviceAccount),
     databaseURL: `https://${firebaseConfig.projectId}.firebaseio.com`,
     projectId: firebaseConfig.projectId,
   });
 }
 
-db = admin.firestore();
-auth = admin.auth();
+const app = getFirebaseAdmin();
+const db = admin.firestore(app);
+const auth = admin.auth(app);
 
 export { db, auth };
