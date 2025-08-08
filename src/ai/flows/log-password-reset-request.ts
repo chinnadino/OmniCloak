@@ -16,9 +16,10 @@ import { db } from '@/lib/firebase';
 const PasswordResetRequestInputSchema = z.object({
   email: z.string().describe('The email address to which the password reset link was sent.'),
 });
+export type PasswordResetRequestInput = z.infer<typeof PasswordResetRequestInputSchema>;
 
-// Define and export the Genkit flow as a single, callable server action.
-export const logPasswordResetRequest = ai.defineFlow(
+// Define the Genkit flow that contains the logging logic.
+const logPasswordResetRequestFlow = ai.defineFlow(
   {
     name: 'logPasswordResetRequestFlow',
     inputSchema: PasswordResetRequestInputSchema,
@@ -41,3 +42,11 @@ export const logPasswordResetRequest = ai.defineFlow(
     }
   }
 );
+
+
+// Export a single, callable server action that executes the flow.
+// This is the function that the client-side code will import and call.
+export async function logPasswordResetRequest(input: PasswordResetRequestInput): Promise<void> {
+  // This line was the missing piece. It correctly invokes the Genkit flow.
+  return logPasswordResetRequestFlow(input);
+}
