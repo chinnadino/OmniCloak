@@ -99,7 +99,17 @@ export default function LoginPage() {
       await sendPasswordResetEmail(auth, resetEmail);
       await logPasswordResetRequest(resetEmail);
     } catch (error: any) {
-      // We only log the error, but don't show it to the user unless it's not a 'user-not-found' error.
+      if (error.code === 'auth/too-many-requests') {
+        console.error("Password reset error:", error);
+        toast({
+           variant: "destructive",
+           title: "Too Many Requests",
+           description: "You've requested a password reset too many times. Please wait a moment before trying again.",
+        });
+        setIsResetting(false);
+        return;
+      }
+      // We only log other errors, but don't show them to the user unless it's not a 'user-not-found' error.
       if (error.code !== 'auth/user-not-found') {
          console.error("Password reset error:", error);
          toast({
