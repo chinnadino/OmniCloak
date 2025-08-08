@@ -24,6 +24,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
+import { logPasswordResetRequest } from '@/ai/flows/log-password-reset-request';
 
 
 export default function LoginPage() {
@@ -111,6 +112,8 @@ export default function LoginPage() {
         title: "Password Reset Email Sent",
         description: "Check your inbox for a link to reset your password.",
       });
+      // Log the successful request via the server-side flow
+      await logPasswordResetRequest({ email: resetEmail, status: 'success' });
       setShowResetDialog(false);
       setResetEmail("");
     } catch (error: any) {
@@ -125,6 +128,8 @@ export default function LoginPage() {
         title: "Reset Failed",
         description: description,
       });
+       // Log the failed request via the server-side flow
+      await logPasswordResetRequest({ email: resetEmail, status: 'failure', errorReason: error.code });
     } finally {
       setIsResetting(false);
     }
