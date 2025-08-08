@@ -49,14 +49,14 @@ export const logEncodeDecode = async (type: 'encode' | 'decode', data: any) => {
             timestamp: serverTimestamp(),
         };
 
-        if (data.error) {
+        if (data.status === 'failure') {
             logData.error = data.error;
-        }
-        
-        if (type === 'encode') {
-           logData.messageLength = data.messageLength;
-        } else { // decode
-           logData.foundMessage = data.foundMessage;
+        } else {
+            if (type === 'encode') {
+               logData.messageLength = data.messageLength;
+            } else { // decode
+               logData.foundMessage = data.foundMessage;
+            }
         }
 
         await addDoc(collection(db, collectionName), logData);
