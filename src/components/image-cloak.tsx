@@ -260,7 +260,7 @@ export default function ImageCloak() {
   const isUiLoading = isLoading || isAiLoading;
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-5 gap-8">
+    <div className="grid grid-cols-1 lg:grid-cols-5 gap-8 animate-fade-in">
       <canvas ref={canvasRef} className="hidden" />
       <Card className="lg:col-span-2 h-fit" onDragEnter={() => setIsDragging(true)}>
         <CardHeader>
@@ -279,7 +279,7 @@ export default function ImageCloak() {
             onDrop={(isLoading && !imagePreview) ? undefined : handleDrop}
           >
             {imagePreview ? (
-              <div className="relative aspect-video">
+              <div className="relative aspect-video animate-fade-in">
                 <Image src={imagePreview} alt="Uploaded preview" fill style={{objectFit:"contain"}} className="rounded-md"/>
                 {(isEncoding || isDecoding) && 
                     <div className="absolute inset-0 bg-background/50 flex items-center justify-center">
@@ -337,7 +337,7 @@ export default function ImageCloak() {
                   />
                 </div>
                 {imagePreview && maxChars > 0 && (
-                  <div className="space-y-2">
+                  <div className="space-y-2 animate-slide-down">
                       <div className="text-sm flex justify-between">
                           <span className="text-muted-foreground">Character Limit</span>
                           <span>{message.length} / {maxChars}</span>
@@ -346,14 +346,14 @@ export default function ImageCloak() {
                   </div>
                 )}
                 {isAiLoading && !aiAnalysis && (
-                     <Alert>
+                     <Alert className="animate-fade-in">
                         <Lightbulb className="h-4 w-4 animate-pulse" />
                         <AlertTitle>Analyzing...</AlertTitle>
                         <AlertDescription>AI is suggesting the ideal message length...</AlertDescription>
                     </Alert>
                 )}
                 {aiAnalysis && (
-                  <Alert>
+                  <Alert className="animate-fade-in">
                     <Lightbulb className="h-4 w-4" />
                     <AlertTitle>AI Encoding Analysis</AlertTitle>
                     <AlertDescription className="space-y-1">
@@ -369,7 +369,7 @@ export default function ImageCloak() {
                   Encode Message
                 </Button>
                  {encodedUrl && (
-                    <Button onClick={handleDownload} variant="secondary" className="w-full">
+                    <Button onClick={handleDownload} variant="secondary" className="w-full animate-fade-in">
                         <Download className="mr-2 h-4 w-4"/>
                         Download Image
                     </Button>
@@ -385,7 +385,7 @@ export default function ImageCloak() {
                 </CardHeader>
                 <CardContent className="space-y-4 min-h-[220px]">
                     {decodedMessage !== null ? (
-                         <div className="space-y-2">
+                         <div className="space-y-2 animate-fade-in">
                             <Label htmlFor="decoded-message">Extracted Message</Label>
                             <Textarea
                                 id="decoded-message"

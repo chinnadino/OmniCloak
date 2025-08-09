@@ -38,39 +38,40 @@ export default function LoginPage() {
   const router = useRouter();
   const auth = getAuth(app);
 
-  const handleLogin = async (e: FormEvent) => {
+  const handleLogin = (e: FormEvent) => {
     e.preventDefault();
     setIsLoading(true);
     
-    try {
-      const userCredential = await signInWithEmailAndPassword(auth, email, password);
-      toast({
-        title: 'Login Successful',
-        description: "Welcome back! You're being redirected.",
-      });
-      // Fire-and-forget logging, don't await it to speed up redirection.
-      logLogin('success', { email: userCredential.user.email! });
-      router.push('/app');
-    } catch (error: any) {
-      let description = 'An unknown error occurred.';
-      let reason = 'unknown_error';
+    signInWithEmailAndPassword(auth, email, password)
+      .then((userCredential) => {
+        toast({
+          title: 'Login Successful',
+          description: "Welcome back! You're being redirected.",
+        });
+        logLogin('success', { email: userCredential.user.email! });
+        router.push('/app');
+      })
+      .catch((error: any) => {
+        let description = 'An unknown error occurred.';
+        let reason = 'unknown_error';
 
-      if (error.code === 'auth/invalid-credential' || error.code === 'auth/wrong-password' || error.code === 'auth/user-not-found') {
-        description = 'Invalid email or password. Please try again.';
-        reason = 'invalid_credential';
-      } else {
-        description = error.message;
-        reason = error.code;
-      }
-      logLogin('failure', { email, reason });
-      toast({
-        variant: 'destructive',
-        title: 'Login Failed',
-        description: description,
+        if (error.code === 'auth/invalid-credential' || error.code === 'auth/wrong-password' || error.code === 'auth/user-not-found') {
+          description = 'Invalid email or password. Please try again.';
+          reason = 'invalid_credential';
+        } else {
+          description = error.message;
+          reason = error.code;
+        }
+        logLogin('failure', { email, reason });
+        toast({
+          variant: 'destructive',
+          title: 'Login Failed',
+          description: description,
+        });
+      })
+      .finally(() => {
+          setIsLoading(false);
       });
-    } finally {
-        setIsLoading(false);
-    }
   };
 
   const handlePasswordReset = async () => {
@@ -115,7 +116,7 @@ export default function LoginPage() {
 
   return (
     <main className="flex items-center justify-center min-h-screen bg-background p-4">
-      <Card className="w-full max-w-md shadow-2xl">
+      <Card className="w-full max-w-md shadow-2xl animate-fade-in-up">
         <CardHeader className="text-center">
           <div className="flex justify-center mb-4">
              <div className="p-3 rounded-full bg-primary/10">
@@ -191,7 +192,7 @@ export default function LoginPage() {
         </form>
       </Card>
       <AlertDialog open={showResetDialog} onOpenChange={setShowResetDialog}>
-        <AlertDialogContent>
+        <AlertDialogContent className="animate-fade-in-up">
           <AlertDialogHeader>
             <AlertDialogTitle>Forgot Your Password?</AlertDialogTitle>
             <AlertDialogDescription>
