@@ -2,7 +2,7 @@
 "use client";
 
 import { useAuth } from "@/components/auth-provider";
-import { Loader2, User, LogOut, ShieldAlert } from "lucide-react";
+import { Loader2, User, LogOut } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -31,7 +31,7 @@ export default function AppLayout({
   const router = useRouter();
   const auth = getAuth(app);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
-  
+
   useEffect(() => {
     if (loading) return; // Wait for auth state to be resolved
 
@@ -48,13 +48,8 @@ export default function AppLayout({
   
   const handleLogout = async () => {
     setIsLoggingOut(true);
-    try {
-      await signOut(auth);
-      router.push('/');
-    } catch (error) {
-      console.error('Logout failed:', error);
-      setIsLoggingOut(false);
-    }
+    await signOut(auth);
+    router.push('/');
   };
 
   const renderAvatarContent = () => {
