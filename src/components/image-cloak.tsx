@@ -15,7 +15,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useEncodeWorker } from "@/hooks/use-encode-worker";
 import { useDecodeWorker } from "@/hooks/use-decode-worker";
 import { cn } from "@/lib/utils";
-import { Download, Image as ImageIcon, Key, Lightbulb, Loader2, Lock, UploadCloud } from "lucide-react";
+import { Download, Image as ImageIcon, Key, Lightbulb, Loader2, Lock, UploadCloud, Eye, EyeOff } from "lucide-react";
 import Image from "next/image";
 import { useRef, useState, type ChangeEvent, type DragEvent, useEffect } from "react";
 
@@ -40,11 +40,15 @@ export default function ImageCloak() {
   
   // Encode state
   const [message, setMessage] = useState("");
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [maxChars, setMaxChars] = useState(0);
   const [aiAnalysis, setAiAnalysis] = useState<AiAnalysis>(null);
   const { postMessage: postEncode, result: encodeResult, error: encodeError, loading: isEncoding } = useEncodeWorker();
   
   // Decode state
+  const [decodePassword, setDecodePassword] = useState("");
+  const [showDecodePassword, setShowDecodePassword] = useState(false);
   const [decodedMessage, setDecodedMessage] = useState<string | null>(null);
   const { postMessage: postDecode, result: decodeResult, error: decodeError, loading: isDecoding } = useDecodeWorker();
 
@@ -92,7 +96,11 @@ export default function ImageCloak() {
   
   useEffect(() => {
     if (decodeError) {
-        toast({ variant: "destructive", title: "Decoding Error", description: decodeError.message || "An unknown error occurred." });
+        let description = decodeError.message || "An unknown error occurred.";
+        if (description.includes("decryption failed")) {
+            description = "Decryption failed. Please check your password and try again."
+        }
+        toast({ variant: "destructive", title: "Decoding Error", description });
         setDecodedMessage(null);
     }
   }, [decodeError, toast]);
@@ -113,9 +121,11 @@ export default function ImageCloak() {
         if(fileInputRef.current) fileInputRef.current.value = "";
       }
       setMessage("");
+      setPassword("");
       setMaxChars(0);
       setAiAnalysis(null);
       setDecodedMessage(null);
+      setDecodePassword("");
       setEncodedUrl(null);
       setIsAiLoading(false);
   };
@@ -221,6 +231,7 @@ export default function ImageCloak() {
     postEncode({
         imageData,
         message,
+        password,
     }, [imageData.data.buffer]);
         
     // Get AI analysis on the original image for insights
@@ -242,7 +253,7 @@ export default function ImageCloak() {
         return;
     }
     const imageData = ctx.getImageData(0, 0, canvasRef.current.width, canvasRef.current.height);
-    postDecode({ imageData }, [imageData.data.buffer]);
+    postDecode({ imageData, password: decodePassword }, [imageData.data.buffer]);
   };
   
   const handleDownload = () => {
@@ -331,10 +342,32 @@ export default function ImageCloak() {
                     placeholder="The eagle flies at midnight..."
                     value={message}
                     onChange={(e) => setMessage(e.target.value)}
-                    rows={6}
+                    rows={4}
                     maxLength={maxChars > 0 ? maxChars : undefined}
                     disabled={!imagePreview || isUiLoading}
                   />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="password">Password (Optional)</Label>
+                  <div className="relative">
+                    <Key className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+                    <Input
+                      id="password"
+                      type={showPassword ? "text" : "password"}
+                      placeholder="••••••••"
+                      className="pl-10 pr-10"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      disabled={!imagePreview || isUiLoading}
+                    />
+                     <button
+                      type="button"
+                      className="absolute right-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground"
+                      onClick={() => setShowPassword(!showPassword)}
+                    >
+                      {showPassword ? <EyeOff /> : <Eye />}
+                    </button>
+                  </div>
                 </div>
                 {imagePreview && maxChars > 0 && (
                   <div className="space-y-2 animate-slide-down">
@@ -384,7 +417,42 @@ export default function ImageCloak() {
                     <CardDescription>Extract a hidden message from the uploaded image.</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4 min-h-[220px]">
-                    {decodedMessage !== null ? (
+                    {decodedMessage === null && !isDecoding && (
+                      <div className="space-y-4">
+                        <div className="space-y-2">
+                          <Label htmlFor="decode-password">Password (if any)</Label>
+                          <div className="relative">
+                           <Key className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+                           <Input
+                              id="decode-password"
+                              type={showDecodePassword ? "text" : "password"}
+                              placeholder="••••••••"
+                              className="pl-10 pr-10"
+                              value={decodePassword}
+                              onChange={(e) => setDecodePassword(e.target.value)}
+                              disabled={!imagePreview || isUiLoading}
+                            />
+                            <button
+                              type="button"
+                              className="absolute right-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground"
+                              onClick={() => setShowDecodePassword(!showDecodePassword)}
+                            >
+                              {showDecodePassword ? <EyeOff /> : <Eye />}
+                            </button>
+                          </div>
+                        </div>
+                        <div className="text-center text-muted-foreground pt-4 flex flex-col items-center justify-center">
+                            <p>Click the decode button to reveal the hidden message.</p>
+                        </div>
+                      </div>
+                    )}
+                    {isDecoding && (
+                       <div className="text-center text-muted-foreground py-10 flex flex-col items-center justify-center">
+                          <Loader2 className="mr-2 h-6 w-6 animate-spin" />
+                          <p className="mt-2">Decoding in progress...</p>
+                      </div>
+                    )}
+                     {decodedMessage !== null && (
                          <div className="space-y-2 animate-fade-in">
                             <Label htmlFor="decoded-message">Extracted Message</Label>
                             <Textarea
@@ -395,17 +463,6 @@ export default function ImageCloak() {
                                 placeholder={!decodedMessage ? "No hidden message was found in this image." : ""}
                                 className="bg-muted font-mono"
                             />
-                        </div>
-                    ) : (
-                        <div className="text-center text-muted-foreground py-10 flex flex-col items-center justify-center">
-                            {isDecoding ? (
-                                <>
-                                 <Loader2 className="mr-2 h-6 w-6 animate-spin" />
-                                 <p className="mt-2">Decoding in progress...</p>
-                                </>
-                            ) : (
-                                <p>Click the decode button to reveal the hidden message.</p>
-                            )}
                         </div>
                     )}
                 </CardContent>
