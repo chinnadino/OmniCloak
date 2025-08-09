@@ -43,16 +43,17 @@ export default function SignupPage() {
       const userCredential = await createUserWithEmailAndPassword(auth, email, password);
       await updateProfile(userCredential.user, { displayName: name });
       
-      // Send verification email
-      await sendEmailVerification(userCredential.user);
+      // Send verification email without waiting
+      sendEmailVerification(userCredential.user);
       
+      // Log signup event without waiting
       logSignup('success', { email, name });
       
       toast({
         title: 'Signup Successful!',
         description: "A verification email has been sent. Please check your inbox.",
       });
-      // Redirect to a dedicated verification page
+      // Redirect immediately
       router.push(`/verify-email?email=${encodeURIComponent(email)}`);
 
     } catch (error: any) {
@@ -76,8 +77,7 @@ export default function SignupPage() {
         title: 'Sign-up Failed',
         description: description,
       });
-    } finally {
-        setIsLoading(false);
+      setIsLoading(false); // Only set loading to false on failure
     }
   };
 

@@ -53,7 +53,7 @@ export default function LoginPage() {
             description: 'Please verify your email before logging in.',
           });
           router.push(`/verify-email?email=${encodeURIComponent(email)}`);
-          setIsLoading(false);
+          // No need to set isLoading to false, as we are redirecting away
           return;
         }
 
