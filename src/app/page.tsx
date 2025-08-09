@@ -44,6 +44,7 @@ export default function LoginPage() {
     
     try {
       const userCredential = await signInWithEmailAndPassword(auth, email, password);
+      // Fire-and-forget logging, don't await it to speed up redirection.
       logLogin('success', { email: userCredential.user.email! });
       toast({
         title: 'Login Successful',
