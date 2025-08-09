@@ -18,8 +18,9 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import Link from "next/link";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
+import { cn } from "@/lib/utils";
 
 export default function AppLayout({
   children,
@@ -29,6 +30,7 @@ export default function AppLayout({
   const { user, loading } = useAuth();
   const router = useRouter();
   const auth = getAuth(app);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
   
   useEffect(() => {
     // Redirect if not logged in after checking
@@ -38,11 +40,15 @@ export default function AppLayout({
   }, [user, loading, router]);
   
   const handleLogout = async () => {
+    setIsLoggingOut(true);
     try {
       await signOut(auth);
+      // The redirect will happen via the useEffect hook, but we can push it
+      // to make it feel faster after signout is complete. The component will unmount.
       router.push('/');
     } catch (error) {
       console.error('Logout failed:', error);
+      setIsLoggingOut(false); // Reset on error
     }
   };
 
@@ -104,7 +110,7 @@ export default function AppLayout({
                   </Link>
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem onClick={handleLogout}>
+                <DropdownMenuItem onClick={handleLogout} disabled={isLoggingOut}>
                    <LogOut className="mr-2 h-4 w-4" />
                   <span>Log out</span>
                 </DropdownMenuItem>
@@ -116,6 +122,11 @@ export default function AppLayout({
        <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
         {children}
        </main>
+       {isLoggingOut && (
+          <div className="fixed inset-0 z-[100] flex items-center justify-center bg-background/80 animate-fade-in">
+            <Loader2 className="h-8 w-8 animate-spin text-primary" />
+          </div>
+        )}
     </div>
   )
 }
