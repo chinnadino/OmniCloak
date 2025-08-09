@@ -18,6 +18,8 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import Link from "next/link";
+import { useEffect } from "react";
+import { Skeleton } from "@/components/ui/skeleton";
 
 export default function AppLayout({
   children,
@@ -28,6 +30,13 @@ export default function AppLayout({
   const router = useRouter();
   const auth = getAuth(app);
   
+  useEffect(() => {
+    // Redirect if not logged in after checking
+    if (!loading && !user) {
+      router.push('/');
+    }
+  }, [user, loading, router]);
+  
   const handleLogout = async () => {
     try {
       await signOut(auth);
@@ -37,18 +46,26 @@ export default function AppLayout({
     }
   };
 
-  if (loading) {
-    return (
-      <div className="flex h-screen items-center justify-center">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
-      </div>
-    );
+  // Render the layout with skeletons while loading, instead of a full-screen spinner.
+  // This makes navigation feel faster.
+  const renderAvatarContent = () => {
+    if (loading) {
+       return <Skeleton className="h-8 w-8 rounded-full" />;
+    }
+    if (user) {
+      return (
+         <Avatar>
+            <AvatarFallback>{user?.displayName?.charAt(0) || 'U'}</AvatarFallback>
+          </Avatar>
+      );
+    }
+    return <Skeleton className="h-8 w-8 rounded-full" />;
   }
 
-  if (!user) {
-    // This can happen briefly on redirect, AuthProvider will handle the redirect.
-    // Show a loader to prevent flashing content.
-     return (
+  // Only show the main spinner if we are absolutely sure we need to redirect.
+  // This prevents layout shifts and flashing.
+  if (loading || !user) {
+    return (
       <div className="flex h-screen items-center justify-center">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
       </div>
@@ -67,9 +84,7 @@ export default function AppLayout({
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="ghost" className="relative h-8 w-8 rounded-full">
-                  <Avatar>
-                    <AvatarFallback>{user?.displayName?.charAt(0) || 'U'}</AvatarFallback>
-                  </Avatar>
+                  {renderAvatarContent()}
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent className="w-56" align="end" forceMount>

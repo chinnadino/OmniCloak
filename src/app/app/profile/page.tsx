@@ -11,7 +11,7 @@ import Link from "next/link";
 import { Skeleton } from "@/components/ui/skeleton";
 
 export default function ProfilePage() {
-  const { user } = useAuth();
+  const { user, loading } = useAuth();
 
   return (
     <div className="max-w-2xl mx-auto">
@@ -33,19 +33,19 @@ export default function ProfilePage() {
         <CardContent className="space-y-4">
           <div className="space-y-2">
             <Label htmlFor="name">Display Name</Label>
-            {user ? (
-                <Input id="name" value={user.displayName || "Not set"} readOnly />
-            ) : (
+            {loading ? (
                 <Skeleton className="h-10 w-full" />
+            ) : (
+                <Input id="name" value={user?.displayName || "Not set"} readOnly />
             )}
             
           </div>
           <div className="space-y-2">
             <Label htmlFor="email">Email Address</Label>
-             {user ? (
-                <Input id="email" value={user.email || "Not set"} readOnly />
-            ) : (
+             {loading ? (
                 <Skeleton className="h-10 w-full" />
+            ) : (
+                <Input id="email" value={user?.email || "Not set"} readOnly />
             )}
           </div>
         </CardContent>
