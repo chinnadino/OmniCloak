@@ -79,7 +79,7 @@ export default function AppLayout({
   }
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className={cn("min-h-screen bg-background", isLoggingOut && "animate-fade-out")}>
        <header className="sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
         <div className="mx-auto flex h-16 max-w-7xl items-center px-4 sm:px-6 lg:px-8">
           <Link href="/app" className="flex items-center gap-2">
@@ -122,11 +122,6 @@ export default function AppLayout({
        <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
         {children}
        </main>
-       {isLoggingOut && (
-          <div className="fixed inset-0 z-[100] flex items-center justify-center bg-background/80 animate-fade-in">
-            <Loader2 className="h-8 w-8 animate-spin text-primary" />
-          </div>
-        )}
     </div>
   )
 }
