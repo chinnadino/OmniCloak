@@ -2,7 +2,7 @@
 "use client";
 
 import { useAuth } from "@/components/auth-provider";
-import { Loader2, User, LogOut } from "lucide-react";
+import { Loader2, User, LogOut, ShieldAlert } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -33,9 +33,16 @@ export default function AppLayout({
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   
   useEffect(() => {
-    // Redirect if not logged in after checking
-    if (!loading && !user) {
+    if (loading) return; // Wait for auth state to be resolved
+
+    if (!user) {
       router.push('/');
+      return;
+    }
+
+    if (!user.emailVerified) {
+      router.push(`/verify-email?email=${encodeURIComponent(user.email!)}`);
+      return;
     }
   }, [user, loading, router]);
   
@@ -43,17 +50,13 @@ export default function AppLayout({
     setIsLoggingOut(true);
     try {
       await signOut(auth);
-      // The redirect will happen via the useEffect hook, but we can push it
-      // to make it feel faster after signout is complete. The component will unmount.
       router.push('/');
     } catch (error) {
       console.error('Logout failed:', error);
-      setIsLoggingOut(false); // Reset on error
+      setIsLoggingOut(false);
     }
   };
 
-  // Render the layout with skeletons while loading, instead of a full-screen spinner.
-  // This makes navigation feel faster.
   const renderAvatarContent = () => {
     if (loading) {
        return <Skeleton className="h-8 w-8 rounded-full" />;
@@ -68,9 +71,7 @@ export default function AppLayout({
     return <Skeleton className="h-8 w-8 rounded-full" />;
   }
 
-  // Only show the main spinner if we are absolutely sure we need to redirect.
-  // This prevents layout shifts and flashing.
-  if (loading || !user) {
+  if (loading || !user || !user.emailVerified) {
     return (
       <div className="flex h-screen items-center justify-center">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />

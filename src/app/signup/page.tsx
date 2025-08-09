@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { KeyRound, AtSign, User, Loader2, Eye, EyeOff } from 'lucide-react';
 import { Logo } from '@/components/logo';
 import { useState, type FormEvent } from 'react';
-import { getAuth, createUserWithEmailAndPassword, updateProfile } from 'firebase/auth';
+import { getAuth, createUserWithEmailAndPassword, updateProfile, sendEmailVerification } from 'firebase/auth';
 import { app } from '@/lib/firebase';
 import { useToast } from '@/hooks/use-toast';
 import { useRouter } from 'next/navigation';
@@ -43,13 +43,18 @@ export default function SignupPage() {
       const userCredential = await createUserWithEmailAndPassword(auth, email, password);
       await updateProfile(userCredential.user, { displayName: name });
       
+      // Send verification email
+      await sendEmailVerification(userCredential.user);
+      
       logSignup('success', { email, name });
       
       toast({
-        title: 'Signup Successful',
-        description: "Your account has been created. You're being redirected.",
+        title: 'Signup Successful!',
+        description: "A verification email has been sent. Please check your inbox.",
       });
-      router.push('/app');
+      // Redirect to a dedicated verification page
+      router.push(`/verify-email?email=${encodeURIComponent(email)}`);
+
     } catch (error: any) {
       let description = 'An unknown error occurred.';
       let reason = 'unknown_error';

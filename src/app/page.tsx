@@ -45,11 +45,23 @@ export default function LoginPage() {
     
     signInWithEmailAndPassword(auth, email, password)
       .then((userCredential) => {
+        const user = userCredential.user;
+        if (!user.emailVerified) {
+          toast({
+            variant: 'destructive',
+            title: 'Email Not Verified',
+            description: 'Please verify your email before logging in.',
+          });
+          router.push(`/verify-email?email=${encodeURIComponent(email)}`);
+          setIsLoading(false);
+          return;
+        }
+
         toast({
           title: 'Login Successful',
           description: "Welcome back! You're being redirected.",
         });
-        logLogin('success', { email: userCredential.user.email! });
+        logLogin('success', { email: user.email! });
         router.push('/app');
       })
       .catch((error: any) => {
