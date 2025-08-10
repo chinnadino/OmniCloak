@@ -100,7 +100,7 @@ export default function LoginPage() {
       await sendPasswordResetEmail(auth, resetEmail);
       toast({
           title: "Password Reset Requested",
-          description: "If an account with that email exists, a reset link has been sent.",
+          description: "If an account with that email exists, a reset link has been sent. Please check your spam folder.",
       });
     } catch (error: any) {
        let description = "An unknown error occurred while trying to send the reset email.";
@@ -115,7 +115,7 @@ export default function LoginPage() {
        // to avoid user enumeration attacks. The actual error is logged to console.
         toast({
           title: "Password Reset Requested",
-          description: "If an account with that email exists, a reset link has been sent.",
+          description: "If an account with that email exists, a reset link has been sent. Please check your spam folder.",
       });
     } finally {
       setShowResetDialog(false);

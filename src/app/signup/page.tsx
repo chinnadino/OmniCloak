@@ -51,7 +51,7 @@ export default function SignupPage() {
       
       toast({
         title: 'Signup Successful!',
-        description: "A verification email has been sent. Please check your inbox.",
+        description: "A verification email has been sent. Please check your inbox (and spam folder).",
       });
       // Redirect immediately
       router.push(`/verify-email?email=${encodeURIComponent(email)}`);

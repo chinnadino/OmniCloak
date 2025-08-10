@@ -65,7 +65,7 @@ function VerifyEmailContent() {
       await sendEmailVerification(user);
       toast({
         title: "Email Sent",
-        description: "A new verification email has been sent to your address.",
+        description: "A new verification email has been sent. Please check your spam folder if you don't see it.",
       });
     } catch (error: any) {
        toast({
@@ -104,6 +104,9 @@ function VerifyEmailContent() {
         <CardContent className="text-center space-y-4">
           <p className="text-muted-foreground text-sm">
             Please click the link in the email to continue. This page will automatically redirect after you've verified.
+          </p>
+           <p className="text-xs text-amber-600 dark:text-amber-500">
+            Can&apos;t find it? Be sure to check your spam or junk folder.
           </p>
           <Button onClick={handleResendVerification} disabled={isSending}>
             {isSending ? (
