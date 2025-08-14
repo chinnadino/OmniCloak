@@ -21,31 +21,16 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
+import { UIStateProvider, useUIState } from "@/components/ui-state-provider";
 
-export default function AppLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+
+function AppHeader() {
   const { user, loading } = useAuth();
   const router = useRouter();
   const auth = getAuth(app);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const { toolName } = useUIState();
 
-  useEffect(() => {
-    if (loading) return; // Wait for auth state to be resolved
-
-    if (!user) {
-      router.push('/');
-      return;
-    }
-
-    if (!user.emailVerified) {
-      router.push(`/verify-email?email=${encodeURIComponent(user.email!)}`);
-      return;
-    }
-  }, [user, loading, router]);
-  
   const handleLogout = async () => {
     setIsLoggingOut(true);
     await signOut(auth);
@@ -66,24 +51,12 @@ export default function AppLayout({
     return <Skeleton className="h-8 w-8 rounded-full" />;
   }
 
-  if (loading || !user || !user.emailVerified) {
-    return (
-      <div className="flex h-screen items-center justify-center">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
-      </div>
-    );
-  }
-
   return (
-    <div className={cn(
-      "min-h-screen bg-background",
-      isLoggingOut && "animate-fade-out"
-    )}>
-       <header className="sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+      <header className="sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
         <div className="mx-auto flex h-16 max-w-7xl items-center px-4 sm:px-6 lg:px-8">
           <Link href="/app" className="flex items-center gap-2">
             <Logo className="h-6 w-6 text-primary" />
-            <h1 className="text-xl font-bold font-headline">ImageCloak</h1>
+             <h1 className="text-xl font-bold font-headline">{toolName || 'FileGuard'}</h1>
           </Link>
           <div className="flex flex-1 items-center justify-end space-x-4">
             <DropdownMenu>
@@ -95,9 +68,9 @@ export default function AppLayout({
               <DropdownMenuContent className="w-56" align="end" forceMount>
                 <DropdownMenuLabel className="font-normal">
                   <div className="flex flex-col space-y-1">
-                    <p className="text-sm font-medium leading-none">{user.displayName}</p>
+                    <p className="text-sm font-medium leading-none">{user!.displayName}</p>
                     <p className="text-xs leading-none text-muted-foreground">
-                      {user.email}
+                      {user!.email}
                     </p>
                   </div>
                 </DropdownMenuLabel>
@@ -118,9 +91,51 @@ export default function AppLayout({
           </div>
         </div>
       </header>
-       <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-        {children}
-       </main>
-    </div>
+  )
+}
+
+export default function AppLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  const { user, loading } = useAuth();
+  const router = useRouter();
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
+
+  useEffect(() => {
+    if (loading) return; // Wait for auth state to be resolved
+
+    if (!user) {
+      router.push('/');
+      return;
+    }
+
+    if (!user.emailVerified) {
+      router.push(`/verify-email?email=${encodeURIComponent(user.email!)}`);
+      return;
+    }
+  }, [user, loading, router]);
+  
+  if (loading || !user || !user.emailVerified) {
+    return (
+      <div className="flex h-screen items-center justify-center">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    );
+  }
+
+  return (
+     <UIStateProvider>
+      <div className={cn(
+        "min-h-screen bg-background",
+        isLoggingOut && "animate-fade-out"
+      )}>
+        <AppHeader />
+        <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+          {children}
+        </main>
+      </div>
+    </UIStateProvider>
   )
 }

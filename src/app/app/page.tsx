@@ -4,10 +4,11 @@
 import FileCloak from "@/components/file-cloak";
 import FileCryptor from "@/components/file-cryptor";
 import ImageCloak from "@/components/image-cloak";
+import { useUIState } from "@/components/ui-state-provider";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { ArrowLeft, FileKey, Film, Image as ImageIcon, Music, ShieldQuestion } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 
 
@@ -20,6 +21,7 @@ type ToolInfo = {
 
 export default function AppPage() {
   const [selectedTool, setSelectedTool] = useState<Tool | null>(null);
+  const { setToolName } = useUIState();
 
   const toolMap: Record<Tool, ToolInfo> = {
     image: { title: "Image Cloak", component: <ImageCloak /> },
@@ -29,10 +31,32 @@ export default function AppPage() {
     cryptor: { title: "File Cryptor", component: <FileCryptor /> },
   };
 
+  useEffect(() => {
+    if (selectedTool) {
+      setToolName(toolMap[selectedTool].title);
+    } else {
+      setToolName("FileGuard");
+    }
+    // Cleanup function to reset tool name on component unmount
+    return () => setToolName("FileGuard");
+  }, [selectedTool, setToolName]);
+
+
+  const handleToolSelect = (tool: Tool) => {
+    setSelectedTool(tool);
+    setToolName(toolMap[tool].title);
+  }
+
+  const handleBack = () => {
+    setSelectedTool(null);
+    setToolName("FileGuard");
+  }
+
+
   const renderSelection = () => (
      <div className="animate-fade-in-up">
       <div className="text-center mb-12">
-        <h1 className="text-4xl font-bold font-headline">Welcome to ImageCloak</h1>
+        <h1 className="text-4xl font-bold font-headline">Welcome to FileGuard</h1>
         <p className="text-lg text-muted-foreground mt-2">
           Choose a tool to secure your data.
         </p>
@@ -42,31 +66,31 @@ export default function AppPage() {
           title="Image Cloak"
           description="Hide a secret message within an image using steganography."
           icon={<ImageIcon className="w-12 h-12 mb-4 text-primary" />}
-          onClick={() => setSelectedTool("image")}
+          onClick={() => handleToolSelect("image")}
         />
          <ToolCard
           title="Video Cloak"
           description="Bundle a video with a secret message inside a secure ZIP archive."
           icon={<Film className="w-12 h-12 mb-4 text-primary" />}
-          onClick={() => setSelectedTool("video")}
+          onClick={() => handleToolSelect("video")}
         />
         <ToolCard
           title="Audio Cloak"
           description="Bundle an audio file with a secret message inside a secure ZIP archive."
           icon={<Music className="w-12 h-12 mb-4 text-primary" />}
-          onClick={() => setSelectedTool("audio")}
+          onClick={() => handleToolSelect("audio")}
         />
         <ToolCard
           title="Document Cloak"
           description="Bundle a PDF or other document with a secret message."
           icon={<ShieldQuestion className="w-12 h-12 mb-4 text-primary" />}
-          onClick={() => setSelectedTool("document")}
+          onClick={() => handleToolSelect("document")}
         />
          <ToolCard
           title="File Cryptor"
           description="Simply encrypt and decrypt any file with a password."
           icon={<FileKey className="w-12 h-12 mb-4 text-primary" />}
-          onClick={() => setSelectedTool("cryptor")}
+          onClick={() => handleToolSelect("cryptor")}
         />
       </div>
     </div>
@@ -78,7 +102,7 @@ export default function AppPage() {
     return (
         <div className="animate-fade-in">
             <div className="flex items-center gap-4 mb-6">
-                <Button variant="outline" size="icon" onClick={() => setSelectedTool(null)}>
+                <Button variant="outline" size="icon" onClick={handleBack}>
                     <ArrowLeft />
                 </Button>
                 <h1 className="text-3xl font-bold font-headline">{toolMap[selectedTool].title}</h1>
