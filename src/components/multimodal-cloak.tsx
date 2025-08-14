@@ -45,6 +45,7 @@ const runEncodeWorker = (payload: any, transfer?: Transferable[]): Promise<{ enc
 
         worker.onmessage = (event) => {
             if (event.data.error) {
+                console.error("Worker Error:", event.data.error);
                 reject(new Error(event.data.error));
             } else {
                 resolve(event.data);
@@ -53,7 +54,8 @@ const runEncodeWorker = (payload: any, transfer?: Transferable[]): Promise<{ enc
         };
 
         worker.onerror = (error) => {
-            reject(error);
+            console.error("Actual Worker Error Obj:", error);
+            reject(new Error(`Worker failed: ${error.message}`));
             worker.terminate();
         };
 
@@ -139,8 +141,6 @@ export default function MultimodalCloak() {
       });
       return;
     }
-    
-    setStatus("encoding-image");
 
     try {
       // Split the message
@@ -150,18 +150,20 @@ export default function MultimodalCloak() {
       const part3 = message.slice(Math.ceil((2 * len) / 3));
 
       // Read file buffers first and wait for them to be ready.
+      setStatus("encoding-image");
       const audioBufferPromise = audioFile.arrayBuffer();
       const videoBufferPromise = videoFile.arrayBuffer();
+      
       const [audioBuffer, videoBuffer] = await Promise.all([audioBufferPromise, videoBufferPromise]);
       
-      // 1. Encode Image and wait for it.
+      // 1. Encode Image
       const { encodedBlob: imageBlob } = await runEncodeWorker({
           imageDataUrl: imagePreview,
           message: part1,
           password,
       });
 
-      // 2. Encode Audio and wait for it.
+      // 2. Encode Audio
       setStatus("encoding-audio");
       const { encodedBlob: audioBlob } = await runEncodeWorker({
           fileBuffer: audioBuffer,
@@ -169,7 +171,7 @@ export default function MultimodalCloak() {
           password,
       }, [audioBuffer]);
 
-      // 3. Encode Video and wait for it.
+      // 3. Encode Video
       setStatus("encoding-video");
       const { encodedBlob: videoBlob } = await runEncodeWorker({
           fileBuffer: videoBuffer,
@@ -180,9 +182,13 @@ export default function MultimodalCloak() {
       // 4. Zip files
       setStatus("zipping");
       const zip = new JSZip();
-      zip.file(`cloaked_${imageFile.name}`, imageBlob);
-      zip.file(`cloaked_${audioFile.name}`, audioBlob);
-      zip.file(`cloaked_${videoFile.name}`, videoBlob);
+      const safeImageName = imageFile.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+      const safeAudioName = audioFile.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+      const safeVideoName = videoFile.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+      
+      zip.file(`cloaked_${safeImageName}.png`, imageBlob);
+      zip.file(`cloaked_${safeAudioName}`, audioBlob);
+      zip.file(`cloaked_${safeVideoName}`, videoBlob);
 
       const zipContent = await zip.generateAsync({ type: "blob" });
       handleDownload(zipContent, "multimodal-cloaked-files.zip");
@@ -221,13 +227,13 @@ export default function MultimodalCloak() {
   const getStatusMessage = () => {
     switch (status) {
       case 'encoding-image':
-        return 'Step 1/3: Cloaking image file...';
+        return 'Step 1/4: Cloaking image file...';
       case 'encoding-audio':
-        return 'Step 2/3: Cloaking audio file...';
+        return 'Step 2/4: Cloaking audio file...';
       case 'encoding-video':
-        return 'Step 3/3: Cloaking video file...';
+        return 'Step 3/4: Cloaking video file...';
       case 'zipping':
-        return 'Finalizing: Creating ZIP archive...';
+        return 'Step 4/4: Creating ZIP archive...';
       default:
         return 'Cloaking files, please wait...';
     }
@@ -274,17 +280,19 @@ export default function MultimodalCloak() {
       >
         {file ? (
           <div className="flex flex-col items-center justify-center space-y-2 animate-fade-in">
-            <FileCheck className="w-12 h-12 text-primary" />
-            <p className="font-semibold text-sm break-all">{file.name}</p>
+             {fileType === 'image' && imagePreview ? (
+                 <Image
+                    src={imagePreview}
+                    alt="Image preview"
+                    fill
+                    className="rounded-lg object-contain p-2"
+                  />
+             ) : (
+                <FileCheck className="w-12 h-12 text-primary" />
+             )}
+            <p className="font-semibold text-sm break-all absolute bottom-2 bg-background/80 px-2 rounded">{file.name}</p>
           </div>
-        ) : fileType === 'image' && imagePreview ? (
-             <Image
-                src={imagePreview}
-                alt="Image preview"
-                fill
-                className="rounded-lg object-contain p-2"
-              />
-        ): (
+        ) : (
           <>
             {icon}
             <p className="text-muted-foreground text-sm mt-2">{promptText}</p>
