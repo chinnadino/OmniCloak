@@ -1,62 +1,40 @@
 
-// A dedicated web worker for the image steganography encoding process.
-self.importScripts('https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.2.0/crypto-js.min.js');
+importScripts('https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.2.0/crypto-js.min.js');
 
-const END_OF_MESSAGE = "//EOM";
-
-self.onmessage = function(event) {
-    const { imageData, message, password } = event.data;
-    const { data, width, height } = imageData;
+self.onmessage = function (e) {
+    const { imageData, message, password } = e.data;
+    const data = imageData.data;
+    const EOM_MARKER = '</~EOM~/>';
 
     try {
         let messageToEncode = message;
-
-        // If a password is provided, encrypt the message.
-        // The result of the encryption is an object, so we stringify it to get the ciphertext.
         if (password) {
             messageToEncode = CryptoJS.AES.encrypt(message, password).toString();
         }
+        
+        const finalMessage = messageToEncode + EOM_MARKER;
 
-        // Add the End-Of-Message delimiter
-        messageToEncode += END_OF_MESSAGE;
+        const binaryMessage = finalMessage.split('').map(char => {
+            return char.charCodeAt(0).toString(2).padStart(8, '0');
+        }).join('');
 
-        if (messageToEncode.length * 8 > data.length * 3 / 4) {
+        if (binaryMessage.length > data.length * 3) {
             throw new Error("Message too long for this image.");
         }
 
-        let messageIndex = 0;
-        let charCode = 0;
-        
-        // Iterate over the pixel data (RGBA)
-        for (let i = 0; i < data.length && messageIndex < messageToEncode.length; i += 4) {
-            // We can store 1 bit in each of the R, G, B channels. 3 bits per pixel.
+        let bitIndex = 0;
+        for (let i = 0; i < data.length && bitIndex < binaryMessage.length; i += 4) {
             for (let j = 0; j < 3; j++) {
-                 if (messageIndex >= messageToEncode.length) break;
-
-                // Get the current character's ASCII code
-                charCode = messageToEncode.charCodeAt(messageIndex);
-
-                // Get the next bit of the character code to hide
-                // We process 8 bits per character
-                const bit = (charCode >> (j * 2)) & 1; // Example of getting bits, can be refined.
-                                                      // A more robust method would be to process bit by bit.
-                
-                // For simplicity, let's process one bit of the char code at a time
-                const bitToHide = (messageToEncode.charCodeAt(Math.floor(messageIndex / 8)) >> (messageIndex % 8)) & 1;
-
-
-                // Clear the least significant bit (LSB) of the color channel
-                data[i + j] &= ~1;
-                // Set the LSB to our bit
-                data[i + j] |= bitToHide;
-                
-                messageIndex++;
+                if (bitIndex < binaryMessage.length) {
+                    data[i + j] = (data[i + j] & 0xFE) | parseInt(binaryMessage[bitIndex], 2);
+                    bitIndex++;
+                }
             }
         }
-
+        
         self.postMessage({ encodedImageData: imageData }, [imageData.data.buffer]);
 
-    } catch (e) {
-        self.postMessage({ error: e.message });
+    } catch (error) {
+        self.postMessage({ error: error.message || 'An unknown error occurred during encoding.' });
     }
 };

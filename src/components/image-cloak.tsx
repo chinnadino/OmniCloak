@@ -167,7 +167,6 @@ export default function ImageCloak() {
             setSuggestion(aiSuggestion);
         } catch (err) {
             console.error("AI suggestion failed:", err);
-            // Fallback to max capacity if AI fails
             setSuggestion({ idealLength: maxCapacity, explanation: "Could not get AI suggestion." });
         } finally {
             setIsAiSuggesting(false);
@@ -258,12 +257,8 @@ export default function ImageCloak() {
   // --- ENCODING LOGIC ---
   const handleEncode = async () => {
     if (!imageFile || !message) {
-      toast({
-        variant: "destructive",
-        title: "Missing Information",
-        description: "Please provide an image and a message.",
-      });
-      return;
+        toast({ variant: "destructive", title: "Missing Information", description: "Please provide an image and a message." });
+        return;
     }
 
     const reader = new FileReader();
@@ -281,12 +276,7 @@ export default function ImageCloak() {
             }
             ctx.drawImage(img, 0, 0);
             const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-
-            postEncode({
-                imageData,
-                message,
-                password,
-            }, [imageData.data.buffer]);
+            postEncode({ imageData, message, password }, [imageData.data.buffer]);
         };
         img.onerror = () => {
             toast({ variant: "destructive", title: "Image Load Error", description: "Could not load the image for processing." });
@@ -347,7 +337,10 @@ export default function ImageCloak() {
 
   // --- DECODING LOGIC ---
   const handleDecode = async () => {
-    if (!imagePreview) return;
+    if (!imagePreview) {
+        toast({ variant: "destructive", title: "No Image", description: "Please upload an image to decode." });
+        return;
+    }
     
     const img = document.createElement('img');
     img.onload = () => {
@@ -356,16 +349,12 @@ export default function ImageCloak() {
         canvas.height = img.height;
         const ctx = canvas.getContext('2d');
         if (!ctx) {
-            toast({ variant: "destructive", title: "Canvas Error", description: "Could not create canvas context." });
+            toast({ variant: "destructive", title: "Canvas Error", description: "Could not create canvas context for decoding." });
             return;
         }
         ctx.drawImage(img, 0, 0);
         const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-
-        postDecode({
-            imageData,
-            password: decodePassword,
-        }, [imageData.data.buffer]);
+        postDecode({ imageData, password: decodePassword }, [imageData.data.buffer]);
     };
     img.onerror = () => {
         toast({ variant: "destructive", title: "Image Load Error", description: "Could not load the image for decoding." });
@@ -376,11 +365,14 @@ export default function ImageCloak() {
   useEffect(() => {
     if (decodeError) {
       const errorMessage = (decodeError as WorkerError).message || "";
-      let description = "An unexpected error occurred during decoding.";
+      let description = "An unexpected error occurred during decoding. Please try again.";
+
       if (errorMessage.includes("No message found")) {
         description = "No hidden message could be found in this image."
-      } else if (errorMessage.includes("decryption failed") || errorMessage.includes("password was provided")) {
-        description = "Decoding failed. Please check your password and try again."
+      } else if (errorMessage.includes("decryption failed")) {
+        description = "Decoding failed. The password may be incorrect."
+      } else if (errorMessage.includes("password was provided")) {
+          description = "This message is encrypted. Please provide a password to decode it."
       }
       
       toast({
