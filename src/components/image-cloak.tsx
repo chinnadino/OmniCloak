@@ -257,34 +257,50 @@ export default function ImageCloak() {
   // --- ENCODING LOGIC ---
   const handleEncode = async () => {
     if (!imageFile || !message) {
-        toast({ variant: "destructive", title: "Missing Information", description: "Please provide an image and a message." });
-        return;
+      toast({
+        variant: 'destructive',
+        title: 'Missing Information',
+        description: 'Please provide an image and a message.',
+      });
+      return;
     }
 
     const reader = new FileReader();
     reader.onload = (e) => {
-        const dataUrl = e.target?.result as string;
-        const img = document.createElement('img');
-        img.onload = () => {
-            const canvas = document.createElement('canvas');
-            canvas.width = img.width;
-            canvas.height = img.height;
-            const ctx = canvas.getContext('2d');
-            if (!ctx) {
-                toast({ variant: "destructive", title: "Canvas Error", description: "Could not create canvas context." });
-                return;
-            }
-            ctx.drawImage(img, 0, 0);
-            const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-            postEncode({ imageData, message, password }, [imageData.data.buffer]);
-        };
-        img.onerror = () => {
-            toast({ variant: "destructive", title: "Image Load Error", description: "Could not load the image for processing." });
-        };
-        img.src = dataUrl;
+      const dataUrl = e.target?.result as string;
+      const img = document.createElement('img');
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        canvas.width = img.width;
+        canvas.height = img.height;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          toast({
+            variant: 'destructive',
+            title: 'Canvas Error',
+            description: 'Could not create canvas context.',
+          });
+          return;
+        }
+        ctx.drawImage(img, 0, 0);
+        const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        postEncode({ imageData, message, password }, [imageData.data.buffer]);
+      };
+      img.onerror = () => {
+        toast({
+          variant: 'destructive',
+          title: 'Image Load Error',
+          description: 'Could not load the image for processing.',
+        });
+      };
+      img.src = dataUrl;
     };
     reader.onerror = () => {
-        toast({ variant: "destructive", title: "File Read Error", description: "Could not read the selected image file." });
+      toast({
+        variant: 'destructive',
+        title: 'File Read Error',
+        description: 'Could not read the selected image file.',
+      });
     };
     reader.readAsDataURL(imageFile);
   };
