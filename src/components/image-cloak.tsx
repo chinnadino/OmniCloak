@@ -257,12 +257,40 @@ export default function ImageCloak() {
 
   // --- ENCODING LOGIC ---
   const handleEncode = async () => {
-    if (!imageFile || !message || !imagePreview) return;
-    postEncode({
-      imageDataUrl: imagePreview,
-      message,
-      password,
-    });
+    if (!imageFile || !message) {
+      toast({
+        variant: "destructive",
+        title: "Missing Information",
+        description: "Please provide an image and a message.",
+      });
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const imageDataUrl = e.target?.result as string;
+      if (imageDataUrl) {
+        postEncode({
+          imageDataUrl,
+          message,
+          password,
+        });
+      } else {
+        toast({
+          variant: "destructive",
+          title: "Encoding Error",
+          description: "Could not read the image file. Please try again.",
+        });
+      }
+    };
+    reader.onerror = () => {
+       toast({
+        variant: "destructive",
+        title: "Encoding Error",
+        description: "An error occurred while reading the image file.",
+      });
+    }
+    reader.readAsDataURL(imageFile);
   };
 
   useEffect(() => {
@@ -280,12 +308,12 @@ export default function ImageCloak() {
       const errorMessage = (encodeError as WorkerError).message || "";
       let description = "An unexpected error occurred during encoding. Please try again.";
       if (errorMessage.includes("Message too long")) {
-        description = "Your message is too long to be hidden in this image. Please shorten it or choose a larger image."
+        description = "Your message is too long for this image. Try a shorter message or a larger image.";
       }
       toast({
         variant: "destructive",
         title: "Encoding Error",
-        description,
+        description: description,
       });
       resetEncodeWorker();
     }
@@ -657,3 +685,5 @@ export default function ImageCloak() {
     </div>
   );
 }
+
+    
