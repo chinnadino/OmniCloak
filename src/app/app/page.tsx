@@ -80,19 +80,19 @@ export default function AppPage() {
         />
          <ToolCard
           title="Video Cloak"
-          description="Bundle a video with a secret message inside a secure ZIP archive."
+          description="Append a secret message directly to a video file."
           icon={<Film className="w-12 h-12 mb-4 text-primary" />}
           onClick={() => handleToolSelect("video")}
         />
         <ToolCard
           title="Audio Cloak"
-          description="Bundle an audio file with a secret message inside a secure ZIP archive."
+          description="Append a secret message directly to an audio file."
           icon={<Music className="w-12 h-12 mb-4 text-primary" />}
           onClick={() => handleToolSelect("audio")}
         />
         <ToolCard
           title="Document Cloak"
-          description="Bundle a PDF or other document with a secret message."
+          description="Append a secret message directly to a PDF or other document."
           icon={<ShieldQuestion className="w-12 h-12 mb-4 text-primary" />}
           onClick={() => handleToolSelect("document")}
         />
