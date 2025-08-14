@@ -185,14 +185,14 @@ export default function MultimodalCloak() {
       });
 
       setEncodeStatus("Step 2/4: Cloaking audio file...");
-      const { encodedBlob: audioBlob } = await runWorker('/file-encode-worker.js', {
+      const { encodedBlob: audioBlob } = await runWorker('/audio-encode-worker.js', {
           fileBuffer: audioBuffer,
           message: part2,
           password: encodePassword,
       }, [audioBuffer]);
 
       setEncodeStatus("Step 3/4: Cloaking video file...");
-      const { encodedBlob: videoBlob } = await runWorker('/file-encode-worker.js', {
+      const { encodedBlob: videoBlob } = await runWorker('/video-encode-worker.js', {
           fileBuffer: videoBuffer,
           message: part3,
           password: encodePassword,
@@ -259,11 +259,11 @@ export default function MultimodalCloak() {
 
         // Decode audio
         const audioBuffer = await audioFileInZip.async('arraybuffer');
-        const { message: msg2 } = await runWorker('/file-decode-worker.js', { fileBuffer: audioBuffer, password: decodePassword }, [audioBuffer]);
+        const { message: msg2 } = await runWorker('/audio-decode-worker.js', { fileBuffer: audioBuffer, password: decodePassword }, [audioBuffer]);
         
         // Decode video
         const videoBuffer = await videoFileInZip.async('arraybuffer');
-        const { message: msg3 } = await runWorker('/file-decode-worker.js', { fileBuffer: videoBuffer, password: decodePassword }, [videoBuffer]);
+        const { message: msg3 } = await runWorker('/video-decode-worker.js', { fileBuffer: videoBuffer, password: decodePassword }, [videoBuffer]);
         
         setDecodedMessage(`${msg1}${msg2}${msg3}`);
         toast({ title: "Decoding Successful!", description: "The secret message has been extracted." });
@@ -586,3 +586,5 @@ export default function MultimodalCloak() {
     </Tabs>
   );
 }
+
+    
