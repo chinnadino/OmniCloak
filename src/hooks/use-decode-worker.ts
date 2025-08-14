@@ -1,20 +1,26 @@
 
 "use client";
 
-import { useState, useEffect, useRef } from 'react';
+import { useState } from 'react';
 
 export const useDecodeWorker = () => {
     const [result, setResult] = useState<any>(null);
     const [error, setError] = useState<any>(null);
     const [loading, setLoading] = useState(false);
-    const workerRef = useRef<Worker | null>(null);
 
-    useEffect(() => {
-        if (typeof window === 'undefined') return;
-        
-        // This is a dynamic worker that can handle both steganography and file decryption
+    const postMessage = (message: any, transfer?: Transferable[]) => {
+        // Clear previous state immediately
+        setResult(null);
+        setError(null);
+        setLoading(true);
+
+        if (typeof window === 'undefined') {
+            setError(new Error("Web Workers are not supported in this environment."));
+            setLoading(false);
+            return;
+        }
+
         const worker = new Worker('/decode-worker.js');
-        workerRef.current = worker;
 
         worker.onmessage = (event: MessageEvent<any>) => {
             if (event.data.error) {
@@ -25,35 +31,20 @@ export const useDecodeWorker = () => {
                 setError(null);
             }
             setLoading(false);
+            worker.terminate(); // Terminate worker after use
         };
 
         worker.onerror = (err) => {
             setError(err);
             setResult(null);
             setLoading(false);
+            worker.terminate(); // Terminate worker after use
         };
 
-        return () => {
-            worker.terminate();
-        };
-    }, []);
-
-    const postMessage = (message: any, transfer?: Transferable[]) => {
-        if (message.reset) {
-            setResult(null);
-            setError(null);
-            setLoading(false);
-            return;
-        }
-        if (workerRef.current) {
-            setResult(null);
-            setError(null);
-            setLoading(true);
-            if (transfer) {
-                workerRef.current.postMessage(message, transfer);
-            } else {
-                workerRef.current.postMessage(message);
-            }
+        if (transfer) {
+            worker.postMessage(message, transfer);
+        } else {
+            worker.postMessage(message);
         }
     };
 
