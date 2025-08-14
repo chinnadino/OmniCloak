@@ -3,7 +3,7 @@
 
 import { useState, useEffect, useRef } from 'react';
 
-export const useEncodeWorker = () => {
+export const useEncryptWorker = () => {
     const [result, setResult] = useState<any>(null);
     const [error, setError] = useState<any>(null);
     const [loading, setLoading] = useState(false);
@@ -12,8 +12,7 @@ export const useEncodeWorker = () => {
     useEffect(() => {
         if (typeof window === 'undefined') return;
 
-        // Use a static path to the worker script in the public directory.
-        const worker = new Worker('/encode-worker.js');
+        const worker = new Worker('/encrypt-worker.js');
         workerRef.current = worker;
 
         worker.onmessage = (event: MessageEvent<any>) => {

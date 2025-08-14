@@ -1,10 +1,10 @@
 
 "use client";
 
-import ImageCloak from "@/components/image-cloak";
+import FileCryptor from "@/components/file-cryptor";
 
 export default function AppPage() {
   return (
-    <ImageCloak />
+    <FileCryptor />
   );
 }

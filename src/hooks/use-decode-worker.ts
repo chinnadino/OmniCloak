@@ -3,7 +3,7 @@
 
 import { useState, useEffect, useRef } from 'react';
 
-export const useDecodeWorker = () => {
+export const useDecryptWorker = () => {
     const [result, setResult] = useState<any>(null);
     const [error, setError] = useState<any>(null);
     const [loading, setLoading] = useState(false);
@@ -12,8 +12,7 @@ export const useDecodeWorker = () => {
     useEffect(() => {
         if (typeof window === 'undefined') return;
         
-        // Use a static path to the worker script in the public directory.
-        const worker = new Worker('/decode-worker.js');
+        const worker = new Worker('/decrypt-worker.js');
         workerRef.current = worker;
 
         worker.onmessage = (event: MessageEvent<any>) => {
