@@ -14,13 +14,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
-import { useEncodeWorker } from "@/hooks/use-encode-worker";
 import { cn } from "@/lib/utils";
 import {
   FileCheck,
   Key,
   Loader2,
-  UploadCloud,
   Eye,
   EyeOff,
   ImageIcon,
@@ -33,13 +31,40 @@ import {
   useState,
   type ChangeEvent,
   type DragEvent,
-  useEffect,
 } from "react";
 import JSZip from "jszip";
 import Image from "next/image";
 
 type FileType = "image" | "audio" | "video";
 type EncodingStatus = "idle" | "encoding-image" | "encoding-audio" | "encoding-video" | "zipping" | "error";
+
+// This function wraps the Web Worker logic in a Promise
+const runEncodeWorker = (payload: any, transfer?: Transferable[]): Promise<{ encodedBlob: Blob }> => {
+    return new Promise((resolve, reject) => {
+        const worker = new Worker('/encode-worker.js');
+
+        worker.onmessage = (event) => {
+            if (event.data.error) {
+                reject(new Error(event.data.error));
+            } else {
+                resolve(event.data);
+            }
+            worker.terminate();
+        };
+
+        worker.onerror = (error) => {
+            reject(error);
+            worker.terminate();
+        };
+
+        if (transfer) {
+            worker.postMessage(payload, transfer);
+        } else {
+            worker.postMessage(payload);
+        }
+    });
+};
+
 
 export default function MultimodalCloak() {
   const { toast } = useToast();
@@ -54,12 +79,9 @@ export default function MultimodalCloak() {
   const [showPassword, setShowPassword] = useState(false);
 
   const [status, setStatus] = useState<EncodingStatus>("idle");
-  const { postMessage: postEncode, result: encodeResult, error: encodeError, loading: isEncoding, reset: resetEncodeWorker } = useEncodeWorker();
   
   const isProcessing = status !== 'idle' && status !== 'error';
   const allFilesSet = imageFile && audioFile && videoFile;
-  
-  const encodedBlobsRef = useRef<{ image?: Blob; audio?: Blob; video?: Blob }>({});
 
   const resetAll = () => {
     setImageFile(null);
@@ -69,8 +91,6 @@ export default function MultimodalCloak() {
     setMessage("");
     setPassword("");
     setStatus("idle");
-    encodedBlobsRef.current = {};
-    resetEncodeWorker();
   };
 
   const handleFileSelect = (
@@ -121,95 +141,69 @@ export default function MultimodalCloak() {
     }
 
     setStatus("encoding-image");
-    
-    // Split the message into three parts
-    const len = message.length;
-    const part1 = message.slice(0, Math.ceil(len / 3));
 
-    // Start the encoding chain with the image
-    postEncode({
-      imageDataUrl: imagePreview,
-      message: part1,
-      password,
-    });
-  };
+    try {
+      // Split the message
+      const len = message.length;
+      const part1 = message.slice(0, Math.ceil(len / 3));
+      const part2 = message.slice(Math.ceil(len / 3), Math.ceil((2 * len) / 3));
+      const part3 = message.slice(Math.ceil((2 * len) / 3));
 
-  // This single useEffect handles the sequential encoding process
-  useEffect(() => {
-    const processNextStep = async () => {
-      if (!encodeResult) return;
-  
-      try {
-        if (status === 'encoding-image') {
-          encodedBlobsRef.current.image = encodeResult.encodedBlob;
-          setStatus('encoding-audio');
-          
-          if (!audioFile || !message) return;
-          const len = message.length;
-          const part2 = message.slice(Math.ceil(len / 3), Math.ceil((2 * len) / 3));
-          const audioBuffer = await audioFile.arrayBuffer();
+      // Read file buffers first
+      const audioBufferPromise = audioFile.arrayBuffer();
+      const videoBufferPromise = videoFile.arrayBuffer();
+      const [audioBuffer, videoBuffer] = await Promise.all([audioBufferPromise, videoBufferPromise]);
+      
+      // 1. Encode Image
+      const { encodedBlob: imageBlob } = await runEncodeWorker({
+          imageDataUrl: imagePreview,
+          message: part1,
+          password,
+      });
 
-          postEncode({ fileBuffer: audioBuffer, message: part2, password }, [audioBuffer]);
+      // 2. Encode Audio
+      setStatus("encoding-audio");
+      const { encodedBlob: audioBlob } = await runEncodeWorker({
+          fileBuffer: audioBuffer,
+          message: part2,
+          password,
+      }, [audioBuffer]);
 
-        } else if (status === 'encoding-audio') {
-          encodedBlobsRef.current.audio = encodeResult.encodedBlob;
-          setStatus('encoding-video');
+      // 3. Encode Video
+      setStatus("encoding-video");
+      const { encodedBlob: videoBlob } = await runEncodeWorker({
+          fileBuffer: videoBuffer,
+          message: part3,
+          password,
+      }, [videoBuffer]);
+      
+      // 4. Zip files
+      setStatus("zipping");
+      const zip = new JSZip();
+      zip.file(`cloaked_${imageFile.name}`, imageBlob);
+      zip.file(`cloaked_${audioFile.name}`, audioBlob);
+      zip.file(`cloaked_${videoFile.name}`, videoBlob);
 
-          if (!videoFile || !message) return;
-          const len = message.length;
-          const part3 = message.slice(Math.ceil((2 * len) / 3));
-          const videoBuffer = await videoFile.arrayBuffer();
+      const zipContent = await zip.generateAsync({ type: "blob" });
+      handleDownload(zipContent, "multimodal-cloaked-files.zip");
+      
+      toast({
+          title: "Multimodal Cloaking Successful!",
+          description: "Your ZIP file is downloading.",
+      });
 
-          postEncode({ fileBuffer: videoBuffer, message: part3, password }, [videoBuffer]);
-
-        } else if (status === 'encoding-video') {
-          encodedBlobsRef.current.video = encodeResult.encodedBlob;
-          setStatus('zipping');
-
-          if (!imageFile || !audioFile || !videoFile) return;
-
-          const zip = new JSZip();
-          zip.file(`cloaked_${imageFile.name}`, encodedBlobsRef.current.image!);
-          zip.file(`cloaked_${audioFile.name}`, encodedBlobsRef.current.audio!);
-          zip.file(`cloaked_${videoFile.name}`, encodedBlobsRef.current.video!);
-
-          const zipContent = await zip.generateAsync({ type: "blob" });
-          handleDownload(zipContent, "multimodal-cloaked-files.zip");
-          
-          toast({
-              title: "Multimodal Cloaking Successful!",
-              description: "Your ZIP file is downloading.",
-          });
-          resetAll();
-        }
-      } catch (err: any) {
+    } catch (err: any) {
         setStatus('error');
         toast({
             variant: 'destructive',
             title: 'Processing Error',
-            description: err.message || 'An error occurred during file processing.'
+            description: err.message || 'An unknown error occurred during file processing.'
         });
+    } finally {
         resetAll();
-      }
-    };
-  
-    processNextStep();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [encodeResult]);
-  
-  useEffect(() => {
-    if (encodeError) {
-      setStatus('error');
-      toast({
-        variant: "destructive",
-        title: "Encoding Error",
-        description: encodeError.message || "An unknown error occurred during encoding.",
-      });
-      resetAll();
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [encodeError]);
-
+  };
+  
   const handleDownload = (blob: Blob, filename: string) => {
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
@@ -240,13 +234,13 @@ export default function MultimodalCloak() {
     file,
     fileType,
     icon,
-    prompt,
+    promptText,
     accept,
   }: {
     file: File | null;
     fileType: FileType;
     icon: React.ReactNode;
-    prompt: string;
+    promptText: string;
     accept: string;
   }) => {
     const [isDragging, setIsDragging] = useState(false);
@@ -290,7 +284,7 @@ export default function MultimodalCloak() {
         ): (
           <>
             {icon}
-            <p className="text-muted-foreground text-sm mt-2">{prompt}</p>
+            <p className="text-muted-foreground text-sm mt-2">{promptText}</p>
           </>
         )}
         <Input
@@ -320,21 +314,21 @@ export default function MultimodalCloak() {
               file={imageFile}
               fileType="image"
               icon={<ImageIcon className="w-10 h-10 text-muted-foreground" />}
-              prompt="Drop your image here"
+              promptText="Drop your image here"
               accept="image/*"
             />
             <FileUploader
               file={audioFile}
               fileType="audio"
               icon={<Music className="w-10 h-10 text-muted-foreground" />}
-              prompt="Drop your audio here"
+              promptText="Drop your audio here"
               accept="audio/*"
             />
             <FileUploader
               file={videoFile}
               fileType="video"
               icon={<Film className="w-10 h-10 text-muted-foreground" />}
-              prompt="Drop your video here"
+              promptText="Drop your video here"
               accept="video/*"
             />
           </CardContent>
