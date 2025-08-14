@@ -55,7 +55,7 @@ export default function FileCryptor() {
 
   useEffect(() => {
     if (encryptError) {
-        toast({ variant: "destructive", title: "Encryption Error", description: encryptError.message || "An unknown error occurred." });
+        toast({ variant: "destructive", title: "Encryption Error", description: "An unexpected error occurred during encryption. Please try again." });
     }
   }, [encryptError, toast]);
 
@@ -71,11 +71,10 @@ export default function FileCryptor() {
   
   useEffect(() => {
     if (decryptError) {
-        let description = decryptError.message || "An unknown error occurred.";
-        if (description.includes("decryption failed")) {
+        const errorMessage = (decryptError as Error).message || "";
+        let description = "An unexpected error occurred during decryption.";
+        if (errorMessage.includes("decryption failed")) {
             description = "Decryption failed. Please check your password and try again."
-        } else if (description.includes("No secret message found")) {
-            description = "Decryption failed. This does not appear to be an encrypted file."
         }
         toast({ variant: "destructive", title: "Decryption Error", description });
     }

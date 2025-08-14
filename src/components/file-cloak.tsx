@@ -153,7 +153,7 @@ export default function FileCloak({ fileType }: FileCloakProps) {
       toast({
         variant: "destructive",
         title: "Cloaking Error",
-        description: (encodeError as Error).message || "An unknown error occurred.",
+        description: "An unexpected error occurred during cloaking. Please try again.",
       });
     }
   }, [encodeError, toast]);
@@ -171,10 +171,11 @@ export default function FileCloak({ fileType }: FileCloakProps) {
 
   useEffect(() => {
     if (decodeError) {
-      let description = (decodeError as Error).message || "An unknown error occurred.";
-      if (description.includes("decryption failed")) {
+      const errorMessage = (decodeError as Error).message || "";
+      let description = "An unexpected error occurred during uncloaking.";
+      if (errorMessage.includes("decryption failed") || errorMessage.includes("password was provided")) {
         description = "Uncloaking failed. Please check your password.";
-      } else if (description.includes("No secret message found")) {
+      } else if (errorMessage.includes("No secret message found")) {
         description = "Uncloaking failed. No secret message was found in this file."
       }
       toast({
@@ -467,5 +468,3 @@ export default function FileCloak({ fileType }: FileCloakProps) {
     </div>
   );
 }
-
-    

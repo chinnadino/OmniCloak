@@ -223,7 +223,7 @@ export default function MultimodalCloak() {
         toast({
             variant: 'destructive',
             title: 'Processing Error',
-            description: err.message || 'An unknown error occurred during file processing.'
+            description: 'An unexpected error occurred during file processing. Please try again.'
         });
     }
   };
@@ -269,9 +269,11 @@ export default function MultimodalCloak() {
         toast({ title: "Decoding Successful!", description: "The secret message has been extracted." });
 
     } catch (err: any) {
-        let description = err.message || "An unknown error occurred.";
-        if (description.includes('decryption failed')) {
+        let description = "An unexpected error occurred during decoding. Please check the ZIP file and password.";
+        if (err.message.includes('decryption failed') || err.message.includes('password was provided')) {
             description = "Decoding failed. Please check your password.";
+        } else if (err.message.includes('missing one or more')) {
+            description = "The ZIP file is missing one or more required cloaked files and cannot be decoded."
         }
         toast({
             variant: 'destructive',
@@ -586,5 +588,3 @@ export default function MultimodalCloak() {
     </Tabs>
   );
 }
-
-    

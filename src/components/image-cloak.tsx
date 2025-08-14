@@ -267,7 +267,7 @@ export default function ImageCloak() {
 
   useEffect(() => {
     if (encodeResult && imageFile) {
-      handleDownload(encodeResult.encodedBlob, `cloaked-${imageFile.name}`);
+      handleDownload(encodeResult.encodedBlob, `cloaked-${imageFile.name}.png`);
       toast({
         title: "Encoding Successful!",
         description: "Your new image is downloading.",
@@ -277,11 +277,15 @@ export default function ImageCloak() {
 
   useEffect(() => {
     if (encodeError) {
+      const errorMessage = (encodeError as WorkerError).message || "";
+      let description = "An unexpected error occurred during encoding. Please try again.";
+      if (errorMessage.includes("Message too long")) {
+        description = "Your message is too long to be hidden in this image. Please shorten it or choose a larger image."
+      }
       toast({
         variant: "destructive",
         title: "Encoding Error",
-        description:
-          (encodeError as WorkerError).message || "An unknown error occurred.",
+        description,
       });
       resetEncodeWorker();
     }
@@ -298,12 +302,18 @@ export default function ImageCloak() {
 
   useEffect(() => {
     if (decodeError) {
+      const errorMessage = (decodeError as WorkerError).message || "";
+      let description = "An unexpected error occurred during decoding.";
+      if (errorMessage.includes("No message found")) {
+        description = "No hidden message could be found in this image."
+      } else if (errorMessage.includes("decryption failed") || errorMessage.includes("password was provided")) {
+        description = "Decoding failed. Please check your password and try again."
+      }
+      
       toast({
         variant: "destructive",
         title: "Decoding Error",
-        description:
-          (decodeError as WorkerError).message ||
-          "Check password or image integrity.",
+        description,
       });
       resetDecodeWorker();
     }
