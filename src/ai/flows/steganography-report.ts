@@ -11,7 +11,7 @@
 import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
 
-export const SteganographyReportInputSchema = z.object({
+const SteganographyReportInputSchema = z.object({
   photoDataUri: z
     .string()
     .describe(
@@ -22,7 +22,7 @@ export const SteganographyReportInputSchema = z.object({
 });
 export type SteganographyReportInput = z.infer<typeof SteganographyReportInputSchema>;
 
-export const SteganographyReportSchema = z.object({
+const SteganographyReportSchema = z.object({
   analysis: z.string().describe("A brief analysis of the steganography settings used, commenting on the balance between message length and image integrity."),
   detectabilityScore: z.number().min(0).max(10).describe("A score from 0 to 10 indicating how detectable the hidden message might be (0 being undetectable, 10 being easily detectable)."),
   bestPractice: z.string().describe("A security best practice or tip for sharing the encoded image securely."),
