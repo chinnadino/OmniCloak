@@ -10,7 +10,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useEncodeWorker } from "@/hooks/use-encode-worker";
 import { useDecodeWorker } from "@/hooks/use-decode-worker";
 import { cn } from "@/lib/utils";
-import { Download, File as FileIcon, Key, Loader2, Lock, UploadCloud, Eye, EyeOff, FileCheck, ShieldCheck } from "lucide-react";
+import { Download, File as FileIcon, Key, Loader2, Lock, UploadCloud, Eye, EyeOff, FileCheck, Unlock } from "lucide-react";
 import { useRef, useState, type ChangeEvent, type DragEvent, useEffect } from "react";
 
 
@@ -38,8 +38,8 @@ export default function FileCryptor() {
   // Effect to handle encryption results
   useEffect(() => {
     if (encryptResult) {
-      const { encryptedBlob } = encryptResult;
-      const url = URL.createObjectURL(encryptedBlob);
+      const { encodedBlob } = encryptResult;
+      const url = URL.createObjectURL(encodedBlob);
       handleDownload(url, `encrypted-${file?.name}`);
       toast({
           title: "Encryption Successful!",
@@ -57,7 +57,8 @@ export default function FileCryptor() {
   // Effect to handle decryption results
   useEffect(() => {
     if (decryptResult) {
-       const { decryptedBlob } = decryptResult;
+       const { message, decryptedBlob } = decryptResult;
+       // In cryptor mode, the "message" is the original file content
        const url = URL.createObjectURL(decryptedBlob);
        const originalName = file?.name.startsWith('encrypted-') ? file.name.substring(10) : `decrypted-${file?.name}`;
        handleDownload(url, originalName);
@@ -70,6 +71,8 @@ export default function FileCryptor() {
         let description = decryptError.message || "An unknown error occurred.";
         if (description.includes("decryption failed")) {
             description = "Decryption failed. Please check your password and try again."
+        } else if (description.includes("No secret message found")) {
+            description = "Decryption failed. This does not appear to be an encrypted file."
         }
         toast({ variant: "destructive", title: "Decryption Error", description });
     }
@@ -121,8 +124,10 @@ export default function FileCryptor() {
       return;
     }
     const fileBuffer = await file.arrayBuffer();
+    // For pure encryption, the "message" is the file itself.
     postEncrypt({
         fileBuffer,
+        message: null, // Indicates we are encrypting the whole file
         password,
     }, [fileBuffer]);
   };
@@ -136,7 +141,8 @@ export default function FileCryptor() {
     postDecrypt({ fileBuffer, password: decryptPassword }, [fileBuffer]);
   };
   
-  const handleDownload = (url: string, filename: string) => {
+  const handleDownload = (blob: Blob, filename: string) => {
+    const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
     link.download = filename;
@@ -234,7 +240,7 @@ export default function FileCryptor() {
               </CardContent>
               <CardFooter className="gap-4">
                 <Button onClick={handleEncrypt} disabled={!file || !password || isLoading} className="w-full">
-                  {isEncrypting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <ShieldCheck className="mr-2 h-4 w-4" />}
+                  {isEncrypting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Lock className="mr-2 h-4 w-4" />}
                   Encrypt & Download
                 </Button>
               </CardFooter>

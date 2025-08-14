@@ -14,8 +14,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
-import { useZipWorker } from "@/hooks/use-zip-worker";
-import { useUnzipWorker } from "@/hooks/use-unzip-worker";
+import { useEncodeWorker } from "@/hooks/use-encode-worker";
+import { useDecodeWorker } from "@/hooks/use-decode-worker";
 import { cn } from "@/lib/utils";
 import {
   Download,
@@ -26,8 +26,8 @@ import {
   UploadCloud,
   Eye,
   EyeOff,
-  Package,
-  PackageOpen,
+  Lock,
+  Unlock,
 } from "lucide-react";
 import {
   useRef,
@@ -76,64 +76,65 @@ export default function FileCloak({ fileType = "any" }: FileCloakProps) {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const {
-    postMessage: postZip,
-    result: zipResult,
-    error: zipError,
-    loading: isZipping,
-  } = useZipWorker();
+    postMessage: postEncode,
+    result: encodeResult,
+    error: encodeError,
+    loading: isEncoding,
+  } = useEncodeWorker();
 
   // Uncloak state
   const [uncloakPassword, setUncloakPassword] = useState("");
   const [showUncloakPassword, setShowUncloakPassword] = useState(false);
   const {
-    postMessage: postUnzip,
-    result: unzipResult,
-    error: unzipError,
-    loading: isUnzipping,
-  } = useUnzipWorker();
+    postMessage: postDecode,
+    result: decodeResult,
+    error: decodeError,
+    loading: isDecoding,
+  } = useDecodeWorker();
   const [uncloakedMessage, setUncloakedMessage] = useState<string | null>(null);
 
-  const isLoading = isZipping || isUnzipping;
+  const isLoading = isEncoding || isDecoding;
 
-  // Effect to handle zipping results
+  // Effect to handle encoding results
   useEffect(() => {
-    if (zipResult) {
-      const { zipBlob } = zipResult;
-      const url = URL.createObjectURL(zipBlob);
-      handleDownload(url, `cloaked-${file?.name}.zip`);
+    if (encodeResult) {
+      const { encodedBlob } = encodeResult;
+      handleDownload(encodedBlob, `cloaked-${file?.name}`);
       toast({
         title: "File Cloaking Successful!",
-        description: "Your file and message have been bundled and are downloading.",
+        description: "Your cloaked file is downloading.",
       });
     }
-  }, [zipResult, file?.name, toast]);
+  }, [encodeResult, file?.name, toast]);
 
   useEffect(() => {
-    if (zipError) {
+    if (encodeError) {
       toast({
         variant: "destructive",
         title: "Cloaking Error",
-        description: zipError.message || "An unknown error occurred.",
+        description: encodeError.message || "An unknown error occurred.",
       });
     }
-  }, [zipError, toast]);
+  }, [encodeError, toast]);
 
-  // Effect to handle unzipping results
+  // Effect to handle decoding results
   useEffect(() => {
-    if (unzipResult) {
-      setUncloakedMessage(unzipResult.message);
+    if (decodeResult) {
+      setUncloakedMessage(decodeResult.message);
       toast({
         title: "Uncloaking Successful!",
         description: "The secret message has been extracted.",
       });
     }
-  }, [unzipResult]);
+  }, [decodeResult]);
 
   useEffect(() => {
-    if (unzipError) {
-      let description = unzipError.message || "An unknown error occurred.";
+    if (decodeError) {
+      let description = decodeError.message || "An unknown error occurred.";
       if (description.includes("decryption failed")) {
         description = "Uncloaking failed. Please check your password.";
+      } else if (description.includes("No secret message found")) {
+        description = "Uncloaking failed. No secret message was found in this file."
       }
       toast({
         variant: "destructive",
@@ -141,7 +142,7 @@ export default function FileCloak({ fileType = "any" }: FileCloakProps) {
         description,
       });
     }
-  }, [unzipError, toast]);
+  }, [decodeError, toast]);
 
   const resetState = (keepFile = false) => {
     if (!keepFile) {
@@ -184,7 +185,7 @@ export default function FileCloak({ fileType = "any" }: FileCloakProps) {
       return;
     }
     const fileBuffer = await file.arrayBuffer();
-    postZip(
+    postEncode(
       {
         fileBuffer,
         fileName: file.name,
@@ -205,12 +206,13 @@ export default function FileCloak({ fileType = "any" }: FileCloakProps) {
       return;
     }
     const fileBuffer = await file.arrayBuffer();
-    postUnzip({ fileBuffer, password: uncloakPassword }, [
+    postDecode({ fileBuffer, password: uncloakPassword }, [
       fileBuffer,
     ]);
   };
 
-  const handleDownload = (url: string, filename: string) => {
+  const handleDownload = (blob: Blob, filename: string) => {
+    const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
     link.download = filename;
@@ -298,8 +300,7 @@ export default function FileCloak({ fileType = "any" }: FileCloakProps) {
             <CardHeader>
               <CardTitle>Cloak: Hide a Message</CardTitle>
               <CardDescription>
-                Your message will be encrypted and bundled with the file in a
-                new ZIP archive.
+                Your message will be encrypted and appended to the file.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -346,10 +347,10 @@ export default function FileCloak({ fileType = "any" }: FileCloakProps) {
                 disabled={!file || !message || isLoading}
                 className="w-full"
               >
-                {isZipping ? (
+                {isEncoding ? (
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                 ) : (
-                  <Package className="mr-2 h-4 w-4" />
+                  <Lock className="mr-2 h-4 w-4" />
                 )}
                 Cloak File & Download
               </Button>
@@ -360,7 +361,7 @@ export default function FileCloak({ fileType = "any" }: FileCloakProps) {
             <CardHeader>
               <CardTitle>Uncloak: Extract a Message</CardTitle>
               <CardDescription>
-                Upload a cloaked `.zip` file and enter the password (if used)
+                Upload a cloaked file and enter the password (if used)
                 to extract the secret message.
               </CardDescription>
             </CardHeader>
@@ -410,10 +411,10 @@ export default function FileCloak({ fileType = "any" }: FileCloakProps) {
                 disabled={!file || isLoading}
                 className="w-full"
               >
-                {isUnzipping ? (
+                {isDecoding ? (
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                 ) : (
-                  <PackageOpen className="mr-2 h-4 w-4" />
+                  <Unlock className="mr-2 h-4 w-4" />
                 )}
                 Uncloak File
               </Button>
