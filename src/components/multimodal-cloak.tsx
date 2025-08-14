@@ -36,6 +36,7 @@ import {
   useState,
   type ChangeEvent,
   type DragEvent,
+  useEffect,
 } from "react";
 import JSZip from "jszip";
 import Image from "next/image";
@@ -248,9 +249,9 @@ export default function MultimodalCloak() {
         const zip = await JSZip.loadAsync(zipFile);
         const files = Object.values(zip.files);
 
-        const imageFile = files.find(f => f.name.includes('_1_') && (f.name.endsWith('.png') || f.name.endsWith('.jpg')));
-        const audioFile = files.find(f => f.name.includes('_2_'));
-        const videoFile = files.find(f => f.name.includes('_3_'));
+        const imageFile = files.find(f => f.name.startsWith('cloaked_1_'));
+        const audioFile = files.find(f => f.name.startsWith('cloaked_2_'));
+        const videoFile = files.find(f => f.name.startsWith('cloaked_3_'));
         
         if (!imageFile || !audioFile || !videoFile) {
             throw new Error("ZIP file is missing one or more required cloaked files (image, audio, video).");
@@ -570,8 +571,14 @@ export default function MultimodalCloak() {
                     )}
                 </CardContent>
                  <CardFooter className="flex-col gap-4">
+                    {isDecoding && (
+                        <div className="w-full flex items-center justify-center mb-2 animate-fade-in">
+                            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                            <p className="text-sm text-muted-foreground">Decoding files...</p>
+                        </div>
+                    )}
                     <Button onClick={handleUncloak} disabled={isProcessing || !zipFile} className="w-full">
-                       {isDecoding ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Unlock className="mr-2 h-4 w-4"/>}
+                       <Unlock className="mr-2 h-4 w-4"/>
                        Decode ZIP File
                     </Button>
                      <Button variant="outline" className="w-full" onClick={resetAllDecode} disabled={isProcessing}>
