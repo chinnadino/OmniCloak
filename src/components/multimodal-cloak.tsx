@@ -212,25 +212,19 @@ export default function MultimodalCloak() {
     
     // 3. Encode Audio
     const audioBuffer = await audioFile.arrayBuffer();
-    postAudioEncode(
-      {
+    postAudioEncode({
         fileBuffer: audioBuffer,
         message: part2,
         password,
-      },
-      [audioBuffer]
-    );
+    }, [audioBuffer]);
       
     // 4. Encode Video
     const videoBuffer = await videoFile.arrayBuffer();
-    postVideoEncode(
-      {
+    postVideoEncode({
         fileBuffer: videoBuffer,
         message: part3,
         password,
-      },
-      [videoBuffer]
-    );
+    }, [videoBuffer]);
   };
 
   const handleDownload = (blob: Blob, filename: string) => {
