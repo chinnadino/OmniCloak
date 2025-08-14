@@ -12,11 +12,11 @@ export default {
   theme: {
     extend: {
       boxShadow: {
-        primary: '0 8px 30px hsl(var(--primary) / 0.2)',
+        primary: '0 0 35px hsl(var(--primary) / 0.3)',
       },
       fontFamily: {
-        sans: ['var(--font-inter)', ...fontFamily.sans],
-        mono: ['var(--font-roboto-mono)', ...fontFamily.mono],
+        sans: ['Inter', ...fontFamily.sans],
+        mono: ["Menlo", "Monaco", "Consolas", "Liberation Mono", "Courier New", "monospace"],
       },
       colors: {
         background: 'hsl(var(--background))',
