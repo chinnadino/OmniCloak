@@ -146,7 +146,7 @@ export default function AppPage() {
 const ToolCard = ({ title, description, icon, onClick, delay }: { title: string, description: string, icon: React.ReactNode, onClick: () => void, delay: string }) => {
     return (
         <Card
-            className="group cursor-pointer transition-all duration-300 hover:border-foreground dark:hover:border-primary dark:hover:shadow-primary hover:shadow-2xl hover:-translate-y-2 flex flex-col animate-fade-in-up"
+            className="group cursor-pointer transition-all duration-300 hover:border-foreground dark:hover:border-primary hover:shadow-2xl hover:-translate-y-2 flex flex-col animate-fade-in-up"
             style={{ animationDelay: `${delay}ms` }}
             onClick={onClick}
         >
