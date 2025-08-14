@@ -54,12 +54,11 @@ export default function MultimodalCloak() {
   const [showPassword, setShowPassword] = useState(false);
 
   const [status, setStatus] = useState<EncodingStatus>("idle");
-  const { postMessage, result, error, loading, reset } = useEncodeWorker();
-
+  const { postMessage: postEncode, result: encodeResult, error: encodeError, loading: isEncoding, reset: resetEncodeWorker } = useEncodeWorker();
+  
   const isProcessing = status !== 'idle' && status !== 'error';
   const allFilesSet = imageFile && audioFile && videoFile;
-
-  // Store blobs in refs to survive re-renders
+  
   const encodedBlobsRef = useRef<{ image?: Blob; audio?: Blob; video?: Blob }>({});
 
   const resetAll = () => {
@@ -70,8 +69,8 @@ export default function MultimodalCloak() {
     setMessage("");
     setPassword("");
     setStatus("idle");
-    reset();
     encodedBlobsRef.current = {};
+    resetEncodeWorker();
   };
 
   const handleFileSelect = (
@@ -123,83 +122,93 @@ export default function MultimodalCloak() {
 
     setStatus("encoding-image");
     
+    // Split the message into three parts
     const len = message.length;
     const part1 = message.slice(0, Math.ceil(len / 3));
 
-    postMessage({
+    // Start the encoding chain with the image
+    postEncode({
       imageDataUrl: imagePreview,
       message: part1,
       password,
     });
   };
 
+  // This single useEffect handles the sequential encoding process
   useEffect(() => {
-    const handleEncodingSteps = async () => {
-        if (!result || !message || !audioFile || !videoFile || !imageFile) return;
+    const processNextStep = async () => {
+      if (!encodeResult) return;
+  
+      try {
+        if (status === 'encoding-image') {
+          encodedBlobsRef.current.image = encodeResult.encodedBlob;
+          setStatus('encoding-audio');
+          
+          if (!audioFile || !message) return;
+          const len = message.length;
+          const part2 = message.slice(Math.ceil(len / 3), Math.ceil((2 * len) / 3));
+          const audioBuffer = await audioFile.arrayBuffer();
 
-        try {
-            if (status === 'encoding-image') {
-                encodedBlobsRef.current.image = result.encodedBlob;
-                setStatus('encoding-audio');
-                
-                const len = message.length;
-                const part2 = message.slice(Math.ceil(len / 3), Math.ceil((2 * len) / 3));
-                const audioBuffer = await audioFile.arrayBuffer();
+          postEncode({ fileBuffer: audioBuffer, message: part2, password }, [audioBuffer]);
 
-                postMessage({ fileBuffer: audioBuffer, message: part2, password }, [audioBuffer]);
-            } else if (status === 'encoding-audio') {
-                encodedBlobsRef.current.audio = result.encodedBlob;
-                setStatus('encoding-video');
+        } else if (status === 'encoding-audio') {
+          encodedBlobsRef.current.audio = encodeResult.encodedBlob;
+          setStatus('encoding-video');
 
-                const len = message.length;
-                const part3 = message.slice(Math.ceil((2 * len) / 3));
-                const videoBuffer = await videoFile.arrayBuffer();
+          if (!videoFile || !message) return;
+          const len = message.length;
+          const part3 = message.slice(Math.ceil((2 * len) / 3));
+          const videoBuffer = await videoFile.arrayBuffer();
 
-                postMessage({ fileBuffer: videoBuffer, message: part3, password }, [videoBuffer]);
-            } else if (status === 'encoding-video') {
-                encodedBlobsRef.current.video = result.encodedBlob;
-                setStatus('zipping');
+          postEncode({ fileBuffer: videoBuffer, message: part3, password }, [videoBuffer]);
 
-                const zip = new JSZip();
-                zip.file(`cloaked_${imageFile?.name}`, encodedBlobsRef.current.image!);
-                zip.file(`cloaked_${audioFile?.name}`, encodedBlobsRef.current.audio!);
-                zip.file(`cloaked_${videoFile?.name}`, encodedBlobsRef.current.video!);
+        } else if (status === 'encoding-video') {
+          encodedBlobsRef.current.video = encodeResult.encodedBlob;
+          setStatus('zipping');
 
-                const zipContent = await zip.generateAsync({ type: "blob" });
-                handleDownload(zipContent, "multimodal-cloaked-files.zip");
-                toast({
-                    title: "Multimodal Cloaking Successful!",
-                    description: "Your ZIP file is downloading.",
-                });
-                resetAll();
-            }
-        } catch (err: any) {
-            setStatus('error');
-            toast({
-                variant: 'destructive',
-                title: 'Processing Error',
-                description: err.message || 'An error occurred during file processing.'
-            });
-            resetAll();
+          if (!imageFile || !audioFile || !videoFile) return;
+
+          const zip = new JSZip();
+          zip.file(`cloaked_${imageFile.name}`, encodedBlobsRef.current.image!);
+          zip.file(`cloaked_${audioFile.name}`, encodedBlobsRef.current.audio!);
+          zip.file(`cloaked_${videoFile.name}`, encodedBlobsRef.current.video!);
+
+          const zipContent = await zip.generateAsync({ type: "blob" });
+          handleDownload(zipContent, "multimodal-cloaked-files.zip");
+          
+          toast({
+              title: "Multimodal Cloaking Successful!",
+              description: "Your ZIP file is downloading.",
+          });
+          resetAll();
         }
+      } catch (err: any) {
+        setStatus('error');
+        toast({
+            variant: 'destructive',
+            title: 'Processing Error',
+            description: err.message || 'An error occurred during file processing.'
+        });
+        resetAll();
+      }
     };
-    
-    handleEncodingSteps();
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [result]);
-
+  
+    processNextStep();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [encodeResult]);
+  
   useEffect(() => {
-    if (error) {
+    if (encodeError) {
       setStatus('error');
       toast({
         variant: "destructive",
         title: "Encoding Error",
-        description: error.message || "An unknown error occurred during encoding.",
+        description: encodeError.message || "An unknown error occurred during encoding.",
       });
       resetAll();
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [error]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [encodeError]);
 
   const handleDownload = (blob: Blob, filename: string) => {
     const url = URL.createObjectURL(blob);
@@ -395,9 +404,19 @@ export default function MultimodalCloak() {
               )}
               Cloak & Download ZIP
             </Button>
+            <Button
+              variant="outline"
+              className="w-full"
+              onClick={resetAll}
+              disabled={isProcessing}
+            >
+              Reset
+            </Button>
           </CardFooter>
         </Card>
       </div>
     </div>
   );
 }
+
+    
