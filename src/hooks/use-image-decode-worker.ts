@@ -23,7 +23,8 @@ export const useImageDecodeWorker = () => {
 
         worker.onmessage = (event: MessageEvent<any>) => {
             if (event.data.error) {
-                setError(new Error(event.data.error));
+                // Pass the original error message, don't re-wrap it
+                setError(event.data.error);
             } else {
                 setResult(event.data);
             }

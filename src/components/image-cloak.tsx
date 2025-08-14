@@ -337,7 +337,7 @@ export default function ImageCloak() {
 
   useEffect(() => {
     if (encodeError) {
-      const errorMessage = (encodeError as WorkerError).message || "";
+      const errorMessage = (encodeError as WorkerError)?.message || "";
       let description = "An unexpected error occurred during encoding. Please try again.";
       if (errorMessage.includes("Message too long")) {
         description = "Your message is too long for this image. Try a shorter message or a larger image.";
@@ -380,7 +380,7 @@ export default function ImageCloak() {
 
   useEffect(() => {
     if (decodeError) {
-      const errorMessage = (decodeError as WorkerError).message || "";
+      const errorMessage = typeof decodeError === 'string' ? decodeError : (decodeError as Error)?.message || "";
       let description = "An unexpected error occurred during decoding. Please try again.";
 
       if (errorMessage.includes("No message found")) {
