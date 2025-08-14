@@ -3,7 +3,7 @@
 
 import { useState, useEffect, useRef } from 'react';
 
-export const useEncryptWorker = () => {
+export const useEncodeWorker = () => {
     const [result, setResult] = useState<any>(null);
     const [error, setError] = useState<any>(null);
     const [loading, setLoading] = useState(false);
@@ -12,7 +12,7 @@ export const useEncryptWorker = () => {
     useEffect(() => {
         if (typeof window === 'undefined') return;
 
-        const worker = new Worker('/encrypt-worker.js');
+        const worker = new Worker('/encode-worker.js');
         workerRef.current = worker;
 
         worker.onmessage = (event: MessageEvent<any>) => {

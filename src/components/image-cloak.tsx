@@ -20,7 +20,6 @@ import { useEncodeWorker } from "@/hooks/use-encode-worker";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { steganographyReport } from "@/ai/flows/steganography-report";
-import { suggestMessageLength } from "@/ai/flows/suggest-message-length";
 import {
   Download,
   FileQuestion,
@@ -70,7 +69,6 @@ export default function ImageCloak() {
     error: encodeError,
     loading: isEncoding,
   } = useEncodeWorker();
-  const [isAiSuggesting, setIsAiSuggesting] = useState(false);
   const [isAiReporting, setIsAiReporting] = useState(false);
   const [suggestedLength, setSuggestedLength] = useState<number | null>(null);
   const [encodingReport, setEncodingReport] =
@@ -87,7 +85,7 @@ export default function ImageCloak() {
   } = useDecodeWorker();
 
   const isLoading =
-    isEncoding || isDecoding || isAiSuggesting || isAiReporting;
+    isEncoding || isDecoding || isAiReporting;
 
   const handleFileSelect = (file: File | null) => {
     if (!file) return;
@@ -109,24 +107,12 @@ export default function ImageCloak() {
       const dataUrl = e.target?.result as string;
       setImagePreview(dataUrl);
 
-      // Start AI suggestion immediately
-      setIsAiSuggesting(true);
-      suggestMessageLength({ photoDataUri: dataUrl })
-        .then((result) => {
-          setSuggestedLength(result.maxChars);
-        })
-        .catch((err) => {
-          console.error("AI suggestion failed:", err);
-          toast({
-            variant: "destructive",
-            title: "AI Analysis Error",
-            description:
-              "Could not suggest a message length. Please try again.",
-          });
-        })
-        .finally(() => {
-          setIsAiSuggesting(false);
-        });
+      const img = document.createElement('img');
+      img.onload = () => {
+        const capacity = Math.floor((img.width * img.height * 3) / 8);
+        setSuggestedLength(capacity);
+      };
+      img.src = dataUrl;
     };
     reader.readAsDataURL(file);
   };
@@ -343,18 +329,12 @@ export default function ImageCloak() {
                           : "text-muted-foreground"
                       )}
                     >
-                      {isAiSuggesting ? (
-                        <span className="flex items-center gap-1">
-                          <Loader2 className="h-3 w-3 animate-spin" />{" "}
-                          Analyzing...
-                        </span>
-                      ) : (
-                        suggestedLength && (
+                      {suggestedLength && (
                           <>
                             {message.length} / {suggestedLength} chars
                           </>
                         )
-                      )}
+                      }
                     </span>
                   </div>
                   <Textarea
