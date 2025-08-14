@@ -147,7 +147,7 @@ const ToolCard = ({ title, description, icon, onClick, delay }: { title: string,
     return (
         <Card
             className="flex animate-fade-in-up cursor-pointer flex-col transition-all duration-300 hover:-translate-y-2 hover:shadow-2xl dark:hover:shadow-primary dark:hover:border-primary/50"
-            style={{ animationDelay: `${delay}ms` }}
+            style={{ animationDelay: `${delay}ms`, animationFillMode: 'backwards' }}
             onClick={onClick}
         >
             <CardHeader className="flex-grow items-center text-center">
