@@ -15,7 +15,7 @@ const SuggestIdealLengthInputSchema = z.object({
   photoDataUri: z
     .string()
     .describe(
-      "A data URI of the source image to analyze. Must include a MIME type and use Base64 encoding. Expected format: 'data:<mimetype>;base64,<encoded_data>'."
+      "A data URI of the source image to analyze. Must include a MIME type and use Base64 encoding. Expected format: 'data:<mimetype>;base64,<encoded_data>'"
     ),
   maxCapacity: z.number().describe("The maximum theoretical character capacity of the image.")
 });
@@ -32,6 +32,7 @@ const suggestIdealLengthPrompt = ai.definePrompt({
   name: 'suggestIdealLengthPrompt',
   input: {schema: SuggestIdealLengthInputSchema},
   output: {schema: SuggestIdealLengthOutputSchema},
+  model: 'googleai/gemini-2.0-flash',
   prompt: `You are a cybersecurity expert specializing in steganography. Your task is to analyze an image and suggest an ideal secret message length.
 
 The absolute maximum capacity of this image is {{maxCapacity}} characters. Hiding that much data is very likely to be detectable.
