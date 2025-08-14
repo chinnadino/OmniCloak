@@ -181,8 +181,8 @@ export default function MultimodalCloak() {
     }
   };
 
-  const handleCloak = async () => {
-    if (!allFilesSet || !message || !imageFile || !audioFile || !videoFile) {
+  const handleCloak = () => {
+    if (!allFilesSet || !message || !imageFile || !audioFile || !videoFile || !imagePreview) {
       toast({
         variant: "destructive",
         title: "Missing Information",
@@ -194,46 +194,46 @@ export default function MultimodalCloak() {
 
     setIsEncoding(true);
     setEncodingProgress(0);
+    
+    // 1. Split message
+    const len = message.length;
+    const part1 = message.slice(0, Math.ceil(len / 3));
+    const part2 = message.slice(Math.ceil(len / 3), Math.ceil((2 * len) / 3));
+    const part3 = message.slice(Math.ceil((2 * len) / 3));
 
-    try {
-        // 1. Split message
-        const len = message.length;
-        const part1 = message.slice(0, Math.ceil(len / 3));
-        const part2 = message.slice(Math.ceil(len / 3), Math.ceil((2 * len) / 3));
-        const part3 = message.slice(Math.ceil((2 * len) / 3));
-        
-        // 2. Encode Image
-        if (imagePreview) {
-          postImageEncode({
-            imageDataUrl: imagePreview,
-            message: part1,
-            password,
-          });
-        }
-        
-        // 3. Encode Audio
-        const audioBuffer = await audioFile.arrayBuffer();
-        postAudioEncode({
-            fileBuffer: audioBuffer,
-            message: part2,
-            password,
-        }, [audioBuffer]);
-          
-        // 4. Encode Video
-        const videoBuffer = await videoFile.arrayBuffer();
-        postVideoEncode({
-            fileBuffer: videoBuffer,
-            message: part3,
-            password,
-        }, [videoBuffer]);
-    } catch(err: any) {
-        toast({
+    // Encode Image immediately since we already have the data URL
+    postImageEncode({
+      imageDataUrl: imagePreview,
+      message: part1,
+      password,
+    });
+
+    // Use Promise.all to read both files before encoding
+    Promise.all([
+      audioFile.arrayBuffer(),
+      videoFile.arrayBuffer()
+    ]).then(([audioBuffer, videoBuffer]) => {
+      // 3. Encode Audio
+      postAudioEncode({
+        fileBuffer: audioBuffer,
+        message: part2,
+        password,
+      }, [audioBuffer]);
+      
+      // 4. Encode Video
+      postVideoEncode({
+        fileBuffer: videoBuffer,
+        message: part3,
+        password,
+      }, [videoBuffer]);
+    }).catch(err => {
+       toast({
             variant: "destructive",
             title: "Error Reading Files",
             description: err.message || "Could not read one of the files for processing."
-        })
+        });
         setIsEncoding(false);
-    }
+    });
   };
 
   const handleDownload = (blob: Blob, filename: string) => {
