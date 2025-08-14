@@ -55,6 +55,45 @@ type WorkerError = {
   message: string;
 };
 
+const MAX_THUMBNAIL_DIMENSION = 512; // 512px
+
+const createImageThumbnail = (dataUrl: string): Promise<string> => {
+    return new Promise((resolve, reject) => {
+        const img = document.createElement('img');
+        img.onload = () => {
+            const canvas = document.createElement('canvas');
+            const ctx = canvas.getContext('2d');
+            if (!ctx) {
+                return reject(new Error('Could not get canvas context'));
+            }
+
+            let { width, height } = img;
+            if (width > height) {
+                if (width > MAX_THUMBNAIL_DIMENSION) {
+                    height *= MAX_THUMBNAIL_DIMENSION / width;
+                    width = MAX_THUMBNAIL_DIMENSION;
+                }
+            } else {
+                if (height > MAX_THUMBNAIL_DIMENSION) {
+                    width *= MAX_THUMBNAIL_DIMENSION / height;
+                    height = MAX_THUMBNAIL_DIMENSION;
+                }
+            }
+            canvas.width = width;
+            canvas.height = height;
+
+            ctx.drawImage(img, 0, 0, width, height);
+            // Use JPEG for smaller file size for the AI. Quality doesn't need to be perfect.
+            resolve(canvas.toDataURL('image/jpeg', 0.9)); 
+        };
+        img.onerror = (err) => {
+            reject(new Error('Failed to load image for thumbnail generation.'));
+        };
+        img.src = dataUrl;
+    });
+};
+
+
 export default function ImageCloak() {
   const { toast } = useToast();
   const [activeTab, setActiveTab] = useState("encode");
@@ -119,23 +158,25 @@ export default function ImageCloak() {
   };
 
   const updatePreviewAndCapacity = (source: File | string) => {
-    const processDataUrl = (dataUrl: string) => {
+    const processDataUrl = async (dataUrl: string) => {
       setImagePreview(dataUrl);
+      
       const img = document.createElement("img");
-      img.onload = () => {
+      img.onload = async () => {
         const maxCapacity = Math.floor((img.width * img.height * 3) / 8);
         
         setIsAiSuggesting(true);
-        suggestIdealLength({ photoDataUri: dataUrl, maxCapacity })
-          .then(setSuggestion)
-          .catch(err => {
-              console.error("AI suggestion failed:", err);
-              // Fallback to max capacity if AI fails
-              setSuggestion({ idealLength: maxCapacity, explanation: "Could not get AI suggestion." });
-          })
-          .finally(() => {
-              setIsAiSuggesting(false);
-          });
+        try {
+            const thumbnailDataUrl = await createImageThumbnail(dataUrl);
+            const aiSuggestion = await suggestIdealLength({ photoDataUri: thumbnailDataUrl, maxCapacity });
+            setSuggestion(aiSuggestion);
+        } catch (err) {
+            console.error("AI suggestion failed:", err);
+            // Fallback to max capacity if AI fails
+            setSuggestion({ idealLength: maxCapacity, explanation: "Could not get AI suggestion." });
+        } finally {
+            setIsAiSuggesting(false);
+        }
       };
       img.onerror = () => {
         toast({ variant: 'destructive', title: 'Image Error', description: 'Could not load image to calculate capacity.'})
