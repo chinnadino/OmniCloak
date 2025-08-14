@@ -1,40 +1,32 @@
 
-// public/document-encode-worker.js
-self.importScripts('https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.2.0/crypto-js.min.js');
+importScripts("https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.2.0/crypto-js.min.js");
 
-const SECRET_HEADER = "//SECRET_MESSAGE_BEGIN//";
+// Use a highly unique byte sequence as a marker.
+const START_MARKER = new Uint8Array([0xDE, 0xAD, 0xBE, 0xEF, 0xBA, 0xAD, 0xF0, 0x0D, 0xCA, 0xFE, 0xD0, 0x0D, 0x13, 0x37, 0xBE, 0xEF]);
 
-onmessage = (event) => {
-    try {
-        const { fileBuffer, message, password } = event.data;
-        const originalFile = new Uint8Array(fileBuffer);
 
-        let finalMessage;
-        const isEncrypted = !!password;
+self.onmessage = function (e) {
+  const { fileBuffer, message, password } = e.data;
 
-        if (isEncrypted) {
-            finalMessage = CryptoJS.AES.encrypt(message, password).toString();
-        } else {
-            finalMessage = message;
-        }
+  try {
+    const originalFile = new Uint8Array(fileBuffer);
+    let messageToAppend = message;
 
-        const messageWithHeader = SECRET_HEADER + JSON.stringify({
-            encrypted: finalMessage,
-            isEncrypted: isEncrypted,
-        });
-
-        const messageBytes = new TextEncoder().encode(messageWithHeader);
-        const newFile = new Uint8Array(originalFile.length + messageBytes.length);
-
-        newFile.set(originalFile, 0);
-        newFile.set(messageBytes, originalFile.length);
-
-        const encodedBlob = new Blob([newFile], { type: 'application/octet-stream' });
-        postMessage({ encodedBlob });
-
-    } catch (error) {
-        postMessage({ error: error.message });
+    if (password) {
+      messageToAppend = CryptoJS.AES.encrypt(message, password).toString();
     }
-};
-
     
+    const messageBytes = new TextEncoder().encode(messageToAppend);
+    
+    const combined = new Uint8Array(originalFile.length + START_MARKER.length + messageBytes.length);
+    combined.set(originalFile, 0);
+    combined.set(START_MARKER, originalFile.length);
+    combined.set(messageBytes, originalFile.length + START_MARKER.length);
+
+    const encodedBlob = new Blob([combined], { type: 'application/octet-stream' });
+    self.postMessage({ encodedBlob }, [combined.buffer]);
+
+  } catch (error) {
+    self.postMessage({ error: error.message });
+  }
+};
