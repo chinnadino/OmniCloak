@@ -1,84 +1,100 @@
-importScripts("https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.2.0/crypto-js.min.js");
+// public/image-decode-worker.js
+self.importScripts('https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.2.0/crypto-js.min.js');
 
-self.onmessage = async (event) => {
-    const { imageDataUrl, password } = event.data;
+function binaryToText(binary) {
+    const bytes = binary.match(/.{1,8}/g) || [];
+    return bytes.map(byte => String.fromCharCode(parseInt(byte, 2))).join('');
+}
+
+
+self.onmessage = function(e) {
+    const { imageDataUrl, password } = e.data;
 
     try {
-        if (!imageDataUrl) {
-            throw new Error("No image data provided.");
-        }
-
-        const response = await fetch(imageDataUrl);
-        const blob = await response.blob();
-        const imageBitmap = await createImageBitmap(blob);
-
-        const canvas = new OffscreenCanvas(imageBitmap.width, imageBitmap.height);
-        const ctx = canvas.getContext('2d');
-        if (!ctx) {
-            throw new Error('Could not get OffscreenCanvas context');
-        }
-        ctx.drawImage(imageBitmap, 0, 0);
-        const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-        const data = imageData.data;
-
-        let binaryMessage = '';
-        for (let i = 0; i < data.length; i += 4) {
-            for (let j = 0; j < 3; j++) {
-                const lsb = data[i + j] & 1;
-                binaryMessage += lsb;
+        const img = new Image();
+        img.onload = () => {
+            const canvas = new OffscreenCanvas(img.width, img.height);
+            const ctx = canvas.getContext('2d');
+            if (!ctx) {
+                self.postMessage({ error: "Could not get canvas context" });
+                return;
             }
-        }
+            ctx.drawImage(img, 0, 0);
+            const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+            const pixels = imageData.data;
+            
+            let binaryMessage = '';
+            let lengthStr = '';
+            let messageLength = null;
+            let delimiter = '//';
+            let foundDelimiter = false;
 
-        let message = '';
-        for (let i = 0; i < binaryMessage.length; i += 8) {
-            const byte = binaryMessage.slice(i, i + 8);
-            if (byte.length === 8) {
-                const charCode = parseInt(byte, 2);
-                if (charCode === 0) break; // Null terminator
-                message += String.fromCharCode(charCode);
+            for (let i = 0; i < pixels.length; i += 4) {
+                for (let j = 0; j < 3; j++) { // R, G, B channels
+                    binaryMessage += (pixels[i + j] & 1).toString();
+
+                    if (!foundDelimiter) {
+                        // Check if the current binary string ends with the delimiter's binary representation
+                        const currentText = binaryToText(binaryMessage);
+                        if (currentText.endsWith(delimiter)) {
+                            foundDelimiter = true;
+                            lengthStr = currentText.slice(0, -delimiter.length);
+                            messageLength = parseInt(lengthStr, 10);
+                            
+                            if (isNaN(messageLength)) {
+                                self.postMessage({ error: "Could not find valid message length in image." });
+                                return;
+                            }
+                            // Reset binary message to start collecting the actual message content
+                            binaryMessage = '';
+                        }
+                    } else if (messageLength !== null && binaryMessage.length === messageLength * 8) {
+                        // We have collected the full message
+                        i = pixels.length; // Break outer loop
+                        break; // Break inner loop
+                    }
+                }
             }
-        }
 
-        if (!message) {
-            throw new Error("No message found in image.");
-        }
+            if (!foundDelimiter || messageLength === null) {
+                self.postMessage({ error: "Could not find a hidden message." });
+                return;
+            }
+            
+            let finalMessage = binaryToText(binaryMessage);
 
-        let finalMessage = message;
-        let wasDecrypted = false;
-        
-        // Try to decrypt if password is provided
-        if (password) {
-            try {
-                const decryptedBytes = CryptoJS.AES.decrypt(message, password);
-                const decryptedMessage = decryptedBytes.toString(CryptoJS.enc.Utf8);
-                if (decryptedMessage) {
+            // Check if message is encrypted
+            const isEncrypted = finalMessage.startsWith('U2FsdGVkX1');
+
+            if (isEncrypted) {
+                if (!password) {
+                    self.postMessage({ error: "Message is encrypted, but no password was provided." });
+                    return;
+                }
+                try {
+                    const bytes = CryptoJS.AES.decrypt(finalMessage, password);
+                    const decryptedMessage = bytes.toString(CryptoJS.enc.Utf8);
+                    if (!decryptedMessage) {
+                       throw new Error("Decryption failed. Please check your password.");
+                    }
                     finalMessage = decryptedMessage;
-                    wasDecrypted = true;
-                } else {
-                    // Decryption resulted in an empty string, might be wrong password
-                     throw new Error("Decryption failed. Please check your password.");
-                }
-            } catch (e) {
-                 throw new Error("Decryption failed. Please check your password.");
-            }
-        } else {
-            // If no password, check if the message looks like a Base64 string (potential ciphertext)
-            try {
-                // A simple check: if it's valid base64 and has common ciphertext markers, it's likely encrypted.
-                 if (btoa(atob(message)) === message && (message.startsWith("U2FsdGVk") || message.includes("=="))) {
-                    throw new Error("This message appears to be encrypted. A password is required for decoding.");
-                }
-            } catch (e) {
-                // Not a valid base64 string, so it's likely plaintext. Do nothing.
-                if (e instanceof Error && e.message.includes("encrypted")) {
-                    throw e; // re-throw our specific error
+                } catch (err) {
+                    self.postMessage({ error: "Decryption failed. Please check your password." });
+                    return;
                 }
             }
-        }
+            
+            self.postMessage({ message: finalMessage });
+        };
 
-        self.postMessage({ message: finalMessage });
+        img.onerror = () => {
+            self.postMessage({ error: "Failed to load image." });
+        };
 
-    } catch (e) {
-        self.postMessage({ error: e instanceof Error ? e.message : 'An unknown decoding error occurred.' });
+        img.src = imageDataUrl;
+
+    } catch (error) {
+        console.error("Decoding error:", error);
+        self.postMessage({ error: error.message || 'An unknown decoding error occurred.' });
     }
 };
