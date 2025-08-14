@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState } from 'react';
+import { useState, useCallback } from 'react';
 
 export const useEncodeWorker = () => {
     const [result, setResult] = useState<any>(null);
@@ -9,7 +9,6 @@ export const useEncodeWorker = () => {
     const [loading, setLoading] = useState(false);
 
     const postMessage = (message: any, transfer?: Transferable[]) => {
-        // Clear previous state immediately
         setResult(null);
         setError(null);
         setLoading(true);
@@ -25,20 +24,17 @@ export const useEncodeWorker = () => {
         worker.onmessage = (event: MessageEvent<any>) => {
             if (event.data.error) {
                 setError(new Error(event.data.error));
-                setResult(null);
             } else {
                 setResult(event.data);
-                setError(null);
             }
             setLoading(false);
-            worker.terminate(); // Terminate worker after use
+            worker.terminate();
         };
 
         worker.onerror = (err) => {
             setError(err);
-            setResult(null);
             setLoading(false);
-            worker.terminate(); // Terminate worker after use
+            worker.terminate();
         };
         
         if (transfer) {
@@ -48,5 +44,11 @@ export const useEncodeWorker = () => {
         }
     };
 
-    return { postMessage, result, error, loading };
+    const reset = useCallback(() => {
+        setResult(null);
+        setError(null);
+        setLoading(false);
+    }, []);
+
+    return { postMessage, result, error, loading, reset };
 };

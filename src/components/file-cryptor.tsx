@@ -26,20 +26,20 @@ export default function FileCryptor() {
   // Encrypt state
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const { postMessage: postEncrypt, result: encryptResult, error: encryptError, loading: isEncrypting } = useEncodeWorker();
+  const { postMessage: postEncrypt, result: encryptResult, error: encryptError, loading: isEncrypting, reset: resetEncryptWorker } = useEncodeWorker();
   
   // Decrypt state
   const [decryptPassword, setDecryptPassword] = useState("");
   const [showDecryptPassword, setShowDecryptPassword] = useState(false);
-  const { postMessage: postDecrypt, result: decryptResult, error: decryptError, loading: isDecrypting } = useDecodeWorker();
+  const { postMessage: postDecrypt, result: decryptResult, error: decryptError, loading: isDecrypting, reset: resetDecryptWorker } = useDecodeWorker();
 
   const isLoading = isEncrypting || isDecrypting;
   
   // Reset worker states on mount
   useEffect(() => {
-    postEncrypt({ reset: true });
-    postDecrypt({ reset: true });
-  }, []);
+    resetEncryptWorker();
+    resetDecryptWorker();
+  }, [resetEncryptWorker, resetDecryptWorker]);
 
   // Effect to handle encryption results
   useEffect(() => {
@@ -63,7 +63,6 @@ export default function FileCryptor() {
   useEffect(() => {
     if (decryptResult) {
        const { decryptedBlob } = decryptResult;
-       const url = URL.createObjectURL(decryptedBlob);
        const originalName = file?.name.startsWith('encrypted-') ? file.name.substring(10) : `decrypted-${file?.name}`;
        handleDownload(decryptedBlob, originalName);
        toast({ title: "Decryption Successful!", description: "Your file has been decrypted and is downloading." });
@@ -89,8 +88,8 @@ export default function FileCryptor() {
       }
       setPassword("");
       setDecryptPassword("");
-      postEncrypt({ reset: true });
-      postDecrypt({ reset: true });
+      resetEncryptWorker();
+      resetDecryptWorker();
   };
   
   const handleTabChange = (value: string) => {
@@ -126,7 +125,7 @@ export default function FileCryptor() {
 
   const handleEncrypt = async () => {
     if (!file || !password) {
-      toast({ title: "Missing Information", description: "Please provide a file and a password to encrypt." });
+      toast({ variant: "destructive", title: "Missing Information", description: "Please provide a file and a password to encrypt." });
       return;
     }
     const fileBuffer = await file.arrayBuffer();
@@ -140,7 +139,7 @@ export default function FileCryptor() {
 
   const handleDecrypt = async () => {
     if (!file || !decryptPassword) {
-      toast({ title: "Missing Information", description: "Please provide a file and a password to decrypt." });
+      toast({ variant: "destructive", title: "Missing Information", description: "Please provide a file and a password to decrypt." });
       return;
     }
     const fileBuffer = await file.arrayBuffer();

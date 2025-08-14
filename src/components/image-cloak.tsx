@@ -69,6 +69,7 @@ export default function ImageCloak() {
     result: encodeResult,
     error: encodeError,
     loading: isEncoding,
+    reset: resetEncodeWorker,
   } = useEncodeWorker();
   const [isAiReporting, setIsAiReporting] = useState(false);
   const [suggestedLength, setSuggestedLength] = useState<number | null>(null);
@@ -83,6 +84,7 @@ export default function ImageCloak() {
     result: decodeResult,
     error: decodeError,
     loading: isDecoding,
+    reset: resetDecodeWorker,
   } = useDecodeWorker();
 
   const isLoading =
@@ -142,9 +144,8 @@ export default function ImageCloak() {
     if (fileInputRef.current) {
       fileInputRef.current.value = "";
     }
-    // Reset worker states
-    postEncode({ reset: true });
-    postDecode({ reset: true });
+    resetEncodeWorker();
+    resetDecodeWorker();
   };
 
   const handleDownload = (blob: Blob, filename: string) => {
@@ -259,9 +260,8 @@ export default function ImageCloak() {
               <Image
                 src={imagePreview}
                 alt="Image preview"
-                layout="fill"
-                objectFit="contain"
-                className="rounded-lg"
+                fill
+                className="rounded-lg object-contain"
               />
             ) : (
               <div className="flex flex-col items-center justify-center space-y-4">

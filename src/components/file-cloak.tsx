@@ -18,7 +18,6 @@ import { useEncodeWorker } from "@/hooks/use-encode-worker";
 import { useDecodeWorker } from "@/hooks/use-decode-worker";
 import { cn } from "@/lib/utils";
 import {
-  Download,
   File as FileIcon,
   FileCheck,
   Key,
@@ -80,6 +79,7 @@ export default function FileCloak({ fileType = "any" }: FileCloakProps) {
     result: encodeResult,
     error: encodeError,
     loading: isEncoding,
+    reset: resetEncodeWorker,
   } = useEncodeWorker();
 
   // Uncloak state
@@ -90,6 +90,7 @@ export default function FileCloak({ fileType = "any" }: FileCloakProps) {
     result: decodeResult,
     error: decodeError,
     loading: isDecoding,
+    reset: resetDecodeWorker,
   } = useDecodeWorker();
   const [uncloakedMessage, setUncloakedMessage] = useState<string | null>(null);
 
@@ -97,9 +98,9 @@ export default function FileCloak({ fileType = "any" }: FileCloakProps) {
 
   // Reset worker states on mount
   useEffect(() => {
-    postEncode({ reset: true });
-    postDecode({ reset: true });
-  }, []);
+    resetEncodeWorker();
+    resetDecodeWorker();
+  }, [resetEncodeWorker, resetDecodeWorker]);
 
   // Effect to handle encoding results
   useEffect(() => {
@@ -163,9 +164,8 @@ export default function FileCloak({ fileType = "any" }: FileCloakProps) {
     setPassword("");
     setUncloakPassword("");
     setUncloakedMessage(null);
-    // Also reset worker states
-    postEncode({ reset: true });
-    postDecode({ reset: true });
+    resetEncodeWorker();
+    resetDecodeWorker();
   };
 
   const handleFileSelect = (selectedFile: File | null) => {
