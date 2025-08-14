@@ -14,8 +14,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
-import { useEncodeWorker } from "@/hooks/use-encode-worker";
-import { useDecodeWorker } from "@/hooks/use-decode-worker";
+import { useFileEncodeWorker } from "@/hooks/use-file-encode-worker";
+import { useFileDecodeWorker } from "@/hooks/use-file-decode-worker";
 import { cn } from "@/lib/utils";
 import {
   File as FileIcon,
@@ -80,7 +80,7 @@ export default function FileCloak({ fileType = "any" }: FileCloakProps) {
     error: encodeError,
     loading: isEncoding,
     reset: resetEncodeWorker,
-  } = useEncodeWorker();
+  } = useFileEncodeWorker();
 
   // Uncloak state
   const [uncloakPassword, setUncloakPassword] = useState("");
@@ -91,7 +91,7 @@ export default function FileCloak({ fileType = "any" }: FileCloakProps) {
     error: decodeError,
     loading: isDecoding,
     reset: resetDecodeWorker,
-  } = useDecodeWorker();
+  } = useFileDecodeWorker();
   const [uncloakedMessage, setUncloakedMessage] = useState<string | null>(null);
 
   const isLoading = isEncoding || isDecoding;

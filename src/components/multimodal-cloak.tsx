@@ -178,21 +178,21 @@ export default function MultimodalCloak() {
       ]);
       
       setEncodeStatus("Step 1/4: Cloaking image file...");
-      const { encodedBlob: imageBlob } = await runWorker('/encode-worker.js', {
+      const { encodedBlob: imageBlob } = await runWorker('/image-encode-worker.js', {
           imageDataUrl: imagePreview,
           message: part1,
           password: encodePassword,
       });
 
       setEncodeStatus("Step 2/4: Cloaking audio file...");
-      const { encodedBlob: audioBlob } = await runWorker('/encode-worker.js', {
+      const { encodedBlob: audioBlob } = await runWorker('/file-encode-worker.js', {
           fileBuffer: audioBuffer,
           message: part2,
           password: encodePassword,
       }, [audioBuffer]);
 
       setEncodeStatus("Step 3/4: Cloaking video file...");
-      const { encodedBlob: videoBlob } = await runWorker('/encode-worker.js', {
+      const { encodedBlob: videoBlob } = await runWorker('/file-encode-worker.js', {
           fileBuffer: videoBuffer,
           message: part3,
           password: encodePassword,
@@ -245,25 +245,25 @@ export default function MultimodalCloak() {
         const zip = await JSZip.loadAsync(zipFile);
         const files = Object.values(zip.files);
 
-        const imageFile = files.find(f => f.name.startsWith('cloaked_1_'));
-        const audioFile = files.find(f => f.name.startsWith('cloaked_2_'));
-        const videoFile = files.find(f => f.name.startsWith('cloaked_3_'));
+        const imageFileInZip = files.find(f => f.name.startsWith('cloaked_1_'));
+        const audioFileInZip = files.find(f => f.name.startsWith('cloaked_2_'));
+        const videoFileInZip = files.find(f => f.name.startsWith('cloaked_3_'));
         
-        if (!imageFile || !audioFile || !videoFile) {
+        if (!imageFileInZip || !audioFileInZip || !videoFileInZip) {
             throw new Error("ZIP file is missing one or more required cloaked files (image, audio, video).");
         }
 
         // Decode image
-        const imageDataUrl = await imageFile.async('base64').then(b64 => `data:image/png;base64,${b64}`);
-        const { message: msg1 } = await runWorker('/decode-worker.js', { imageDataUrl, password: decodePassword });
+        const imageDataUrl = await imageFileInZip.async('base64').then(b64 => `data:image/png;base64,${b64}`);
+        const { message: msg1 } = await runWorker('/image-decode-worker.js', { imageDataUrl, password: decodePassword });
 
         // Decode audio
-        const audioBuffer = await audioFile.async('arraybuffer');
-        const { message: msg2 } = await runWorker('/decode-worker.js', { fileBuffer: audioBuffer, password: decodePassword }, [audioBuffer]);
+        const audioBuffer = await audioFileInZip.async('arraybuffer');
+        const { message: msg2 } = await runWorker('/file-decode-worker.js', { fileBuffer: audioBuffer, password: decodePassword }, [audioBuffer]);
         
         // Decode video
-        const videoBuffer = await videoFile.async('arraybuffer');
-        const { message: msg3 } = await runWorker('/decode-worker.js', { fileBuffer: videoBuffer, password: decodePassword }, [videoBuffer]);
+        const videoBuffer = await videoFileInZip.async('arraybuffer');
+        const { message: msg3 } = await runWorker('/file-decode-worker.js', { fileBuffer: videoBuffer, password: decodePassword }, [videoBuffer]);
         
         setDecodedMessage(`${msg1}${msg2}${msg3}`);
         toast({ title: "Decoding Successful!", description: "The secret message has been extracted." });

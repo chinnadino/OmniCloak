@@ -3,7 +3,7 @@
 
 import { useState, useCallback } from 'react';
 
-export const useEncodeWorker = () => {
+export const useImageEncodeWorker = () => {
     const [result, setResult] = useState<any>(null);
     const [error, setError] = useState<any>(null);
     const [loading, setLoading] = useState(false);
@@ -19,7 +19,7 @@ export const useEncodeWorker = () => {
             return;
         }
 
-        const worker = new Worker('/encode-worker.js');
+        const worker = new Worker('/image-encode-worker.js');
 
         worker.onmessage = (event: MessageEvent<any>) => {
             if (event.data.error) {

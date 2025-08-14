@@ -7,8 +7,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
-import { useEncodeWorker } from "@/hooks/use-encode-worker";
-import { useDecodeWorker } from "@/hooks/use-decode-worker";
+import { useCryptorEncodeWorker } from "@/hooks/use-cryptor-encode-worker";
+import { useCryptorDecodeWorker } from "@/hooks/use-cryptor-decode-worker";
 import { cn } from "@/lib/utils";
 import { Download, File as FileIcon, Key, Loader2, Lock, UploadCloud, Eye, EyeOff, FileCheck, Unlock } from "lucide-react";
 import { useRef, useState, type ChangeEvent, type DragEvent, useEffect } from "react";
@@ -26,12 +26,12 @@ export default function FileCryptor() {
   // Encrypt state
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const { postMessage: postEncrypt, result: encryptResult, error: encryptError, loading: isEncrypting, reset: resetEncryptWorker } = useEncodeWorker();
+  const { postMessage: postEncrypt, result: encryptResult, error: encryptError, loading: isEncrypting, reset: resetEncryptWorker } = useCryptorEncodeWorker();
   
   // Decrypt state
   const [decryptPassword, setDecryptPassword] = useState("");
   const [showDecryptPassword, setShowDecryptPassword] = useState(false);
-  const { postMessage: postDecrypt, result: decryptResult, error: decryptError, loading: isDecrypting, reset: resetDecryptWorker } = useDecodeWorker();
+  const { postMessage: postDecrypt, result: decryptResult, error: decryptError, loading: isDecrypting, reset: resetDecryptWorker } = useCryptorDecodeWorker();
 
   const isLoading = isEncrypting || isDecrypting;
   
@@ -129,10 +129,8 @@ export default function FileCryptor() {
       return;
     }
     const fileBuffer = await file.arrayBuffer();
-    // For pure encryption, the "message" is the file itself.
     postEncrypt({
         fileBuffer,
-        message: null, // Indicates we are encrypting the whole file
         password,
     }, [fileBuffer]);
   };

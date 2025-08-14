@@ -16,8 +16,8 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
-import { useDecodeWorker } from "@/hooks/use-decode-worker";
-import { useEncodeWorker } from "@/hooks/use-encode-worker";
+import { useImageDecodeWorker } from "@/hooks/use-image-decode-worker";
+import { useImageEncodeWorker } from "@/hooks/use-image-encode-worker";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { generateImage } from "@/ai/flows/image-generation";
@@ -117,7 +117,7 @@ export default function ImageCloak() {
     error: encodeError,
     loading: isEncoding,
     reset: resetEncodeWorker,
-  } = useEncodeWorker();
+  } = useImageEncodeWorker();
   const [isAiSuggesting, setIsAiSuggesting] = useState(false);
   const [suggestion, setSuggestion] = useState<SuggestIdealLengthOutput | null>(null);
 
@@ -130,7 +130,7 @@ export default function ImageCloak() {
     error: decodeError,
     loading: isDecoding,
     reset: resetDecodeWorker,
-  } = useDecodeWorker();
+  } = useImageDecodeWorker();
 
   const isLoading =
     isEncoding || isDecoding || isGenerating || isAiSuggesting;

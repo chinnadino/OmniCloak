@@ -3,7 +3,7 @@
 
 import { useState, useCallback } from 'react';
 
-export const useDecodeWorker = () => {
+export const useCryptorEncodeWorker = () => {
     const [result, setResult] = useState<any>(null);
     const [error, setError] = useState<any>(null);
     const [loading, setLoading] = useState(false);
@@ -19,7 +19,7 @@ export const useDecodeWorker = () => {
             return;
         }
 
-        const worker = new Worker('/decode-worker.js');
+        const worker = new Worker('/cryptor-encode-worker.js');
 
         worker.onmessage = (event: MessageEvent<any>) => {
             if (event.data.error) {
@@ -36,7 +36,7 @@ export const useDecodeWorker = () => {
             setLoading(false);
             worker.terminate();
         };
-
+        
         if (transfer) {
             worker.postMessage(message, transfer);
         } else {
