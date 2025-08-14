@@ -135,7 +135,7 @@ export default function MultimodalCloak() {
 
   useEffect(() => {
     const handleEncodingSteps = async () => {
-        if (!result) return;
+        if (!result || !message || !audioFile || !videoFile || !imageFile) return;
 
         try {
             if (status === 'encoding-image') {
@@ -144,7 +144,7 @@ export default function MultimodalCloak() {
                 
                 const len = message.length;
                 const part2 = message.slice(Math.ceil(len / 3), Math.ceil((2 * len) / 3));
-                const audioBuffer = await audioFile!.arrayBuffer();
+                const audioBuffer = await audioFile.arrayBuffer();
 
                 postMessage({ fileBuffer: audioBuffer, message: part2, password }, [audioBuffer]);
             } else if (status === 'encoding-audio') {
@@ -153,7 +153,7 @@ export default function MultimodalCloak() {
 
                 const len = message.length;
                 const part3 = message.slice(Math.ceil((2 * len) / 3));
-                const videoBuffer = await videoFile!.arrayBuffer();
+                const videoBuffer = await videoFile.arrayBuffer();
 
                 postMessage({ fileBuffer: videoBuffer, message: part3, password }, [videoBuffer]);
             } else if (status === 'encoding-video') {
@@ -185,6 +185,7 @@ export default function MultimodalCloak() {
     };
     
     handleEncodingSteps();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [result]);
 
   useEffect(() => {
@@ -197,6 +198,7 @@ export default function MultimodalCloak() {
       });
       resetAll();
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [error]);
 
   const handleDownload = (blob: Blob, filename: string) => {
@@ -399,5 +401,3 @@ export default function MultimodalCloak() {
     </div>
   );
 }
-
-    
