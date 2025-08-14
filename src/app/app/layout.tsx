@@ -22,6 +22,7 @@ import { useEffect, useState } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { UIStateProvider, useUIState } from "@/components/ui-state-provider";
+import { ThemeToggle } from "@/components/theme-toggle";
 
 
 function AppHeader() {
@@ -59,6 +60,7 @@ function AppHeader() {
              <h1 className="text-xl font-bold font-headline">{toolName || 'FileCloak'}</h1>
           </Link>
           <div className="flex flex-1 items-center justify-end space-x-4">
+            <ThemeToggle />
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="ghost" className="relative h-8 w-8 rounded-full">
