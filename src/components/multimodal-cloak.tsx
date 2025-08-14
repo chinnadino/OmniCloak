@@ -25,6 +25,11 @@ import {
   Music,
   Film,
   Download,
+  UploadCloud,
+  Lock,
+  Unlock,
+  FileQuestion,
+  FileArchive,
 } from "lucide-react";
 import {
   useRef,
@@ -34,14 +39,14 @@ import {
 } from "react";
 import JSZip from "jszip";
 import Image from "next/image";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Alert, AlertDescription, AlertTitle } from "./ui/alert";
 
-type FileType = "image" | "audio" | "video";
-type EncodingStatus = "idle" | "encoding-image" | "encoding-audio" | "encoding-video" | "zipping" | "error";
 
 // This function wraps the Web Worker logic in a Promise, making it awaitable.
-const runEncodeWorker = (payload: any, transfer?: Transferable[]): Promise<{ encodedBlob: Blob }> => {
+const runWorker = (workerPath: string, payload: any, transfer?: Transferable[]): Promise<any> => {
     return new Promise((resolve, reject) => {
-        const worker = new Worker('/encode-worker.js');
+        const worker = new Worker(workerPath);
 
         worker.onmessage = (event) => {
             if (event.data.error) {
@@ -70,34 +75,49 @@ const runEncodeWorker = (payload: any, transfer?: Transferable[]): Promise<{ enc
 
 export default function MultimodalCloak() {
   const { toast } = useToast();
+  const [activeTab, setActiveTab] = useState("encode");
 
+  // --- Encode State ---
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [audioFile, setAudioFile] = useState<File | null>(null);
   const [videoFile, setVideoFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
-
   const [message, setMessage] = useState("");
-  const [password, setPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
-
-  const [status, setStatus] = useState<EncodingStatus>("idle");
+  const [encodePassword, setEncodePassword] = useState("");
+  const [showEncodePassword, setShowEncodePassword] = useState(false);
+  const [encodeStatus, setEncodeStatus] = useState<string | null>(null);
   
-  const isProcessing = status !== 'idle' && status !== 'error';
+  // --- Decode State ---
+  const [zipFile, setZipFile] = useState<File | null>(null);
+  const [decodePassword, setDecodePassword] = useState("");
+  const [showDecodePassword, setShowDecodePassword] = useState(false);
+  const [isDecoding, setIsDecoding] = useState(false);
+  const [decodedMessage, setDecodedMessage] = useState<string | null>(null);
+  
+  const isEncoding = encodeStatus !== null;
+  const isProcessing = isEncoding || isDecoding;
   const allFilesSet = imageFile && audioFile && videoFile;
 
-  const resetAll = () => {
+  const resetAllEncode = () => {
     setImageFile(null);
     setAudioFile(null);
     setVideoFile(null);
     setImagePreview(null);
     setMessage("");
-    setPassword("");
-    setStatus("idle");
+    setEncodePassword("");
+    setEncodeStatus(null);
   };
+  
+  const resetAllDecode = () => {
+    setZipFile(null);
+    setDecodePassword("");
+    setIsDecoding(false);
+    setDecodedMessage(null);
+  }
 
   const handleFileSelect = (
     selectedFile: File | null,
-    fileType: FileType
+    fileType: "image" | "audio" | "video"
   ) => {
     if (!selectedFile) return;
 
@@ -150,45 +170,46 @@ export default function MultimodalCloak() {
       const part3 = message.slice(Math.ceil((2 * len) / 3));
 
       // Read file buffers first and wait for them to be ready.
-      setStatus("encoding-image");
-      const audioBufferPromise = audioFile.arrayBuffer();
-      const videoBufferPromise = videoFile.arrayBuffer();
-      
-      const [audioBuffer, videoBuffer] = await Promise.all([audioBufferPromise, videoBufferPromise]);
+      setEncodeStatus("Reading files...");
+      const [audioBuffer, videoBuffer] = await Promise.all([
+        audioFile.arrayBuffer(),
+        videoFile.arrayBuffer(),
+      ]);
       
       // 1. Encode Image
-      const { encodedBlob: imageBlob } = await runEncodeWorker({
+      setEncodeStatus("Step 1/4: Cloaking image file...");
+      const { encodedBlob: imageBlob } = await runWorker('/encode-worker.js', {
           imageDataUrl: imagePreview,
           message: part1,
-          password,
+          password: encodePassword,
       });
 
       // 2. Encode Audio
-      setStatus("encoding-audio");
-      const { encodedBlob: audioBlob } = await runEncodeWorker({
+      setEncodeStatus("Step 2/4: Cloaking audio file...");
+      const { encodedBlob: audioBlob } = await runWorker('/encode-worker.js', {
           fileBuffer: audioBuffer,
           message: part2,
-          password,
+          password: encodePassword,
       }, [audioBuffer]);
 
       // 3. Encode Video
-      setStatus("encoding-video");
-      const { encodedBlob: videoBlob } = await runEncodeWorker({
+      setEncodeStatus("Step 3/4: Cloaking video file...");
+      const { encodedBlob: videoBlob } = await runWorker('/encode-worker.js', {
           fileBuffer: videoBuffer,
           message: part3,
-          password,
+          password: encodePassword,
       }, [videoBuffer]);
       
       // 4. Zip files
-      setStatus("zipping");
+      setEncodeStatus("Step 4/4: Creating ZIP archive...");
       const zip = new JSZip();
       const safeImageName = imageFile.name.replace(/[^a-zA-Z0-9._-]/g, '_');
       const safeAudioName = audioFile.name.replace(/[^a-zA-Z0-9._-]/g, '_');
       const safeVideoName = videoFile.name.replace(/[^a-zA-Z0-9._-]/g, '_');
       
-      zip.file(`cloaked_${safeImageName}.png`, imageBlob);
-      zip.file(`cloaked_${safeAudioName}`, audioBlob);
-      zip.file(`cloaked_${safeVideoName}`, videoBlob);
+      zip.file(`cloaked_1_${safeImageName}.png`, imageBlob);
+      zip.file(`cloaked_2_${safeAudioName}`, audioBlob);
+      zip.file(`cloaked_3_${safeVideoName}`, videoBlob);
 
       const zipContent = await zip.generateAsync({ type: "blob" });
       handleDownload(zipContent, "multimodal-cloaked-files.zip");
@@ -198,21 +219,74 @@ export default function MultimodalCloak() {
           description: "Your ZIP file is downloading.",
       });
 
-      // 5. Reset state only after everything is successful
-      resetAll();
+      resetAllEncode();
 
     } catch (err: any) {
-        setStatus('error');
+        setEncodeStatus(null);
         toast({
             variant: 'destructive',
             title: 'Processing Error',
             description: err.message || 'An unknown error occurred during file processing.'
         });
-        // Reset status on error so the user can try again
-        setStatus('idle');
     }
   };
   
+  const handleUncloak = async () => {
+    if (!zipFile) {
+      toast({
+        variant: "destructive",
+        title: "Missing File",
+        description: "Please upload a ZIP file to decode.",
+      });
+      return;
+    }
+    
+    setIsDecoding(true);
+    setDecodedMessage(null);
+
+    try {
+        const zip = await JSZip.loadAsync(zipFile);
+        const files = Object.values(zip.files);
+
+        const imageFile = files.find(f => f.name.includes('_1_') && (f.name.endsWith('.png') || f.name.endsWith('.jpg')));
+        const audioFile = files.find(f => f.name.includes('_2_'));
+        const videoFile = files.find(f => f.name.includes('_3_'));
+        
+        if (!imageFile || !audioFile || !videoFile) {
+            throw new Error("ZIP file is missing one or more required cloaked files (image, audio, video).");
+        }
+
+        // Decode image
+        const imageDataUrl = await imageFile.async('base64').then(b64 => `data:image/png;base64,${b64}`);
+        const { message: msg1 } = await runWorker('/decode-worker.js', { imageDataUrl, password: decodePassword });
+
+        // Decode audio
+        const audioBuffer = await audioFile.async('arraybuffer');
+        const { message: msg2 } = await runWorker('/decode-worker.js', { fileBuffer: audioBuffer, password: decodePassword }, [audioBuffer]);
+        
+        // Decode video
+        const videoBuffer = await videoFile.async('arraybuffer');
+        const { message: msg3 } = await runWorker('/decode-worker.js', { fileBuffer: videoBuffer, password: decodePassword }, [videoBuffer]);
+        
+        setDecodedMessage(`${msg1}${msg2}${msg3}`);
+        toast({ title: "Decoding Successful!", description: "The secret message has been extracted." });
+
+    } catch (err: any) {
+        let description = err.message || "An unknown error occurred.";
+        if (description.includes('decryption failed')) {
+            description = "Decoding failed. Please check your password.";
+        }
+        toast({
+            variant: 'destructive',
+            title: 'Decoding Error',
+            description
+        });
+    } finally {
+        setIsDecoding(false);
+    }
+  }
+
+
   const handleDownload = (blob: Blob, filename: string) => {
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
@@ -222,21 +296,7 @@ export default function MultimodalCloak() {
     link.click();
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
-  };
-
-  const getStatusMessage = () => {
-    switch (status) {
-      case 'encoding-image':
-        return 'Step 1/4: Cloaking image file...';
-      case 'encoding-audio':
-        return 'Step 2/4: Cloaking audio file...';
-      case 'encoding-video':
-        return 'Step 3/4: Cloaking video file...';
-      case 'zipping':
-        return 'Step 4/4: Creating ZIP archive...';
-      default:
-        return 'Cloaking files, please wait...';
-    }
+    setEncodeStatus(null);
   };
 
   const FileUploader = ({
@@ -247,7 +307,7 @@ export default function MultimodalCloak() {
     accept,
   }: {
     file: File | null;
-    fileType: FileType;
+    fileType: "image" | "audio" | "video";
     icon: React.ReactNode;
     promptText: string;
     accept: string;
@@ -311,115 +371,215 @@ export default function MultimodalCloak() {
   };
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-5 gap-8">
-      <div className="lg:col-span-2 space-y-4">
-        <Card>
-          <CardHeader>
-            <CardTitle>Source Files</CardTitle>
-            <CardDescription>
-              Upload an image, audio, and video file.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <FileUploader
-              file={imageFile}
-              fileType="image"
-              icon={<ImageIcon className="w-10 h-10 text-muted-foreground" />}
-              promptText="Drop your image here"
-              accept="image/*"
-            />
-            <FileUploader
-              file={audioFile}
-              fileType="audio"
-              icon={<Music className="w-10 h-10 text-muted-foreground" />}
-              promptText="Drop your audio here"
-              accept="audio/*"
-            />
-            <FileUploader
-              file={videoFile}
-              fileType="video"
-              icon={<Film className="w-10 h-10 text-muted-foreground" />}
-              promptText="Drop your video here"
-              accept="video/*"
-            />
-          </CardContent>
-        </Card>
-      </div>
+     <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+        <TabsList className="grid w-full grid-cols-2">
+            <TabsTrigger value="encode" disabled={isProcessing}>
+                <Lock className="mr-2 h-4 w-4"/> Encode
+            </TabsTrigger>
+            <TabsTrigger value="decode" disabled={isProcessing}>
+                <Unlock className="mr-2 h-4 w-4" /> Decode
+            </TabsTrigger>
+        </TabsList>
+        <TabsContent value="encode">
+            <div className="grid grid-cols-1 lg:grid-cols-5 gap-8">
+              <div className="lg:col-span-2 space-y-4">
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Source Files</CardTitle>
+                    <CardDescription>
+                      Upload an image, audio, and video file.
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    <FileUploader
+                      file={imageFile}
+                      fileType="image"
+                      icon={<ImageIcon className="w-10 h-10 text-muted-foreground" />}
+                      promptText="Drop your image here"
+                      accept="image/*"
+                    />
+                    <FileUploader
+                      file={audioFile}
+                      fileType="audio"
+                      icon={<Music className="w-10 h-10 text-muted-foreground" />}
+                      promptText="Drop your audio here"
+                      accept="audio/*"
+                    />
+                    <FileUploader
+                      file={videoFile}
+                      fileType="video"
+                      icon={<Film className="w-10 h-10 text-muted-foreground" />}
+                      promptText="Drop your video here"
+                      accept="video/*"
+                    />
+                  </CardContent>
+                </Card>
+              </div>
 
-      <div className="lg:col-span-3">
-        <Card>
-          <CardHeader>
-            <CardTitle>Cloak: Hide a Message</CardTitle>
-            <CardDescription>
-              Your message will be split and hidden across all three files.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="message">Secret Message</Label>
-              <Textarea
-                id="message"
-                placeholder="Type the secret message you want to hide..."
-                value={message}
-                onChange={(e) => setMessage(e.target.value)}
-                disabled={isProcessing}
-                rows={6}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="password">Encryption Password (Optional)</Label>
-              <div className="relative">
-                <Key className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
-                <Input
-                  id="password"
-                  type={showPassword ? "text" : "password"}
-                  placeholder="Enter a password for all files..."
-                  className="pl-10 pr-10"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  disabled={isProcessing}
-                />
-                <button
-                  type="button"
-                  suppressHydrationWarning
-                  className="absolute right-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground"
-                  onClick={() => setShowPassword(!showPassword)}
-                >
-                  {showPassword ? <EyeOff /> : <Eye />}
-                </button>
+              <div className="lg:col-span-3">
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Cloak: Hide a Message</CardTitle>
+                    <CardDescription>
+                      Your message will be split and hidden across all three files.
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="message">Secret Message</Label>
+                      <Textarea
+                        id="message"
+                        placeholder="Type the secret message you want to hide..."
+                        value={message}
+                        onChange={(e) => setMessage(e.target.value)}
+                        disabled={isProcessing}
+                        rows={6}
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="password">Encryption Password (Optional)</Label>
+                      <div className="relative">
+                        <Key className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+                        <Input
+                          id="password"
+                          type={showEncodePassword ? "text" : "password"}
+                          placeholder="Enter a password for all files..."
+                          className="pl-10 pr-10"
+                          value={encodePassword}
+                          onChange={(e) => setEncodePassword(e.target.value)}
+                          disabled={isProcessing}
+                        />
+                        <button
+                          type="button"
+                          suppressHydrationWarning
+                          className="absolute right-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground"
+                          onClick={() => setShowEncodePassword(!showEncodePassword)}
+                        >
+                          {showEncodePassword ? <EyeOff /> : <Eye />}
+                        </button>
+                      </div>
+                    </div>
+                  </CardContent>
+                  <CardFooter className="flex-col gap-4">
+                    {isEncoding && (
+                      <div className="w-full text-center mb-2 animate-fade-in">
+                          <Loader2 className="mr-2 h-4 w-4 animate-spin inline-block" />
+                          <p className="text-sm text-muted-foreground inline-block">{encodeStatus}</p>
+                      </div>
+                    )}
+                    <Button
+                      onClick={handleCloak}
+                      disabled={!allFilesSet || !message || isProcessing}
+                      className="w-full"
+                    >
+                      {isEncoding ? (
+                        <span>Encoding...</span>
+                      ) : (
+                        <Download className="mr-2 h-4 w-4" />
+                      )}
+                      Cloak & Download ZIP
+                    </Button>
+                    <Button
+                      variant="outline"
+                      className="w-full"
+                      onClick={resetAllEncode}
+                      disabled={isProcessing}
+                    >
+                      Reset
+                    </Button>
+                  </CardFooter>
+                </Card>
               </div>
             </div>
-          </CardContent>
-          <CardFooter className="flex-col gap-4">
-             {isProcessing && (
-               <div className="w-full text-center mb-2 animate-fade-in">
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin inline-block" />
-                  <p className="text-sm text-muted-foreground inline-block">{getStatusMessage()}</p>
-               </div>
-            )}
-            <Button
-              onClick={handleCloak}
-              disabled={!allFilesSet || !message || isProcessing}
-              className="w-full"
-            >
-              {isProcessing ? (
-                <span>Encoding...</span>
-              ) : (
-                <Download className="mr-2 h-4 w-4" />
-              )}
-              Cloak & Download ZIP
-            </Button>
-            <Button
-              variant="outline"
-              className="w-full"
-              onClick={resetAll}
-              disabled={isProcessing}
-            >
-              Reset
-            </Button>
-          </CardFooter>
-        </Card>
-      </div>
-    </div>
+        </TabsContent>
+        <TabsContent value="decode">
+            <Card>
+                <CardHeader>
+                    <CardTitle>Decode: Extract the Message</CardTitle>
+                    <CardDescription>
+                        Upload the `.zip` file you received to extract the secret message from it.
+                    </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                    <div
+                        className={cn(
+                        "relative border-2 border-dashed rounded-lg p-6 text-center transition-colors duration-300 flex items-center justify-center h-48",
+                        isProcessing && "cursor-not-allowed opacity-50"
+                        )}
+                    >
+                        {zipFile ? (
+                            <div className="flex flex-col items-center justify-center space-y-2 animate-fade-in">
+                                <FileArchive className="w-12 h-12 text-primary" />
+                                <p className="font-semibold text-sm break-all">{zipFile.name}</p>
+                            </div>
+                        ) : (
+                           <div className="flex flex-col items-center justify-center space-y-2">
+                             <UploadCloud className="w-12 h-12 text-muted-foreground" />
+                             <p className="text-muted-foreground">Drop your .zip file here</p>
+                           </div>
+                        )}
+                        <Input
+                            type="file"
+                            accept=".zip"
+                            className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                            onChange={(e) => setZipFile(e.target.files?.[0] ?? null)}
+                            disabled={isProcessing}
+                        />
+                    </div>
+                     <div className="space-y-2">
+                        <Label htmlFor="decode-password">Decryption Password</Label>
+                        <div className="relative">
+                            <Key className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+                            <Input
+                            id="decode-password"
+                            type={showDecodePassword ? "text" : "password"}
+                            placeholder="Enter the password used for cloaking..."
+                            className="pl-10 pr-10"
+                            value={decodePassword}
+                            onChange={(e) => setDecodePassword(e.target.value)}
+                            disabled={isProcessing || !zipFile}
+                            />
+                            <button
+                            type="button"
+                            suppressHydrationWarning
+                            className="absolute right-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground"
+                            onClick={() => setShowDecodePassword(!showDecodePassword)}
+                            >
+                            {showDecodePassword ? <EyeOff /> : <Eye />}
+                            </button>
+                        </div>
+                    </div>
+                     {decodedMessage ? (
+                        <div className="space-y-2 animate-fade-in">
+                            <Label>Extracted Secret Message</Label>
+                            <Textarea
+                                value={decodedMessage}
+                                readOnly
+                                rows={4}
+                                className="font-mono bg-muted/50"
+                            />
+                        </div>
+                    ) : !isDecoding && (
+                        <Alert variant="default" className="bg-muted/50">
+                            <FileQuestion className="h-4 w-4" />
+                            <AlertTitle>Ready to Decode</AlertTitle>
+                            <AlertDescription>
+                            Upload a `.zip` file and enter the password. The result will appear here.
+                            </AlertDescription>
+                        </Alert>
+                    )}
+                </CardContent>
+                 <CardFooter className="flex-col gap-4">
+                    <Button onClick={handleUncloak} disabled={isProcessing || !zipFile} className="w-full">
+                       {isDecoding ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Unlock className="mr-2 h-4 w-4"/>}
+                       Decode ZIP File
+                    </Button>
+                     <Button variant="outline" className="w-full" onClick={resetAllDecode} disabled={isProcessing}>
+                      Reset
+                    </Button>
+                 </CardFooter>
+            </Card>
+        </TabsContent>
+    </Tabs>
   );
 }
