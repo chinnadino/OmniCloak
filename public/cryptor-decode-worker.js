@@ -1,61 +1,53 @@
-// public/cryptor-decode-worker.js
-self.importScripts('https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.2.0/crypto-js.min.js');
+
+importScripts('https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.2.0/crypto-js.min.js');
 
 self.onmessage = function (e) {
   const { fileBuffer, password } = e.data;
 
   try {
-    const dataArray = new Uint8Array(fileBuffer);
-    
-    // Find the delimiter
-    const delimiter = new TextEncoder().encode('::ENCRYPTED::');
-    let delimiterIndex = -1;
-    for (let i = 0; i <= dataArray.length - delimiter.length; i++) {
-        let found = true;
-        for (let j = 0; j < delimiter.length; j++) {
-            if (dataArray[i + j] !== delimiter[j]) {
-                found = false;
-                break;
-            }
-        }
-        if (found) {
-            delimiterIndex = i;
-            break;
-        }
-    }
+    const dataView = new DataView(fileBuffer);
+    const decoder = new TextDecoder();
 
-    if (delimiterIndex === -1) {
-        throw new Error("File is not encrypted with this tool.");
+    // Read the metadata size
+    const metadataSize = dataView.getUint32(fileBuffer.byteLength - 4, false);
+
+    // Read the metadata
+    const metadataStart = fileBuffer.byteLength - 4 - metadataSize;
+    const metadataBuffer = fileBuffer.slice(metadataStart, fileBuffer.byteLength - 4);
+    const metadataJson = decoder.decode(metadataBuffer);
+    const metadata = JSON.parse(metadataJson);
+
+    if (metadata.tool !== 'FileCryptor') {
+      throw new Error('This file does not appear to be encrypted with this tool.');
     }
     
-    const originalFilePart = dataArray.slice(0, delimiterIndex);
-    const encryptedDataPart = dataArray.slice(delimiterIndex + delimiter.length);
-    const encryptedDataString = new TextDecoder().decode(encryptedDataPart);
+    // Extract encrypted data
+    const encryptedData = fileBuffer.slice(0, metadataStart);
+    const encryptedString = decoder.decode(encryptedData);
+
+    // Decrypt the data
+    const decrypted = CryptoJS.AES.decrypt(encryptedString, password);
     
-    const decrypted = CryptoJS.AES.decrypt(encryptedDataString, password);
-    
-    // CRITICAL FIX: Check if decryption produced a valid result.
-    // An incorrect password results in a WordArray with no significant bytes.
+    // --- THIS IS THE CRITICAL FIX ---
+    // Check for decryption failure IMMEDIATELY after the decrypt call.
     if (!decrypted || !decrypted.sigBytes || decrypted.sigBytes <= 0) {
-      throw new Error("decryption failed");
+      throw new Error('decryption failed');
     }
 
-    const decryptedHex = decrypted.toString(CryptoJS.enc.Utf8);
-    
-    if (!decryptedHex) {
-        throw new Error("decryption failed");
+    const decryptedBase64 = decrypted.toString(CryptoJS.enc.Utf8);
+    const decryptedWords = CryptoJS.enc.Base64.parse(decryptedBase64);
+
+    // Convert WordArray to Uint8Array
+    const latin1String = CryptoJS.enc.Latin1.stringify(decryptedWords);
+    const uint8Array = new Uint8Array(latin1String.length);
+    for (let i = 0; i < latin1String.length; i++) {
+        uint8Array[i] = latin1String.charCodeAt(i);
     }
 
-    const decryptedArray = new Uint8Array(decryptedHex.match(/.{1,2}/g).map(byte => parseInt(byte, 16)));
-    
-    const finalFileArray = new Uint8Array(originalFilePart.length + decryptedArray.length);
-    finalFileArray.set(originalFilePart, 0);
-    finalFileArray.set(decryptedArray, originalFilePart.length);
+    const decryptedBlob = new Blob([uint8Array], { type: metadata.type });
 
-    const decryptedBlob = new Blob([finalFileArray.buffer]);
-    self.postMessage({ decryptedBlob });
-    
+    self.postMessage({ decryptedBlob }, [uint8Array.buffer]);
   } catch (error) {
-    self.postMessage({ error: error.message || "decryption failed" });
+    self.postMessage({ error: error.message || 'An unknown decryption error occurred.' });
   }
 };
