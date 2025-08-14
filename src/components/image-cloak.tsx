@@ -707,7 +707,7 @@ export default function ImageCloak() {
                       value={decodeResult.message}
                       readOnly
                       rows={4}
-                      className="font-mono"
+                      className="font-code"
                     />
                   </div>
                 )}

@@ -452,7 +452,7 @@ export default function FileCloak({ fileType }: FileCloakProps) {
                     value={uncloakedMessage}
                     readOnly
                     rows={4}
-                    className="font-mono"
+                    className="font-code"
                   />
                 </div>
               )}

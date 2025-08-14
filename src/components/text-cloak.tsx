@@ -310,7 +310,7 @@ export default function TextCloak() {
                                 value={decodedMessage}
                                 readOnly
                                 rows={3}
-                                className="font-mono bg-muted/50"
+                                className="font-code bg-muted/50"
                             />
                         </div>
                     ) : (

@@ -1,5 +1,6 @@
 
 import type {Config} from 'tailwindcss';
+const { fontFamily } = require("tailwindcss/defaultTheme")
 
 export default {
   darkMode: ['class'],
@@ -14,9 +15,8 @@ export default {
         primary: '0 8px 30px hsl(var(--primary) / 0.2)',
       },
       fontFamily: {
-        body: ['Inter', 'sans-serif'],
-        headline: ['Inter', 'sans-serif'],
-        code: ['monospace'],
+        sans: ['Inter', ...fontFamily.sans],
+        code: ['Roboto Mono', ...fontFamily.mono],
       },
       colors: {
         background: 'hsl(var(--background))',
