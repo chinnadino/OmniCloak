@@ -21,6 +21,7 @@ import { useEncodeWorker } from "@/hooks/use-encode-worker";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { steganographyReport } from "@/ai/flows/steganography-report";
+import { generateImage } from "@/ai/flows/image-generation";
 import {
   Download,
   FileQuestion,
@@ -35,6 +36,7 @@ import {
   Upload,
   Eye,
   EyeOff,
+  Wand2,
 } from "lucide-react";
 import Image from "next/image";
 import {
@@ -53,12 +55,17 @@ type WorkerError = {
 export default function ImageCloak() {
   const { toast } = useToast();
   const [activeTab, setActiveTab] = useState("encode");
+  const [sourceTab, setSourceTab] = useState("upload");
 
   // Shared state
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Generation state
+  const [prompt, setPrompt] = useState("");
+  const [isGenerating, setIsGenerating] = useState(false);
 
   // Encode state
   const [message, setMessage] = useState("");
@@ -88,7 +95,7 @@ export default function ImageCloak() {
   } = useDecodeWorker();
 
   const isLoading =
-    isEncoding || isDecoding || isAiReporting;
+    isEncoding || isDecoding || isAiReporting || isGenerating;
 
   const handleFileSelect = (file: File | null) => {
     if (!file) return;
@@ -104,7 +111,10 @@ export default function ImageCloak() {
 
     resetState();
     setImageFile(file);
+    updatePreviewAndCapacity(file);
+  };
 
+  const updatePreviewAndCapacity = (source: File | string) => {
     const reader = new FileReader();
     reader.onload = (e) => {
       const dataUrl = e.target?.result as string;
@@ -117,8 +127,17 @@ export default function ImageCloak() {
       };
       img.src = dataUrl;
     };
-    reader.readAsDataURL(file);
-  };
+
+    if (typeof source === 'string') {
+        fetch(source).then(res => res.blob()).then(blob => {
+            reader.readAsDataURL(blob);
+            const generatedFile = new File([blob], "generated-image.png", { type: "image/png" });
+            setImageFile(generatedFile);
+        });
+    } else {
+       reader.readAsDataURL(source);
+    }
+  }
 
   const handleFileUpload = (e: ChangeEvent<HTMLInputElement>) => {
     handleFileSelect(e.target.files?.[0] ?? null);
@@ -159,6 +178,25 @@ export default function ImageCloak() {
     URL.revokeObjectURL(url);
   };
 
+  // --- IMAGE GENERATION ---
+  const handleGenerate = async () => {
+    if (!prompt) {
+        toast({ variant: 'destructive', title: "Prompt is empty", description: "Please enter a prompt to generate an image." });
+        return;
+    };
+    setIsGenerating(true);
+    resetState();
+    try {
+        const result = await generateImage({ prompt });
+        updatePreviewAndCapacity(result.photoDataUri);
+    } catch (err: any) {
+        toast({ variant: 'destructive', title: "Image Generation Failed", description: err.message || "An unknown error occurred." });
+    } finally {
+        setIsGenerating(false);
+    }
+  }
+
+
   // --- ENCODING LOGIC ---
   const handleEncode = async () => {
     if (!imageFile || !message || !imagePreview) return;
@@ -193,7 +231,7 @@ export default function ImageCloak() {
           setIsAiReporting(false);
         });
     }
-  }, [encodeResult, imageFile, imagePreview, message, password, toast]);
+  }, [encodeResult, imageFile, imagePreview, message, password, toast, resetEncodeWorker]);
 
   useEffect(() => {
     if (encodeError) {
@@ -203,8 +241,9 @@ export default function ImageCloak() {
         description:
           (encodeError as WorkerError).message || "An unknown error occurred.",
       });
+      resetEncodeWorker();
     }
-  }, [encodeError, toast]);
+  }, [encodeError, toast, resetEncodeWorker]);
 
   // --- DECODING LOGIC ---
   const handleDecode = async () => {
@@ -224,8 +263,9 @@ export default function ImageCloak() {
           (decodeError as WorkerError).message ||
           "Check password or image integrity.",
       });
+      resetDecodeWorker();
     }
-  }, [decodeError, toast]);
+  }, [decodeError, toast, resetDecodeWorker]);
 
   const messageProgress = suggestedLength
     ? (message.length / suggestedLength) * 100
@@ -240,53 +280,110 @@ export default function ImageCloak() {
         <CardHeader>
           <CardTitle>Your Image</CardTitle>
           <CardDescription>
-            Upload the image to encode or decode.
+            Upload or generate an image to begin.
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <div
-            className={cn(
-              "relative border-2 border-dashed rounded-lg p-6 text-center transition-colors duration-300 aspect-square flex items-center justify-center",
-              isDragging
-                ? "border-primary bg-primary/10"
-                : "border-border hover:border-primary/50",
-              isLoading && "cursor-not-allowed opacity-50"
-            )}
-            onDragLeave={() => setIsDragging(false)}
-            onDragOver={(e) => e.preventDefault()}
-            onDrop={isLoading ? undefined : handleDrop}
-          >
-            {imagePreview ? (
-              <Image
-                src={imagePreview}
-                alt="Image preview"
-                fill
-                className="rounded-lg object-contain"
-              />
-            ) : (
-              <div className="flex flex-col items-center justify-center space-y-4">
-                <ImageIcon className="w-16 h-16 text-muted-foreground" />
-                <p className="text-muted-foreground">
-                  Drag & drop an image here, or click to browse.
-                </p>
+           <Tabs value={sourceTab} onValueChange={setSourceTab} className="w-full">
+            <TabsList className="grid w-full grid-cols-2">
+              <TabsTrigger value="upload" disabled={isLoading}>
+                <Upload className="mr-2 h-4 w-4"/> Upload
+              </TabsTrigger>
+              <TabsTrigger value="generate" disabled={isLoading}>
+                <Wand2 className="mr-2 h-4 w-4" /> Generate
+              </TabsTrigger>
+            </TabsList>
+            <TabsContent value="upload" className="mt-4">
+               <div
+                className={cn(
+                  "relative border-2 border-dashed rounded-lg p-6 text-center transition-colors duration-300 aspect-square flex items-center justify-center",
+                  isDragging
+                    ? "border-primary bg-primary/10"
+                    : "border-border hover:border-primary/50",
+                  isLoading && "cursor-not-allowed opacity-50"
+                )}
+                onDragLeave={() => setIsDragging(false)}
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={isLoading ? undefined : handleDrop}
+              >
+                {imagePreview ? (
+                  <Image
+                    src={imagePreview}
+                    alt="Image preview"
+                    fill
+                    className="rounded-lg object-contain"
+                  />
+                ) : (
+                  <div className="flex flex-col items-center justify-center space-y-4">
+                    <ImageIcon className="w-16 h-16 text-muted-foreground" />
+                    <p className="text-muted-foreground">
+                      Drag & drop an image here.
+                    </p>
+                  </div>
+                )}
+                <Input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*"
+                  className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                  onChange={handleFileUpload}
+                  disabled={isLoading}
+                />
               </div>
-            )}
-            <Input
-              ref={fileInputRef}
-              type="file"
-              accept="image/*"
-              className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-              onChange={handleFileUpload}
-              disabled={isLoading}
-            />
-          </div>
+            </TabsContent>
+            <TabsContent value="generate" className="mt-4 space-y-4">
+                <div
+                    className="relative border-2 border-dashed rounded-lg p-6 text-center transition-colors duration-300 aspect-square flex items-center justify-center"
+                >
+                    {isGenerating ? (
+                        <div className="flex flex-col items-center gap-4">
+                            <Loader2 className="w-12 h-12 text-primary animate-spin" />
+                            <p className="text-muted-foreground">Generating your masterpiece...</p>
+                        </div>
+                    ) : imagePreview ? (
+                         <Image
+                            src={imagePreview}
+                            alt="Generated image"
+                            fill
+                            className="rounded-lg object-contain"
+                        />
+                    ) : (
+                        <div className="flex flex-col items-center justify-center space-y-4">
+                            <Wand2 className="w-16 h-16 text-muted-foreground" />
+                            <p className="text-muted-foreground">
+                            Your generated image will appear here.
+                            </p>
+                        </div>
+                    )}
+                </div>
+                <div className="space-y-2">
+                    <Label htmlFor="prompt">Image Prompt</Label>
+                    <Textarea 
+                        id="prompt"
+                        placeholder="e.g., A majestic dragon soaring over a mystical forest at dawn."
+                        value={prompt}
+                        onChange={(e) => setPrompt(e.target.value)}
+                        disabled={isLoading}
+                        rows={3}
+                    />
+                </div>
+                <Button onClick={handleGenerate} disabled={isLoading || !prompt} className="w-full">
+                    {isGenerating ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4" />}
+                    Generate Image
+                </Button>
+            </TabsContent>
+           </Tabs>
         </CardContent>
         {imageFile && (
           <CardFooter>
             <Button
               variant="outline"
               className="w-full"
-              onClick={resetState}
+              onClick={() => {
+                resetState();
+                setSourceTab('upload');
+                setPrompt("");
+              }}
               disabled={isLoading}
             >
               Clear Image
@@ -371,13 +468,14 @@ export default function ImageCloak() {
                       id="password"
                       type={showPassword ? "text" : "password"}
                       placeholder="A password makes your message more secure..."
-                      className="pl-10"
+                      className="pl-10 pr-10"
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       disabled={!imageFile || isLoading}
                     />
                      <button
                       type="button"
+                      suppressHydrationWarning
                       className="absolute right-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground"
                       onClick={() => setShowPassword(!showPassword)}
                     >
@@ -451,13 +549,14 @@ export default function ImageCloak() {
                       id="decode-password"
                       type={showDecodePassword ? "text" : "password"}
                       placeholder="Enter password if one was used..."
-                      className="pl-10"
+                      className="pl-10 pr-10"
                       value={decodePassword}
                       onChange={(e) => setDecodePassword(e.target.value)}
                       disabled={!imageFile || isLoading}
                     />
                      <button
                       type="button"
+                      suppressHydrationWarning
                       className="absolute right-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground"
                       onClick={() => setShowDecodePassword(!showDecodePassword)}
                     >
