@@ -1,0 +1,540 @@
+
+"use client";
+
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Textarea } from "@/components/ui/textarea";
+import { useDecodeWorker } from "@/hooks/use-decode-worker";
+import { useEncodeWorker } from "@/hooks/use-encode-worker";
+import { useToast } from "@/hooks/use-toast";
+import { cn } from "@/lib/utils";
+import { steganographyReport } from "@/ai/flows/steganography-report";
+import { suggestMessageLength } from "@/ai/flows/suggest-message-length";
+import {
+  Download,
+  FileQuestion,
+  Image as ImageIcon,
+  Info,
+  Key,
+  Lightbulb,
+  Loader2,
+  Lock,
+  MessageSquare,
+  Sparkles,
+  Upload,
+  Eye,
+  EyeOff,
+} from "lucide-react";
+import Image from "next/image";
+import {
+  useRef,
+  useState,
+  type ChangeEvent,
+  type DragEvent,
+  useEffect,
+} from "react";
+import type { SteganographyReport } from "@/ai/flows/steganography-report";
+
+type WorkerError = {
+  message: string;
+};
+
+export default function ImageCloak() {
+  const { toast } = useToast();
+  const [activeTab, setActiveTab] = useState("encode");
+
+  // Shared state
+  const [imageFile, setImageFile] = useState<File | null>(null);
+  const [imagePreview, setImagePreview] = useState<string | null>(null);
+  const [isDragging, setIsDragging] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Encode state
+  const [message, setMessage] = useState("");
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const {
+    postMessage: postEncode,
+    result: encodeResult,
+    error: encodeError,
+    loading: isEncoding,
+  } = useEncodeWorker();
+  const [isAiSuggesting, setIsAiSuggesting] = useState(false);
+  const [isAiReporting, setIsAiReporting] = useState(false);
+  const [suggestedLength, setSuggestedLength] = useState<number | null>(null);
+  const [encodingReport, setEncodingReport] =
+    useState<SteganographyReport | null>(null);
+
+  // Decode state
+  const [decodePassword, setDecodePassword] = useState("");
+  const [showDecodePassword, setShowDecodePassword] = useState(false);
+  const {
+    postMessage: postDecode,
+    result: decodeResult,
+    error: decodeError,
+    loading: isDecoding,
+  } = useDecodeWorker();
+
+  const isLoading =
+    isEncoding || isDecoding || isAiSuggesting || isAiReporting;
+
+  const handleFileSelect = (file: File | null) => {
+    if (!file) return;
+
+    if (!file.type.startsWith("image/")) {
+      toast({
+        variant: "destructive",
+        title: "Invalid File Type",
+        description: "Please upload an image file (e.g., PNG, JPEG).",
+      });
+      return;
+    }
+
+    resetState();
+    setImageFile(file);
+
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const dataUrl = e.target?.result as string;
+      setImagePreview(dataUrl);
+
+      // Start AI suggestion immediately
+      setIsAiSuggesting(true);
+      suggestMessageLength({ photoDataUri: dataUrl })
+        .then((result) => {
+          setSuggestedLength(result.maxChars);
+        })
+        .catch((err) => {
+          console.error("AI suggestion failed:", err);
+          toast({
+            variant: "destructive",
+            title: "AI Analysis Error",
+            description:
+              "Could not suggest a message length. Please try again.",
+          });
+        })
+        .finally(() => {
+          setIsAiSuggesting(false);
+        });
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleFileUpload = (e: ChangeEvent<HTMLInputElement>) => {
+    handleFileSelect(e.target.files?.[0] ?? null);
+  };
+
+  const handleDrop = (e: DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDragging(false);
+    if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+      handleFileSelect(e.dataTransfer.files[0]);
+    }
+  };
+
+  const resetState = () => {
+    setImageFile(null);
+    setImagePreview(null);
+    setMessage("");
+    setPassword("");
+    setDecodePassword("");
+    setSuggestedLength(null);
+    setEncodingReport(null);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
+    // Reset worker states
+    postEncode({ reset: true });
+    postDecode({ reset: true });
+  };
+
+  const handleDownload = (blob: Blob, filename: string) => {
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
+  // --- ENCODING LOGIC ---
+  const handleEncode = async () => {
+    if (!imageFile || !message || !imagePreview) return;
+    postEncode({
+      imageDataUrl: imagePreview,
+      message,
+      password,
+    });
+  };
+
+  useEffect(() => {
+    if (encodeResult && imageFile && imagePreview) {
+      handleDownload(encodeResult.encodedBlob, `cloaked-${imageFile.name}`);
+      toast({
+        title: "Encoding Successful!",
+        description: "Your new image is downloading.",
+      });
+
+      // Start AI report generation
+      setIsAiReporting(true);
+      steganographyReport({
+        photoDataUri: imagePreview,
+        message,
+        passwordUsed: !!password,
+      })
+        .then(setEncodingReport)
+        .catch((err) => {
+          console.error("AI report failed:", err);
+          // Don't show a toast for this, as it's a non-critical enhancement
+        })
+        .finally(() => {
+          setIsAiReporting(false);
+        });
+    }
+  }, [encodeResult, imageFile, imagePreview, message, password, toast]);
+
+  useEffect(() => {
+    if (encodeError) {
+      toast({
+        variant: "destructive",
+        title: "Encoding Error",
+        description:
+          (encodeError as WorkerError).message || "An unknown error occurred.",
+      });
+    }
+  }, [encodeError, toast]);
+
+  // --- DECODING LOGIC ---
+  const handleDecode = async () => {
+    if (!imagePreview) return;
+    postDecode({
+      imageDataUrl: imagePreview,
+      password: decodePassword,
+    });
+  };
+
+  useEffect(() => {
+    if (decodeError) {
+      toast({
+        variant: "destructive",
+        title: "Decoding Error",
+        description:
+          (decodeError as WorkerError).message ||
+          "Check password or image integrity.",
+      });
+    }
+  }, [decodeError, toast]);
+
+  const messageProgress = suggestedLength
+    ? (message.length / suggestedLength) * 100
+    : 0;
+
+  return (
+    <div className="grid grid-cols-1 lg:grid-cols-5 gap-8 animate-fade-in">
+      <Card
+        className="lg:col-span-2 h-fit"
+        onDragEnter={() => setIsDragging(true)}
+      >
+        <CardHeader>
+          <CardTitle>Your Image</CardTitle>
+          <CardDescription>
+            Upload the image to encode or decode.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div
+            className={cn(
+              "relative border-2 border-dashed rounded-lg p-6 text-center transition-colors duration-300 aspect-square flex items-center justify-center",
+              isDragging
+                ? "border-primary bg-primary/10"
+                : "border-border hover:border-primary/50",
+              isLoading && "cursor-not-allowed opacity-50"
+            )}
+            onDragLeave={() => setIsDragging(false)}
+            onDragOver={(e) => e.preventDefault()}
+            onDrop={isLoading ? undefined : handleDrop}
+          >
+            {imagePreview ? (
+              <Image
+                src={imagePreview}
+                alt="Image preview"
+                layout="fill"
+                objectFit="contain"
+                className="rounded-lg"
+              />
+            ) : (
+              <div className="flex flex-col items-center justify-center space-y-4">
+                <ImageIcon className="w-16 h-16 text-muted-foreground" />
+                <p className="text-muted-foreground">
+                  Drag & drop an image here, or click to browse.
+                </p>
+              </div>
+            )}
+            <Input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+              onChange={handleFileUpload}
+              disabled={isLoading}
+            />
+          </div>
+        </CardContent>
+        {imageFile && (
+          <CardFooter>
+            <Button
+              variant="outline"
+              className="w-full"
+              onClick={resetState}
+              disabled={isLoading}
+            >
+              Clear Image
+            </Button>
+          </CardFooter>
+        )}
+      </Card>
+
+      <div className="lg:col-span-3">
+        <Tabs
+          value={activeTab}
+          onValueChange={!isLoading ? setActiveTab : undefined}
+          className="w-full"
+        >
+          <TabsList className="grid w-full grid-cols-2">
+            <TabsTrigger value="encode" disabled={isLoading}>
+              <Lock className="mr-2 h-4 w-4" /> Encode
+            </TabsTrigger>
+            <TabsTrigger value="decode" disabled={isLoading}>
+              <Key className="mr-2 h-4 w-4" /> Decode
+            </TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="encode">
+            <Card>
+              <CardHeader>
+                <CardTitle>Encode Message</CardTitle>
+                <CardDescription>
+                  Hide your secret message in the image.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="space-y-2">
+                  <div className="flex justify-between items-center">
+                    <Label htmlFor="message">Secret Message</Label>
+                    <span
+                      className={cn(
+                        "text-xs",
+                        messageProgress > 100
+                          ? "text-destructive"
+                          : "text-muted-foreground"
+                      )}
+                    >
+                      {isAiSuggesting ? (
+                        <span className="flex items-center gap-1">
+                          <Loader2 className="h-3 w-3 animate-spin" />{" "}
+                          Analyzing...
+                        </span>
+                      ) : (
+                        suggestedLength && (
+                          <>
+                            {message.length} / {suggestedLength} chars
+                          </>
+                        )
+                      )}
+                    </span>
+                  </div>
+                  <Textarea
+                    id="message"
+                    placeholder="Type the secret message you want to hide..."
+                    value={message}
+                    onChange={(e) => setMessage(e.target.value)}
+                    disabled={!imageFile || isLoading}
+                    rows={4}
+                  />
+                </div>
+                {suggestedLength && (
+                  <div className="relative w-full h-1 bg-muted rounded-full overflow-hidden">
+                    <div
+                      className={cn(
+                        "h-full transition-all",
+                        messageProgress > 100
+                          ? "bg-destructive"
+                          : "bg-primary"
+                      )}
+                      style={{ width: `${Math.min(messageProgress, 100)}%` }}
+                    />
+                  </div>
+                )}
+
+                <div className="space-y-2">
+                  <Label htmlFor="password">
+                    Encryption Password (Optional)
+                  </Label>
+                  <div className="relative">
+                    <Key className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+                    <Input
+                      id="password"
+                      type={showPassword ? "text" : "password"}
+                      placeholder="A password makes your message more secure..."
+                      className="pl-10"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      disabled={!imageFile || isLoading}
+                    />
+                     <button
+                      type="button"
+                      className="absolute right-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground"
+                      onClick={() => setShowPassword(!showPassword)}
+                    >
+                      {showPassword ? <EyeOff /> : <Eye />}
+                    </button>
+                  </div>
+                </div>
+
+                {isAiReporting && (
+                   <div className="space-y-2 pt-2">
+                      <Label>AI Encoding Analysis</Label>
+                      <div className="space-y-2">
+                         <Skeleton className="h-4 w-1/3" />
+                         <Skeleton className="h-4 w-full" />
+                         <Skeleton className="h-4 w-4/5" />
+                      </div>
+                   </div>
+                )}
+
+                {encodingReport && (
+                  <Alert className="animate-fade-in">
+                    <Sparkles className="h-4 w-4" />
+                    <AlertTitle>Steganography Report</AlertTitle>
+                    <AlertDescription className="space-y-2">
+                      <p>{encodingReport.analysis}</p>
+                      <div className="flex items-center gap-2">
+                        <span className="font-semibold">Detectability:</span>
+                        <span className="text-primary font-medium">{encodingReport.detectabilityScore}/10</span>
+                      </div>
+                      <div className="flex items-start gap-2 pt-2">
+                        <Lightbulb className="h-4 w-4 mt-0.5 text-amber-500"/>
+                        <p className="flex-1"><span className="font-semibold">Best Practice:</span> {encodingReport.bestPractice}</p>
+                      </div>
+                    </AlertDescription>
+                  </Alert>
+                )}
+              </CardContent>
+              <CardFooter>
+                <Button
+                  onClick={handleEncode}
+                  disabled={!imageFile || !message || isLoading}
+                  className="w-full"
+                >
+                  {isEncoding ? (
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  ) : (
+                    <Download className="mr-2 h-4 w-4" />
+                  )}
+                  Encode & Download PNG
+                </Button>
+              </CardFooter>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="decode">
+            <Card>
+              <CardHeader>
+                <CardTitle>Decode Message</CardTitle>
+                <CardDescription>
+                  Extract the secret message from an image.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="space-y-2">
+                  <Label htmlFor="decode-password">
+                    Decryption Password
+                  </Label>
+                   <div className="relative">
+                    <Key className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+                    <Input
+                      id="decode-password"
+                      type={showDecodePassword ? "text" : "password"}
+                      placeholder="Enter password if one was used..."
+                      className="pl-10"
+                      value={decodePassword}
+                      onChange={(e) => setDecodePassword(e.target.value)}
+                      disabled={!imageFile || isLoading}
+                    />
+                     <button
+                      type="button"
+                      className="absolute right-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground"
+                      onClick={() => setShowDecodePassword(!showDecodePassword)}
+                    >
+                      {showDecodePassword ? <EyeOff /> : <Eye />}
+                    </button>
+                  </div>
+                </div>
+
+                {isDecoding && (
+                  <div className="text-center py-8">
+                    <Loader2 className="mx-auto h-8 w-8 animate-spin text-primary" />
+                    <p className="mt-2 text-muted-foreground">
+                      Decoding in progress...
+                    </p>
+                  </div>
+                )}
+
+                {decodeResult?.message && (
+                  <div className="space-y-2 animate-fade-in">
+                    <Label>Decoded Secret Message</Label>
+                    <Textarea
+                      value={decodeResult.message}
+                      readOnly
+                      rows={4}
+                      className="font-mono"
+                    />
+                  </div>
+                )}
+
+                {!isDecoding && decodeResult === null && (
+                  <Alert variant="default" className="bg-muted/50">
+                    <FileQuestion className="h-4 w-4" />
+                    <AlertTitle>Ready to Decode</AlertTitle>
+                    <AlertDescription>
+                      Once you upload an image and provide the correct password (if any), the decoded message will appear here.
+                    </AlertDescription>
+                  </Alert>
+                )}
+
+              </CardContent>
+              <CardFooter>
+                <Button
+                  onClick={handleDecode}
+                  disabled={!imageFile || isLoading}
+                  className="w-full"
+                >
+                  {isDecoding ? (
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  ) : (
+                    <MessageSquare className="mr-2 h-4 w-4" />
+                  )}
+                  Decode Message
+                </Button>
+              </CardFooter>
+            </Card>
+          </TabsContent>
+        </Tabs>
+      </div>
+    </div>
+  );
+}

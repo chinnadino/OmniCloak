@@ -1,0 +1,397 @@
+
+"use client";
+
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { useToast } from "@/hooks/use-toast";
+import { useZipWorker } from "@/hooks/use-zip-worker";
+import { useUnzipWorker } from "@/hooks/use-unzip-worker";
+import { cn } from "@/lib/utils";
+import {
+  Download,
+  File as FileIcon,
+  FileCheck,
+  Key,
+  Loader2,
+  UploadCloud,
+  Eye,
+  EyeOff,
+  ShieldCheck,
+  Package,
+  PackageOpen,
+} from "lucide-react";
+import {
+  useRef,
+  useState,
+  type ChangeEvent,
+  type DragEvent,
+  useEffect,
+} from "react";
+
+export default function FileCloak() {
+  const { toast } = useToast();
+  const [activeTab, setActiveTab] = useState("cloak");
+
+  // Shared state
+  const [file, setFile] = useState<File | null>(null);
+  const [isDragging, setIsDragging] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Cloak state
+  const [message, setMessage] = useState("");
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const {
+    postMessage: postZip,
+    result: zipResult,
+    error: zipError,
+    loading: isZipping,
+  } = useZipWorker();
+
+  // Uncloak state
+  const [uncloakPassword, setUncloakPassword] = useState("");
+  const [showUncloakPassword, setShowUncloakPassword] = useState(false);
+  const {
+    postMessage: postUnzip,
+    result: unzipResult,
+    error: unzipError,
+    loading: isUnzipping,
+  } = useUnzipWorker();
+  const [uncloakedMessage, setUncloakedMessage] = useState<string | null>(null);
+
+  const isLoading = isZipping || isUnzipping;
+
+  // Effect to handle zipping results
+  useEffect(() => {
+    if (zipResult) {
+      const { zipBlob } = zipResult;
+      const url = URL.createObjectURL(zipBlob);
+      handleDownload(url, `cloaked-${file?.name}.zip`);
+      toast({
+        title: "File Cloaking Successful!",
+        description: "Your file and message have been bundled and are downloading.",
+      });
+    }
+  }, [zipResult, file?.name, toast]);
+
+  useEffect(() => {
+    if (zipError) {
+      toast({
+        variant: "destructive",
+        title: "Cloaking Error",
+        description: zipError.message || "An unknown error occurred.",
+      });
+    }
+  }, [zipError, toast]);
+
+  // Effect to handle unzipping results
+  useEffect(() => {
+    if (unzipResult) {
+      setUncloakedMessage(unzipResult.message);
+      toast({
+        title: "Uncloaking Successful!",
+        description: "The secret message has been extracted.",
+      });
+    }
+  }, [unzipResult]);
+
+  useEffect(() => {
+    if (unzipError) {
+      let description = unzipError.message || "An unknown error occurred.";
+      if (description.includes("decryption failed")) {
+        description = "Uncloaking failed. Please check your password.";
+      }
+      toast({
+        variant: "destructive",
+        title: "Uncloaking Error",
+        description,
+      });
+    }
+  }, [unzipError, toast]);
+
+  const resetState = (keepFile = false) => {
+    if (!keepFile) {
+      setFile(null);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+    setMessage("");
+    setPassword("");
+    setUncloakPassword("");
+    setUncloakedMessage(null);
+  };
+
+  const handleFileSelect = (selectedFile: File | null) => {
+    if (!selectedFile) {
+      return;
+    }
+    resetState();
+    setFile(selectedFile);
+  };
+
+  const handleFileUpload = (e: ChangeEvent<HTMLInputElement>) => {
+    handleFileSelect(e.target.files?.[0] ?? null);
+  };
+
+  const handleDrop = (e: DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDragging(false);
+    handleFileSelect(e.dataTransfer.files?.[0] ?? null);
+  };
+
+  const handleCloak = async () => {
+    if (!file || !message) {
+      toast({
+        title: "Missing Information",
+        description:
+          "Please provide a file and a secret message.",
+      });
+      return;
+    }
+    const fileBuffer = await file.arrayBuffer();
+    postZip(
+      {
+        fileBuffer,
+        fileName: file.name,
+        message,
+        password,
+      },
+      [fileBuffer]
+    );
+  };
+
+  const handleUncloak = async () => {
+    if (!file) {
+      toast({
+        title: "Missing Information",
+        description: "Please provide a file to uncloak.",
+      });
+      return;
+    }
+    const fileBuffer = await file.arrayBuffer();
+    postUnzip({ fileBuffer, password: uncloakPassword }, [
+      fileBuffer,
+    ]);
+  };
+
+  const handleDownload = (url: string, filename: string) => {
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
+  return (
+    <div className="grid grid-cols-1 lg:grid-cols-5 gap-8">
+      <Card
+        className="lg:col-span-2 h-fit"
+        onDragEnter={() => setIsDragging(true)}
+      >
+        <CardHeader>
+          <CardTitle>Cloak File</CardTitle>
+          <CardDescription>
+            Select any file to hide a secret message inside.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div
+            className={cn(
+              "relative border-2 border-dashed rounded-lg p-6 text-center transition-colors duration-300",
+              isDragging
+                ? "border-primary bg-primary/10"
+                : "border-border hover:border-primary/50",
+              isLoading && "cursor-not-allowed opacity-50"
+            )}
+            onDragLeave={() => setIsDragging(false)}
+            onDragOver={(e) => e.preventDefault()}
+            onDrop={isLoading ? undefined : handleDrop}
+          >
+            {file ? (
+              <div className="relative flex flex-col items-center justify-center space-y-4 h-60 animate-fade-in">
+                <FileCheck className="w-16 h-16 text-primary" />
+                <div className="text-center">
+                  <p className="font-semibold">{file.name}</p>
+                  <p className="text-sm text-muted-foreground">
+                    {(file.size / 1024 / 1024).toFixed(2)} MB
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <div className="flex flex-col items-center justify-center space-y-4 h-60">
+                {isLoading ? (
+                  <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                ) : (
+                  <UploadCloud className="w-16 h-16 text-muted-foreground" />
+                )}
+                <p className="text-muted-foreground">
+                  Drag & drop your video, audio, or PDF here.
+                </p>
+              </div>
+            )}
+            <Input
+              ref={fileInputRef}
+              type="file"
+              className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+              onChange={handleFileUpload}
+              disabled={isLoading}
+            />
+          </div>
+        </CardContent>
+        {file && (
+          <CardFooter>
+            <Button
+              variant="outline"
+              className="w-full"
+              onClick={() => resetState()}
+              disabled={isLoading}
+            >
+              <FileIcon className="mr-2 h-4 w-4" />
+              Clear File
+            </Button>
+          </CardFooter>
+        )}
+      </Card>
+
+      <div className="lg:col-span-3">
+        <div className="space-y-4">
+          <Card>
+            <CardHeader>
+              <CardTitle>Cloak: Hide a Message</CardTitle>
+              <CardDescription>
+                Your message will be encrypted and bundled with the file in a
+                new ZIP archive.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="message">Secret Message</Label>
+                <Textarea
+                  id="message"
+                  placeholder="Type the secret message you want to hide..."
+                  value={message}
+                  onChange={(e) => setMessage(e.target.value)}
+                  disabled={!file || isLoading}
+                  rows={4}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="password">
+                  Encryption Password (Optional)
+                </Label>
+                <div className="relative">
+                  <Key className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+                  <Input
+                    id="password"
+                    type={showPassword ? "text" : "password"}
+                    placeholder="Enter a password to encrypt your message..."
+                    className="pl-10 pr-10"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    disabled={!file || isLoading}
+                  />
+                  <button
+                    type="button"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground"
+                    onClick={() => setShowPassword(!showPassword)}
+                  >
+                    {showPassword ? <EyeOff /> : <Eye />}
+                  </button>
+                </div>
+              </div>
+            </CardContent>
+            <CardFooter>
+              <Button
+                onClick={handleCloak}
+                disabled={!file || !message || isLoading}
+                className="w-full"
+              >
+                {isZipping ? (
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                ) : (
+                  <Package className="mr-2 h-4 w-4" />
+                )}
+                Cloak File & Download
+              </Button>
+            </CardFooter>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Uncloak: Extract a Message</CardTitle>
+              <CardDescription>
+                Upload a cloaked `.zip` file and enter the password (if used)
+                to extract the secret message.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="uncloak-password">
+                  Decryption Password
+                </Label>
+                <div className="relative">
+                  <Key className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+                  <Input
+                    id="uncloak-password"
+                    type={showUncloakPassword ? "text" : "password"}
+                    placeholder="Enter the password used during cloaking..."
+                    className="pl-10 pr-10"
+                    value={uncloakPassword}
+                    onChange={(e) => setUncloakPassword(e.target.value)}
+                    disabled={!file || isLoading}
+                  />
+                  <button
+                    type="button"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground"
+                    onClick={() =>
+                      setShowUncloakPassword(!showUncloakPassword)
+                    }
+                  >
+                    {showUncloakPassword ? <EyeOff /> : <Eye />}
+                  </button>
+                </div>
+              </div>
+              {uncloakedMessage && (
+                <div className="space-y-2 animate-fade-in">
+                  <Label>Extracted Secret Message</Label>
+                  <Textarea
+                    value={uncloakedMessage}
+                    readOnly
+                    rows={4}
+                    className="font-mono"
+                  />
+                </div>
+              )}
+            </CardContent>
+            <CardFooter>
+              <Button
+                onClick={handleUncloak}
+                disabled={!file || isLoading}
+                className="w-full"
+              >
+                {isUnzipping ? (
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                ) : (
+                  <PackageOpen className="mr-2 h-4 w-4" />
+                )}
+                Uncloak File
+              </Button>
+            </CardFooter>
+          </Card>
+        </div>
+      </div>
+    </div>
+  );
+}
