@@ -7,8 +7,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
-import { useEncryptWorker } from "@/hooks/use-encode-worker";
-import { useDecryptWorker } from "@/hooks/use-decode-worker";
+import { useEncodeWorker } from "@/hooks/use-encode-worker";
+import { useDecodeWorker } from "@/hooks/use-decode-worker";
 import { cn } from "@/lib/utils";
 import { Download, File as FileIcon, Key, Loader2, Lock, UploadCloud, Eye, EyeOff, FileCheck, ShieldCheck } from "lucide-react";
 import { useRef, useState, type ChangeEvent, type DragEvent, useEffect } from "react";
@@ -26,12 +26,12 @@ export default function FileCryptor() {
   // Encrypt state
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const { postMessage: postEncrypt, result: encryptResult, error: encryptError, loading: isEncrypting } = useEncryptWorker();
+  const { postMessage: postEncrypt, result: encryptResult, error: encryptError, loading: isEncrypting } = useEncodeWorker();
   
   // Decrypt state
   const [decryptPassword, setDecryptPassword] = useState("");
   const [showDecryptPassword, setShowDecryptPassword] = useState(false);
-  const { postMessage: postDecrypt, result: decryptResult, error: decryptError, loading: isDecrypting } = useDecryptWorker();
+  const { postMessage: postDecrypt, result: decryptResult, error: decryptError, loading: isDecrypting } = useDecodeWorker();
 
   const isLoading = isEncrypting || isDecrypting;
 

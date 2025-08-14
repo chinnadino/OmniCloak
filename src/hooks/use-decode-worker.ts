@@ -12,6 +12,7 @@ export const useDecodeWorker = () => {
     useEffect(() => {
         if (typeof window === 'undefined') return;
         
+        // This is a dynamic worker that can handle both steganography and file decryption
         const worker = new Worker('/decode-worker.js');
         workerRef.current = worker;
 

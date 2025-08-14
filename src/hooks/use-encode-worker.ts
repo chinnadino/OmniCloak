@@ -12,6 +12,7 @@ export const useEncodeWorker = () => {
     useEffect(() => {
         if (typeof window === 'undefined') return;
 
+        // This is a dynamic worker that can handle both steganography and file encryption
         const worker = new Worker('/encode-worker.js');
         workerRef.current = worker;
 
