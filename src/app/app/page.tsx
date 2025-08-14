@@ -4,16 +4,17 @@
 import FileCloak from "@/components/file-cloak";
 import FileCryptor from "@/components/file-cryptor";
 import ImageCloak from "@/components/image-cloak";
+import MultimodalCloak from "@/components/multimodal-cloak";
 import TextCloak from "@/components/text-cloak";
 import { useUIState } from "@/components/ui-state-provider";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
-import { ArrowLeft, FileKey, Film, Image as ImageIcon, Music, ShieldQuestion, PenTool } from "lucide-react";
+import { ArrowLeft, FileKey, Film, Image as ImageIcon, Music, ShieldQuestion, PenTool, Puzzle } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 
 
-type Tool = "image" | "video" | "audio" | "document" | "cryptor" | "text";
+type Tool = "image" | "video" | "audio" | "document" | "cryptor" | "text" | "multimodal";
 
 type ToolInfo = {
     title: string;
@@ -31,6 +32,7 @@ export default function AppPage() {
     audio: { title: "Audio Cloak", component: <FileCloak fileType="audio" /> },
     document: { title: "Document Cloak", component: <FileCloak fileType="document" /> },
     cryptor: { title: "File Cryptor", component: <FileCryptor /> },
+    multimodal: { title: "Multimodal Cloak", component: <MultimodalCloak /> },
   };
 
   useEffect(() => {
@@ -99,6 +101,12 @@ export default function AppPage() {
           description="Simply encrypt and decrypt any file with a password."
           icon={<FileKey className="w-12 h-12 mb-4 text-primary" />}
           onClick={() => handleToolSelect("cryptor")}
+        />
+         <ToolCard
+          title="Multimodal Cloak"
+          description="Split a message across an image, video, and audio file for max security."
+          icon={<Puzzle className="w-12 h-12 mb-4 text-primary" />}
+          onClick={() => handleToolSelect("multimodal")}
         />
       </div>
     </div>
