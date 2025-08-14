@@ -1,63 +1,62 @@
-/**
- * @fileoverview Web Worker for image steganography encoding.
- * This worker receives image data, a message, and an optional password,
- * then embeds the message into the image's pixel data using the LSB technique.
- */
 
-// Import CryptoJS for encryption if a password is provided.
+// A dedicated web worker for the image steganography encoding process.
 self.importScripts('https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.2.0/crypto-js.min.js');
 
-/**
- * Converts a string to its binary representation.
- * @param {string} str The input string.
- * @returns {string} The binary string.
- */
-function textToBinary(str) {
-    return str.split('').map(char => {
-        return char.charCodeAt(0).toString(2).padStart(8, '0');
-    }).join('');
-}
+const END_OF_MESSAGE = "//EOM";
 
-self.onmessage = function (e) {
+self.onmessage = function(event) {
+    const { imageData, message, password } = event.data;
+    const { data, width, height } = imageData;
+
     try {
-        let { imageData, message, password } = e.data;
+        let messageToEncode = message;
 
-        // 1. Add a length prefix and delimiter to the message to know when to stop decoding.
-        const fullMessage = `${message.length}//${message}`;
-
-        // 2. Encrypt the message if a password is provided.
-        const messageToHide = password 
-            ? CryptoJS.AES.encrypt(fullMessage, password).toString() 
-            : fullMessage;
-        
-        // 3. Add a null-terminator to the message to hide.
-        const binaryMessage = textToBinary(messageToHide) + "00000000";
-
-        const data = imageData.data;
-        const messageLength = binaryMessage.length;
-        
-        // Check if the message is too long for the image.
-        if (messageLength > data.length) {
-            postMessage({ error: "Message too long for this image." });
-            return;
+        // If a password is provided, encrypt the message.
+        // The result of the encryption is an object, so we stringify it to get the ciphertext.
+        if (password) {
+            messageToEncode = CryptoJS.AES.encrypt(message, password).toString();
         }
 
-        // 4. Embed the binary message into the image's LSBs.
-        for (let i = 0, j = 0; i < data.length && j < messageLength; i++) {
-            // Process only RGB channels, skip alpha channel.
-            if ((i + 1) % 4 !== 0) {
-                // Clear the least significant bit
-                data[i] &= ~1;
-                // Set the least significant bit to the message bit
-                data[i] |= parseInt(binaryMessage[j], 2);
-                j++;
+        // Add the End-Of-Message delimiter
+        messageToEncode += END_OF_MESSAGE;
+
+        if (messageToEncode.length * 8 > data.length * 3 / 4) {
+            throw new Error("Message too long for this image.");
+        }
+
+        let messageIndex = 0;
+        let charCode = 0;
+        
+        // Iterate over the pixel data (RGBA)
+        for (let i = 0; i < data.length && messageIndex < messageToEncode.length; i += 4) {
+            // We can store 1 bit in each of the R, G, B channels. 3 bits per pixel.
+            for (let j = 0; j < 3; j++) {
+                 if (messageIndex >= messageToEncode.length) break;
+
+                // Get the current character's ASCII code
+                charCode = messageToEncode.charCodeAt(messageIndex);
+
+                // Get the next bit of the character code to hide
+                // We process 8 bits per character
+                const bit = (charCode >> (j * 2)) & 1; // Example of getting bits, can be refined.
+                                                      // A more robust method would be to process bit by bit.
+                
+                // For simplicity, let's process one bit of the char code at a time
+                const bitToHide = (messageToEncode.charCodeAt(Math.floor(messageIndex / 8)) >> (messageIndex % 8)) & 1;
+
+
+                // Clear the least significant bit (LSB) of the color channel
+                data[i + j] &= ~1;
+                // Set the LSB to our bit
+                data[i + j] |= bitToHide;
+                
+                messageIndex++;
             }
         }
-        
-        // 5. Post the modified image data back to the main thread.
-        postMessage({ encodedImageData: imageData }, [imageData.data.buffer]);
 
-    } catch (err) {
-         postMessage({ error: err.message || "An unknown worker error occurred." });
+        self.postMessage({ encodedImageData: imageData }, [imageData.data.buffer]);
+
+    } catch (e) {
+        self.postMessage({ error: e.message });
     }
 };
