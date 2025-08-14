@@ -1,121 +1,116 @@
+// This is a standalone worker script for encoding messages into images.
+// It must not import any other modules.
 
-// This script runs in a separate thread from the main UI.
-// It receives image data, a message, and an optional password, 
-// then encodes the message into the image's pixel data.
+const EOM = '1111111111111110'; // End of Message delimiter
 
-const MESSAGE_DELIMITER = '|||||';
+// A simplified crypto implementation for the worker environment
+const crypto = self.crypto;
 
-// Encrypts a message using AES-GCM.
-// The salt and IV are generated randomly and prepended to the ciphertext.
-// The result is a single base64 string for easy storage.
-async function encryptMessage(message, password) {
-    const textEncoder = new TextEncoder();
-    const salt = self.crypto.getRandomValues(new Uint8Array(16));
-    const iv = self.crypto.getRandomValues(new Uint8Array(12));
-
-    const keyMaterial = await self.crypto.subtle.importKey(
-        "raw",
-        textEncoder.encode(password),
-        { name: "PBKDF2" },
-        false,
-        ["deriveKey"]
-    );
-
-    const key = await self.crypto.subtle.deriveKey(
-        {
-            name: "PBKDF2",
-            salt: salt,
-            iterations: 100000,
-            hash: "SHA-256",
-        },
-        keyMaterial,
-        { name: "AES-GCM", length: 256 },
-        true,
-        ["encrypt", "decrypt"]
-    );
-
-    const encrypted = await self.crypto.subtle.encrypt(
-        { name: "AES-GCM", iv: iv },
-        key,
-        textEncoder.encode(message)
-    );
-
-    const encryptedData = new Uint8Array(salt.length + iv.length + encrypted.byteLength);
-    encryptedData.set(salt, 0);
-    encryptedData.set(iv, salt.length);
-    encryptedData.set(new Uint8Array(encrypted), salt.length + iv.length);
-
-    // btoa expects a string, so we convert byte array to string of chars
-    const base64String = btoa(String.fromCharCode.apply(null, encryptedData));
-    return `enc::${base64String}`; // Prefix to indicate encryption
+/**
+ * Derives a key from a password and salt using PBKDF2.
+ * @param {string} password - The user's password.
+ * @param {Uint8Array} salt - The salt for key derivation.
+ * @returns {Promise<CryptoKey>} The derived cryptographic key.
+ */
+async function deriveKey(password, salt) {
+  const enc = new TextEncoder();
+  const baseKey = await crypto.subtle.importKey(
+    'raw',
+    enc.encode(password),
+    { name: 'PBKDF2' },
+    false,
+    ['deriveKey']
+  );
+  return crypto.subtle.deriveKey(
+    {
+      name: 'PBKDF2',
+      salt: salt,
+      iterations: 100000,
+      hash: 'SHA-256',
+    },
+    baseKey,
+    { name: 'AES-GCM', length: 256 },
+    true,
+    ['encrypt', 'decrypt']
+  );
 }
 
+/**
+ * Encrypts data using AES-GCM.
+ * @param {string} data - The plaintext data to encrypt.
+ * @param {string} password - The password to use for encryption.
+ * @returns {Promise<{ciphertext: Uint8Array, salt: Uint8Array, iv: Uint8Array}>} The encrypted data and its metadata.
+ */
+async function encrypt(data, password) {
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const key = await deriveKey(password, salt);
+  const enc = new TextEncoder();
 
-// Converts a string message into a binary string (e.g., "a" -> "01100001").
-function messageToBinary(message) {
-    let binary = '';
-    for (let i = 0; i < message.length; i++) {
-        binary += message[i].charCodeAt(0).toString(2).padStart(8, '0');
-    }
-    return binary;
+  const ciphertext = await crypto.subtle.encrypt(
+    { name: 'AES-GCM', iv: iv },
+    key,
+    enc.encode(data)
+  );
+
+  return { ciphertext: new Uint8Array(ciphertext), salt, iv };
 }
 
-
-// Hides the binary message within the least significant bits of the image data.
-function embedMessage(imageData, binaryMessage) {
-    const data = imageData.data;
-    const capacity = data.length / 4 * 3; // 3 bits per pixel (in R,G,B)
-
-    if (binaryMessage.length > capacity) {
-        throw new Error('Message is too long to be hidden in this image.');
-    }
-    
-    let bitIndex = 0;
-    for (let i = 0; i < data.length; i += 4) {
-        if (bitIndex < binaryMessage.length) {
-            // Red channel
-            let r = data[i].toString(2).padStart(8, '0');
-            data[i] = parseInt(r.slice(0, -1) + binaryMessage[bitIndex], 2);
-            bitIndex++;
-        }
-        if (bitIndex < binaryMessage.length) {
-            // Green channel
-            let g = data[i + 1].toString(2).padStart(8, '0');
-            data[i + 1] = parseInt(g.slice(0, -1) + binaryMessage[bitIndex], 2);
-            bitIndex++;
-        }
-        if (bitIndex < binaryMessage.length) {
-             // Blue channel
-            let b = data[i + 2].toString(2).padStart(8, '0');
-            data[i + 2] = parseInt(b.slice(0, -1) + binaryMessage[bitIndex], 2);
-            bitIndex++;
-        }
-        if (bitIndex >= binaryMessage.length) {
-            break; // Stop when the entire message is embedded.
-        }
-    }
-    return imageData;
+/**
+ * Converts a Uint8Array to a string of binary digits.
+ * @param {Uint8Array} bytes - The byte array to convert.
+ * @returns {string} The resulting binary string.
+ */
+function bytesToBinary(bytes) {
+  return bytes.reduce((acc, byte) => acc + byte.toString(2).padStart(8, '0'), '');
 }
 
-
-// Listen for messages from the main thread.
 self.onmessage = async (event) => {
-    let { imageData, message, password } = event.data;
+  const { imageData, message, password } = event.data;
+  const { data } = imageData; // data is a Uint8ClampedArray
+
+  try {
+    let messageBytes;
+    const isEncrypted = password && password.length > 0;
     
-    try {
-        // If a password is provided, encrypt the message first.
-        if (password) {
-            message = await encryptMessage(message, password);
-        }
+    // Prepend a flag: 1 for encrypted, 0 for plaintext
+    const encryptionFlag = new Uint8Array([isEncrypted ? 1 : 0]);
 
-        // Add a delimiter to know where the message ends.
-        const messageWithDelimiter = message + MESSAGE_DELIMITER;
-        const binaryMessage = messageToBinary(messageWithDelimiter);
+    if (isEncrypted) {
+      const { ciphertext, salt, iv } = await encrypt(message, password);
+      // Combine flag, salt, iv, and ciphertext
+      messageBytes = new Uint8Array(encryptionFlag.length + salt.length + iv.length + ciphertext.length);
+      messageBytes.set(encryptionFlag, 0);
+      messageBytes.set(salt, 1);
+      messageBytes.set(iv, 1 + salt.length);
+      messageBytes.set(ciphertext, 1 + salt.length + iv.length);
 
-        const newImageData = embedMessage(imageData, binaryMessage);
-
-        self.postMessage({ imageData: newImageData }, [newImageData.data.buffer]);
-    } catch (e) {
-        self.postMessage({ error: e.message || 'An unknown error occurred during encoding.' });
+    } else {
+      const plaintextBytes = new TextEncoder().encode(message);
+      // Combine flag and plaintext
+      messageBytes = new Uint8Array(encryptionFlag.length + plaintextBytes.length);
+      messageBytes.set(encryptionFlag, 0);
+      messageBytes.set(plaintextBytes, 1);
     }
+    
+    const binaryMessage = bytesToBinary(messageBytes) + EOM;
+    
+    if (binaryMessage.length > data.length / 4 * 3) {
+      throw new Error('Message is too long for this image.');
+    }
+
+    let bitIndex = 0;
+    for (let i = 0; i < data.length && bitIndex < binaryMessage.length; i += 4) {
+      // Embed into the LSB of R, G, and B channels
+      data[i] = (data[i] & 0xFE) | parseInt(binaryMessage[bitIndex++], 2);
+      if (bitIndex >= binaryMessage.length) break;
+      data[i + 1] = (data[i + 1] & 0xFE) | parseInt(binaryMessage[bitIndex++], 2);
+      if (bitIndex >= binaryMessage.length) break;
+      data[i + 2] = (data[i + 2] & 0xFE) | parseInt(binaryMessage[bitIndex++], 2);
+    }
+
+    self.postMessage({ imageData }, [imageData.data.buffer]);
+  } catch (e) {
+    self.postMessage({ error: e.message || 'An unknown error occurred during encoding.' });
+  }
 };

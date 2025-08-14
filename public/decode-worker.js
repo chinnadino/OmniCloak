@@ -1,121 +1,128 @@
+// This is a standalone worker script for decoding messages from images.
+// It must not import any other modules.
 
-// This script runs in a separate thread from the main UI.
-// It receives image data and a password, and attempts to extract and decrypt a hidden message.
+const EOM = '1111111111111110'; // End of Message delimiter
 
-const MESSAGE_DELIMITER = '|||||';
+// A simplified crypto implementation for the worker environment
+const crypto = self.crypto;
 
-// Decrypts a message using AES-GCM.
-// Assumes the input is a base64 string containing: salt + iv + ciphertext.
-async function decryptMessage(encryptedBase64, password) {
-    try {
-        const encryptedData = atob(encryptedBase64);
-        const salt = encryptedData.slice(0, 16);
-        const iv = encryptedData.slice(16, 28);
-        const ciphertext = encryptedData.slice(28);
-
-        const textEncoder = new TextEncoder();
-        const keyMaterial = await self.crypto.subtle.importKey(
-            "raw",
-            textEncoder.encode(password),
-            { name: "PBKDF2" },
-            false,
-            ["deriveKey"]
-        );
-
-        const key = await self.crypto.subtle.deriveKey(
-            {
-                name: "PBKDF2",
-                salt: textEncoder.encode(salt),
-                iterations: 100000,
-                hash: "SHA-256",
-            },
-            keyMaterial,
-            { name: "AES-GCM", length: 256 },
-            true,
-            ["encrypt", "decrypt"]
-        );
-
-        const decrypted = await self.crypto.subtle.decrypt(
-            { name: "AES-GCM", iv: textEncoder.encode(iv) },
-            key,
-            textEncoder.encode(ciphertext)
-        );
-
-        const textDecoder = new TextDecoder();
-        return textDecoder.decode(decrypted);
-    } catch (e) {
-        console.error("Decryption failed", e);
-        throw new Error("Decryption failed. Check password or data integrity.");
-    }
+/**
+ * Derives a key from a password and salt using PBKDF2.
+ * @param {string} password - The user's password.
+ * @param {Uint8Array} salt - The salt for key derivation.
+ * @returns {Promise<CryptoKey>} The derived cryptographic key.
+ */
+async function deriveKey(password, salt) {
+  const enc = new TextEncoder();
+  const baseKey = await crypto.subtle.importKey(
+    'raw',
+    enc.encode(password),
+    { name: 'PBKDF2' },
+    false,
+    ['deriveKey']
+  );
+  return crypto.subtle.deriveKey(
+    {
+      name: 'PBKDF2',
+      salt: salt,
+      iterations: 100000,
+      hash: 'SHA-256',
+    },
+    baseKey,
+    { name: 'AES-GCM', length: 256 },
+    true,
+    ['encrypt', 'decrypt']
+  );
 }
 
-
-// Extracts the hidden message from the image data's least significant bits.
-function extractMessage(imageData) {
-    const data = imageData.data;
-    let binaryMessage = '';
-    let delimiterIndex = -1;
-
-    for (let i = 0; i < data.length; i += 4) {
-        const r = data[i].toString(2).padStart(8, '0');
-        const g = data[i + 1].toString(2).padStart(8, '0');
-        const b = data[i + 2].toString(2).padStart(8, '0');
-
-        binaryMessage += r.slice(-1) + g.slice(-1) + b.slice(-1);
-
-        // Check for the delimiter in the extracted binary stream.
-        // This is more efficient than converting the whole binary string to text first.
-        if (binaryMessage.length > MESSAGE_DELIMITER.length * 8) {
-            let decodedPartial = '';
-            for (let j = 0; j < binaryMessage.length; j += 8) {
-                const byte = binaryMessage.slice(j, j + 8);
-                if (byte.length === 8) {
-                    decodedPartial += String.fromCharCode(parseInt(byte, 2));
-                }
-            }
-             delimiterIndex = decodedPartial.indexOf(MESSAGE_DELIMITER);
-            if (delimiterIndex !== -1) {
-                // Found delimiter, trim the binary message to the correct length
-                binaryMessage = binaryMessage.substring(0, delimiterIndex * 8);
-                break; // Exit the loop once the full message is found
-            }
-        }
-    }
-    
-    let message = '';
-    for (let i = 0; i < binaryMessage.length; i += 8) {
-        const byte = binaryMessage.slice(i, i + 8);
-        if (byte.length < 8) continue;
-        message += String.fromCharCode(parseInt(byte, 2));
-    }
-    
-    return message;
+/**
+ * Decrypts data using AES-GCM.
+ * @param {Uint8Array} data - The data to decrypt.
+ * @param {string} password - The password to use for decryption.
+ * @param {Uint8Array} salt - The salt used for key derivation.
+ * @param {Uint8Array} iv - The initialization vector.
+ * @returns {Promise<string>} The decrypted plaintext message.
+ */
+async function decrypt(data, password, salt, iv) {
+  try {
+    const key = await deriveKey(password, salt);
+    const decrypted = await crypto.subtle.decrypt(
+      { name: 'AES-GCM', iv: iv },
+      key,
+      data
+    );
+    return new TextDecoder().decode(decrypted);
+  } catch (e) {
+    console.error('Decryption failed:', e);
+    // Propagate a specific error message to the main thread
+    throw new Error('Decryption failed. Check password or data integrity.');
+  }
 }
 
+/**
+ * Converts a string of binary digits to a Uint8Array.
+ * @param {string} bin - The binary string.
+ * @returns {Uint8Array} The resulting byte array.
+ */
+function binaryToBytes(bin) {
+  const bytes = new Uint8Array(bin.length / 8);
+  for (let i = 0; i < bytes.length; i++) {
+    bytes[i] = parseInt(bin.substr(i * 8, 8), 2);
+  }
+  return bytes;
+}
 
-// Listen for messages from the main thread.
 self.onmessage = async (event) => {
-    const { imageData, password } = event.data;
+  const { imageData, password } = event.data;
+  const { data } = imageData; // data is a Uint8ClampedArray
 
-    try {
-        let message = extractMessage(imageData);
-
-        if (message) {
-            // Check if the message is likely encrypted (starts with 'enc::')
-            if (message.startsWith('enc::')) {
-                if (!password) {
-                     throw new Error('This message is encrypted. A password is required.');
-                }
-                const encryptedPart = message.substring(5); // Remove 'enc::' prefix
-                message = await decryptMessage(encryptedPart, password);
-            }
-            // If it doesn't start with 'enc::', it's a plaintext message
-            // and no password is required.
-        }
-
-        self.postMessage({ message });
-
-    } catch (e) {
-        self.postMessage({ error: e.message || 'An unknown error occurred during decoding.' });
+  try {
+    let binaryMessage = '';
+    for (let i = 0; i < data.length; i += 4) {
+      // Extract the LSB from the R, G, and B channels
+      binaryMessage += (data[i] & 1).toString();
+      binaryMessage += (data[i + 1] & 1).toString();
+      binaryMessage += (data[i + 2] & 1).toString();
     }
+
+    const eomIndex = binaryMessage.indexOf(EOM);
+    if (eomIndex === -1) {
+      self.postMessage({ message: null });
+      return;
+    }
+
+    const relevantBits = binaryMessage.substring(0, eomIndex);
+    const messageBytes = binaryToBytes(relevantBits);
+
+    // The first byte is the encryption flag
+    const isEncrypted = messageBytes[0] === 1;
+    let finalMessage = '';
+
+    if (isEncrypted) {
+      if (!password) {
+        throw new Error('A password is required to decrypt this message.');
+      }
+      
+      // Extract salt, iv, and the actual ciphertext
+      const salt = messageBytes.slice(1, 17); // 16 bytes for salt
+      const iv = messageBytes.slice(17, 29); // 12 bytes for iv
+      const ciphertext = messageBytes.slice(29);
+
+      if (salt.length !== 16 || iv.length !== 12 || ciphertext.length === 0) {
+        throw new Error('Invalid encrypted message format.');
+      }
+      
+      finalMessage = await decrypt(ciphertext, password, salt, iv);
+
+    } else {
+       // It's a plaintext message, skip the first byte (flag)
+      const plaintextBytes = messageBytes.slice(1);
+      finalMessage = new TextDecoder().decode(plaintextBytes);
+    }
+    
+    self.postMessage({ message: finalMessage });
+
+  } catch (e) {
+    self.postMessage({ error: e.message || 'An unknown error occurred during decoding.' });
+  }
 };
