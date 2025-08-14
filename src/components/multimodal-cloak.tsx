@@ -38,7 +38,7 @@ import Image from "next/image";
 type FileType = "image" | "audio" | "video";
 type EncodingStatus = "idle" | "encoding-image" | "encoding-audio" | "encoding-video" | "zipping" | "error";
 
-// This function wraps the Web Worker logic in a Promise
+// This function wraps the Web Worker logic in a Promise, making it awaitable.
 const runEncodeWorker = (payload: any, transfer?: Transferable[]): Promise<{ encodedBlob: Blob }> => {
     return new Promise((resolve, reject) => {
         const worker = new Worker('/encode-worker.js');
@@ -139,7 +139,7 @@ export default function MultimodalCloak() {
       });
       return;
     }
-
+    
     setStatus("encoding-image");
 
     try {
@@ -149,19 +149,19 @@ export default function MultimodalCloak() {
       const part2 = message.slice(Math.ceil(len / 3), Math.ceil((2 * len) / 3));
       const part3 = message.slice(Math.ceil((2 * len) / 3));
 
-      // Read file buffers first
+      // Read file buffers first and wait for them to be ready.
       const audioBufferPromise = audioFile.arrayBuffer();
       const videoBufferPromise = videoFile.arrayBuffer();
       const [audioBuffer, videoBuffer] = await Promise.all([audioBufferPromise, videoBufferPromise]);
       
-      // 1. Encode Image
+      // 1. Encode Image and wait for it.
       const { encodedBlob: imageBlob } = await runEncodeWorker({
           imageDataUrl: imagePreview,
           message: part1,
           password,
       });
 
-      // 2. Encode Audio
+      // 2. Encode Audio and wait for it.
       setStatus("encoding-audio");
       const { encodedBlob: audioBlob } = await runEncodeWorker({
           fileBuffer: audioBuffer,
@@ -169,7 +169,7 @@ export default function MultimodalCloak() {
           password,
       }, [audioBuffer]);
 
-      // 3. Encode Video
+      // 3. Encode Video and wait for it.
       setStatus("encoding-video");
       const { encodedBlob: videoBlob } = await runEncodeWorker({
           fileBuffer: videoBuffer,
@@ -192,6 +192,9 @@ export default function MultimodalCloak() {
           description: "Your ZIP file is downloading.",
       });
 
+      // 5. Reset state only after everything is successful
+      resetAll();
+
     } catch (err: any) {
         setStatus('error');
         toast({
@@ -199,8 +202,8 @@ export default function MultimodalCloak() {
             title: 'Processing Error',
             description: err.message || 'An unknown error occurred during file processing.'
         });
-    } finally {
-        resetAll();
+        // Reset status on error so the user can try again
+        setStatus('idle');
     }
   };
   
@@ -412,5 +415,3 @@ export default function MultimodalCloak() {
     </div>
   );
 }
-
-    
