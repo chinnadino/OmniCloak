@@ -6,15 +6,28 @@ import FileCryptor from "@/components/file-cryptor";
 import ImageCloak from "@/components/image-cloak";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
-import { ArrowLeft, FileKey, FileLock, Image as ImageIcon } from "lucide-react";
+import { ArrowLeft, FileKey, Film, Image as ImageIcon, Music, ShieldQuestion } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 
 
-type Tool = "image" | "file" | "cryptor";
+type Tool = "image" | "video" | "audio" | "document" | "cryptor";
+
+type ToolInfo = {
+    title: string;
+    component: React.ReactNode;
+}
 
 export default function AppPage() {
   const [selectedTool, setSelectedTool] = useState<Tool | null>(null);
+
+  const toolMap: Record<Tool, ToolInfo> = {
+    image: { title: "Image Cloak", component: <ImageCloak /> },
+    video: { title: "Video Cloak", component: <FileCloak fileType="video" /> },
+    audio: { title: "Audio Cloak", component: <FileCloak fileType="audio" /> },
+    document: { title: "Document Cloak", component: <FileCloak fileType="document" /> },
+    cryptor: { title: "File Cryptor", component: <FileCryptor /> },
+  };
 
   const renderSelection = () => (
      <div className="animate-fade-in-up">
@@ -24,18 +37,30 @@ export default function AppPage() {
           Choose a tool to secure your data.
         </p>
       </div>
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
         <ToolCard
           title="Image Cloak"
           description="Hide a secret message within an image using steganography."
           icon={<ImageIcon className="w-12 h-12 mb-4 text-primary" />}
           onClick={() => setSelectedTool("image")}
         />
+         <ToolCard
+          title="Video Cloak"
+          description="Bundle a video with a secret message inside a secure ZIP archive."
+          icon={<Film className="w-12 h-12 mb-4 text-primary" />}
+          onClick={() => setSelectedTool("video")}
+        />
         <ToolCard
-          title="File Cloak"
-          description="Bundle any file with a secret message inside a secure ZIP archive."
-          icon={<FileLock className="w-12 h-12 mb-4 text-primary" />}
-          onClick={() => setSelectedTool("file")}
+          title="Audio Cloak"
+          description="Bundle an audio file with a secret message inside a secure ZIP archive."
+          icon={<Music className="w-12 h-12 mb-4 text-primary" />}
+          onClick={() => setSelectedTool("audio")}
+        />
+        <ToolCard
+          title="Document Cloak"
+          description="Bundle a PDF or other document with a secret message."
+          icon={<ShieldQuestion className="w-12 h-12 mb-4 text-primary" />}
+          onClick={() => setSelectedTool("document")}
         />
          <ToolCard
           title="File Cryptor"
@@ -49,12 +74,6 @@ export default function AppPage() {
 
   const renderTool = () => {
     if (!selectedTool) return null;
-
-    const toolMap = {
-        image: { title: "Image Cloak", component: <ImageCloak /> },
-        file: { title: "File Cloak", component: <FileCloak /> },
-        cryptor: { title: "File Cryptor", component: <FileCryptor /> },
-    };
 
     return (
         <div className="animate-fade-in">
@@ -80,10 +99,10 @@ export default function AppPage() {
 const ToolCard = ({ title, description, icon, onClick }: { title: string, description: string, icon: React.ReactNode, onClick: () => void}) => {
     return (
         <Card 
-            className="group cursor-pointer transition-all duration-300 hover:border-primary hover:shadow-2xl hover:-translate-y-2"
+            className="group cursor-pointer transition-all duration-300 hover:border-primary hover:shadow-2xl hover:-translate-y-2 flex flex-col"
             onClick={onClick}
         >
-            <CardHeader className="items-center text-center">
+            <CardHeader className="items-center text-center flex-grow">
                 {icon}
                 <CardTitle className="text-2xl font-bold">{title}</CardTitle>
                 <CardDescription className="text-base">{description}</CardDescription>

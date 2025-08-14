@@ -26,7 +26,6 @@ import {
   UploadCloud,
   Eye,
   EyeOff,
-  ShieldCheck,
   Package,
   PackageOpen,
 } from "lucide-react";
@@ -38,9 +37,34 @@ import {
   useEffect,
 } from "react";
 
-export default function FileCloak() {
+
+type FileCloakProps = {
+  fileType?: "video" | "audio" | "document" | "any";
+};
+
+const FILE_TYPE_CONFIG = {
+  video: {
+    accept: "video/*",
+    prompt: "Drag & drop your video here, or click to browse.",
+  },
+  audio: {
+    accept: "audio/*",
+    prompt: "Drag & drop your audio file here, or click to browse.",
+  },
+  document: {
+    accept: ".pdf,.doc,.docx,.txt,.csv",
+    prompt: "Drag & drop your document here, or click to browse.",
+  },
+  any: {
+    accept: "*",
+    prompt: "Drag & drop any file here, or click to browse.",
+  },
+};
+
+
+export default function FileCloak({ fileType = "any" }: FileCloakProps) {
   const { toast } = useToast();
-  const [activeTab, setActiveTab] = useState("cloak");
+  const config = FILE_TYPE_CONFIG[fileType];
 
   // Shared state
   const [file, setFile] = useState<File | null>(null);
@@ -152,6 +176,7 @@ export default function FileCloak() {
   const handleCloak = async () => {
     if (!file || !message) {
       toast({
+        variant: "destructive",
         title: "Missing Information",
         description:
           "Please provide a file and a secret message.",
@@ -173,6 +198,7 @@ export default function FileCloak() {
   const handleUncloak = async () => {
     if (!file) {
       toast({
+        variant: "destructive",
         title: "Missing Information",
         description: "Please provide a file to uncloak.",
       });
@@ -201,9 +227,9 @@ export default function FileCloak() {
         onDragEnter={() => setIsDragging(true)}
       >
         <CardHeader>
-          <CardTitle>Cloak File</CardTitle>
+          <CardTitle>Source File</CardTitle>
           <CardDescription>
-            Select any file to hide a secret message inside.
+            Select the file you want to hide a secret message with.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -236,14 +262,15 @@ export default function FileCloak() {
                 ) : (
                   <UploadCloud className="w-16 h-16 text-muted-foreground" />
                 )}
-                <p className="text-muted-foreground">
-                  Drag & drop your video, audio, or PDF here.
+                <p className="text-muted-foreground px-4">
+                  {config.prompt}
                 </p>
               </div>
             )}
             <Input
               ref={fileInputRef}
               type="file"
+              accept={config.accept}
               className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
               onChange={handleFileUpload}
               disabled={isLoading}
@@ -304,6 +331,7 @@ export default function FileCloak() {
                   />
                   <button
                     type="button"
+                    suppressHydrationWarning
                     className="absolute right-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground"
                     onClick={() => setShowPassword(!showPassword)}
                   >
@@ -354,6 +382,7 @@ export default function FileCloak() {
                   />
                   <button
                     type="button"
+                    suppressHydrationWarning
                     className="absolute right-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground"
                     onClick={() =>
                       setShowUncloakPassword(!showUncloakPassword)
