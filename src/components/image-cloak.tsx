@@ -20,7 +20,6 @@ import { useDecodeWorker } from "@/hooks/use-decode-worker";
 import { useEncodeWorker } from "@/hooks/use-encode-worker";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
-import { steganographyReport } from "@/ai/flows/steganography-report";
 import { generateImage } from "@/ai/flows/image-generation";
 import { suggestIdealLength, type SuggestIdealLengthOutput } from "@/ai/flows/ideal-length-suggester";
 import {
@@ -47,7 +46,6 @@ import {
   type DragEvent,
   useEffect,
 } from "react";
-import type { SteganographyReport } from "@/ai/flows/steganography-report";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "./ui/tooltip";
 import { Progress } from "./ui/progress";
 
@@ -120,11 +118,8 @@ export default function ImageCloak() {
     loading: isEncoding,
     reset: resetEncodeWorker,
   } = useEncodeWorker();
-  const [isAiReporting, setIsAiReporting] = useState(false);
   const [isAiSuggesting, setIsAiSuggesting] = useState(false);
   const [suggestion, setSuggestion] = useState<SuggestIdealLengthOutput | null>(null);
-  const [encodingReport, setEncodingReport] =
-    useState<SteganographyReport | null>(null);
 
   // Decode state
   const [decodePassword, setDecodePassword] = useState("");
@@ -138,7 +133,7 @@ export default function ImageCloak() {
   } = useDecodeWorker();
 
   const isLoading =
-    isEncoding || isDecoding || isAiReporting || isGenerating || isAiSuggesting;
+    isEncoding || isDecoding || isGenerating || isAiSuggesting;
 
   const handleFileSelect = (file: File | null) => {
     if (!file) return;
@@ -223,7 +218,6 @@ export default function ImageCloak() {
     setPassword("");
     setDecodePassword("");
     setSuggestion(null);
-    setEncodingReport(null);
     if (fileInputRef.current) {
       fileInputRef.current.value = "";
     }
@@ -272,30 +266,14 @@ export default function ImageCloak() {
   };
 
   useEffect(() => {
-    if (encodeResult && imageFile && imagePreview) {
+    if (encodeResult && imageFile) {
       handleDownload(encodeResult.encodedBlob, `cloaked-${imageFile.name}`);
       toast({
         title: "Encoding Successful!",
         description: "Your new image is downloading.",
       });
-
-      // Start AI report generation
-      setIsAiReporting(true);
-      steganographyReport({
-        photoDataUri: imagePreview,
-        message,
-        passwordUsed: !!password,
-      })
-        .then(setEncodingReport)
-        .catch((err) => {
-          console.error("AI report failed:", err);
-          // Don't show a toast for this, as it's a non-critical enhancement
-        })
-        .finally(() => {
-          setIsAiReporting(false);
-        });
     }
-  }, [encodeResult, imageFile, imagePreview, message, password, toast]);
+  }, [encodeResult, imageFile, toast]);
 
   useEffect(() => {
     if (encodeError) {
@@ -563,34 +541,6 @@ export default function ImageCloak() {
                   </div>
                 </div>
 
-                {isAiReporting && (
-                   <div className="space-y-2 pt-2">
-                      <Label>AI Encoding Analysis</Label>
-                      <div className="space-y-2">
-                         <Skeleton className="h-4 w-1/3" />
-                         <Skeleton className="h-4 w-full" />
-                         <Skeleton className="h-4 w-4/5" />
-                      </div>
-                   </div>
-                )}
-
-                {encodingReport && (
-                  <Alert className="animate-fade-in">
-                    <Sparkles className="h-4 w-4" />
-                    <AlertTitle>Steganography Report</AlertTitle>
-                    <AlertDescription className="space-y-2">
-                      <p>{encodingReport.analysis}</p>
-                      <div className="flex items-center gap-2">
-                        <span className="font-semibold">Detectability:</span>
-                        <span className="text-primary font-medium">{encodingReport.detectabilityScore}/10</span>
-                      </div>
-                      <div className="flex items-start gap-2 pt-2">
-                        <Lightbulb className="h-4 w-4 mt-0.5 text-amber-500"/>
-                        <p className="flex-1"><span className="font-semibold">Best Practice:</span> {encodingReport.bestPractice}</p>
-                      </div>
-                    </AlertDescription>
-                  </Alert>
-                )}
               </CardContent>
               <CardFooter>
                 <Button
@@ -697,5 +647,3 @@ export default function ImageCloak() {
     </div>
   );
 }
-
-    
