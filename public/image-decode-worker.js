@@ -1,71 +1,68 @@
 
-importScripts('https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.2.0/crypto-js.min.js');
+// In a Web Worker
+self.importScripts('https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.2.0/crypto-js.min.js');
+
+const EOM_MARKER = '</~EOM~/>';
 
 self.onmessage = function (e) {
     const { imageData, password } = e.data;
-    const data = imageData.data;
-    let binaryMessage = '';
-    const EOM_MARKER = '</~EOM~/>';
-
-    // Extract LSB from each color component
-    for (let i = 0; i < data.length; i += 4) {
-        for (let j = 0; j < 3; j++) {
-            binaryMessage += (data[i + j] & 1).toString();
-        }
-    }
-
-    function binaryToAscii(bin) {
-        return bin.split(' ').map(elem => String.fromCharCode(parseInt(elem, 2))).join('');
-    }
+    const pixels = imageData.data;
 
     try {
-        let fullMessage = '';
-        let extractedChars = '';
+        let binaryString = "";
+        // Read LSB of each color channel
+        for (let i = 0; i < pixels.length; i++) {
+            if ((i + 1) % 4 !== 0) { // Skip alpha channel
+                binaryString += (pixels[i] & 1).toString();
+            }
+        }
 
-        for (let i = 0; i < binaryMessage.length; i += 8) {
-            const byte = binaryMessage.slice(i, i + 8);
-            if (byte.length < 8) break; // End of data
-            extractedChars += String.fromCharCode(parseInt(byte, 2));
-
-            // Check for EOM marker
-            const eomIndex = extractedChars.indexOf(EOM_MARKER);
-            if (eomIndex !== -1) {
-                fullMessage = extractedChars.substring(0, eomIndex);
-                break;
+        // Convert binary string to ASCII
+        let message = "";
+        for (let i = 0; i < binaryString.length; i += 8) {
+            const byte = binaryString.slice(i, i + 8);
+            if (byte.length === 8) {
+                message += String.fromCharCode(parseInt(byte, 2));
             }
         }
         
-        if (!fullMessage && extractedChars.indexOf(EOM_MARKER) === -1) {
-             throw new Error("No message found");
+        // Find EOM marker
+        const eomIndex = message.indexOf(EOM_MARKER);
+        if (eomIndex === -1) {
+            postMessage({ error: 'No hidden message found in this image.' });
+            return;
         }
-        
-        // At this point, fullMessage contains the complete raw data (either plaintext or ciphertext)
-        const isEncrypted = fullMessage.startsWith('U2FsdGVkX1');
 
-        if (isEncrypted) {
-            if (!password) {
-                throw new Error("Message is encrypted, but no password was provided.");
-            }
-            try {
-                const bytes = CryptoJS.AES.decrypt(fullMessage, password);
+        let hiddenData = message.substring(0, eomIndex);
+        
+        // Handle decryption if password is provided
+        if (password) {
+             try {
+                const bytes = CryptoJS.AES.decrypt(hiddenData, password);
                 const decryptedMessage = bytes.toString(CryptoJS.enc.Utf8);
+
                 if (!decryptedMessage) {
-                    throw new Error("Decryption failed. Incorrect password?");
+                    // This block executes if decryption succeeds but results in an empty string,
+                    // which is the most reliable way to check for a wrong password with CryptoJS.
+                    postMessage({ error: 'Incorrect password' });
+                    return;
                 }
-                self.postMessage({ message: decryptedMessage });
+                postMessage({ message: decryptedMessage });
             } catch (err) {
-                 throw new Error("Decryption failed. The password may be incorrect.");
+                // This catches other potential errors during decryption, though the check above is more common.
+                postMessage({ error: 'Incorrect password' });
             }
         } else {
-             if (password) {
-                // This case is ambiguous. The user might have forgotten they didn't use a password.
-                // Or the encoding failed. For now, we assume it's not encrypted.
-                // A more advanced implementation might try to decrypt and if it fails, return the raw message.
+            // No password provided, check if the message is encrypted
+            if (hiddenData.startsWith('U2FsdGVkX1')) {
+                postMessage({ error: 'A password is required to decode this message.' });
+                return;
             }
-            self.postMessage({ message: fullMessage });
+            // If not encrypted, return the plaintext message
+            postMessage({ message: hiddenData });
         }
 
-    } catch (error) {
-        self.postMessage({ error: error.message || 'An unknown error occurred during decoding.' });
+    } catch (err) {
+        postMessage({ error: 'An unexpected error occurred during decoding.' });
     }
 };
