@@ -14,8 +14,12 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
-import { useFileEncodeWorker } from "@/hooks/use-file-encode-worker";
-import { useFileDecodeWorker } from "@/hooks/use-file-decode-worker";
+import { useAudioEncodeWorker } from "@/hooks/use-audio-encode-worker";
+import { useAudioDecodeWorker } from "@/hooks/use-audio-decode-worker";
+import { useVideoEncodeWorker } from "@/hooks/use-video-encode-worker";
+import { useVideoDecodeWorker } from "@/hooks/use-video-decode-worker";
+import { useDocumentEncodeWorker } from "@/hooks/use-document-encode-worker";
+import { useDocumentDecodeWorker } from "@/hooks/use-document-decode-worker";
 import { cn } from "@/lib/utils";
 import {
   File as FileIcon,
@@ -34,11 +38,12 @@ import {
   type ChangeEvent,
   type DragEvent,
   useEffect,
+  useMemo,
 } from "react";
 
 
 type FileCloakProps = {
-  fileType?: "video" | "audio" | "document" | "any";
+  fileType: "video" | "audio" | "document";
 };
 
 const FILE_TYPE_CONFIG = {
@@ -54,14 +59,10 @@ const FILE_TYPE_CONFIG = {
     accept: ".pdf,.doc,.docx,.txt,.csv",
     prompt: "Drag & drop your document here, or click to browse.",
   },
-  any: {
-    accept: "*",
-    prompt: "Drag & drop any file here, or click to browse.",
-  },
 };
 
 
-export default function FileCloak({ fileType = "any" }: FileCloakProps) {
+export default function FileCloak({ fileType }: FileCloakProps) {
   const { toast } = useToast();
   const config = FILE_TYPE_CONFIG[fileType];
 
@@ -74,33 +75,62 @@ export default function FileCloak({ fileType = "any" }: FileCloakProps) {
   const [message, setMessage] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+
+  // Uncloak state
+  const [uncloakPassword, setUncloakPassword] = useState("");
+  const [showUncloakPassword, setShowUncloakPassword] = useState(false);
+  const [uncloakedMessage, setUncloakedMessage] = useState<string | null>(null);
+
+  // --- Worker Hooks ---
+  const videoEncodeWorker = useVideoEncodeWorker();
+  const videoDecodeWorker = useVideoDecodeWorker();
+  const audioEncodeWorker = useAudioEncodeWorker();
+  const audioDecodeWorker = useAudioDecodeWorker();
+  const documentEncodeWorker = useDocumentEncodeWorker();
+  const documentDecodeWorker = useDocumentDecodeWorker();
+
   const {
     postMessage: postEncode,
     result: encodeResult,
     error: encodeError,
     loading: isEncoding,
     reset: resetEncodeWorker,
-  } = useFileEncodeWorker();
+  } = useMemo(() => {
+    switch (fileType) {
+      case 'video': return videoEncodeWorker;
+      case 'audio': return audioEncodeWorker;
+      case 'document': return documentEncodeWorker;
+    }
+  }, [fileType, videoEncodeWorker, audioEncodeWorker, documentEncodeWorker]);
 
-  // Uncloak state
-  const [uncloakPassword, setUncloakPassword] = useState("");
-  const [showUncloakPassword, setShowUncloakPassword] = useState(false);
   const {
     postMessage: postDecode,
     result: decodeResult,
     error: decodeError,
     loading: isDecoding,
     reset: resetDecodeWorker,
-  } = useFileDecodeWorker();
-  const [uncloakedMessage, setUncloakedMessage] = useState<string | null>(null);
+  } = useMemo(() => {
+    switch (fileType) {
+      case 'video': return videoDecodeWorker;
+      case 'audio': return audioDecodeWorker;
+      case 'document': return documentDecodeWorker;
+    }
+  }, [fileType, videoDecodeWorker, audioDecodeWorker, documentDecodeWorker]);
 
   const isLoading = isEncoding || isDecoding;
 
-  // Reset worker states on mount
+  // Reset worker states on mount/fileType change
   useEffect(() => {
     resetEncodeWorker();
     resetDecodeWorker();
-  }, [resetEncodeWorker, resetDecodeWorker]);
+    // Also reset all component state when fileType changes
+    setFile(null);
+    if (fileInputRef.current) fileInputRef.current.value = "";
+    setMessage("");
+    setPassword("");
+    setUncloakPassword("");
+    setUncloakedMessage(null);
+  }, [resetEncodeWorker, resetDecodeWorker, fileType]);
 
   // Effect to handle encoding results
   useEffect(() => {
@@ -123,7 +153,7 @@ export default function FileCloak({ fileType = "any" }: FileCloakProps) {
       toast({
         variant: "destructive",
         title: "Cloaking Error",
-        description: encodeError.message || "An unknown error occurred.",
+        description: (encodeError as Error).message || "An unknown error occurred.",
       });
     }
   }, [encodeError, toast]);
@@ -141,7 +171,7 @@ export default function FileCloak({ fileType = "any" }: FileCloakProps) {
 
   useEffect(() => {
     if (decodeError) {
-      let description = decodeError.message || "An unknown error occurred.";
+      let description = (decodeError as Error).message || "An unknown error occurred.";
       if (description.includes("decryption failed")) {
         description = "Uncloaking failed. Please check your password.";
       } else if (description.includes("No secret message found")) {
@@ -243,7 +273,7 @@ export default function FileCloak({ fileType = "any" }: FileCloakProps) {
         <CardHeader>
           <CardTitle>Source File</CardTitle>
           <CardDescription>
-            Select the file you want to hide a secret message with.
+            Select the {fileType} you want to hide a secret message with.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -437,3 +467,5 @@ export default function FileCloak({ fileType = "any" }: FileCloakProps) {
     </div>
   );
 }
+
+    
