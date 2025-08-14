@@ -45,7 +45,11 @@ export default function FileCryptor() {
   useEffect(() => {
     if (encryptResult) {
       const { encodedBlob } = encryptResult;
-      handleDownload(encodedBlob, `encrypted-${file?.name}`);
+      // The filename now implies it's an encrypted file, so no need to prepend 'encrypted-'
+      const encryptedFilename = file?.name.includes('.')
+        ? file.name.replace(/\.(?=[^.]*$)/, '.encrypted')
+        : `${file?.name}.encrypted`;
+      handleDownload(encodedBlob, encryptedFilename);
       toast({
           title: "Encryption Successful!",
           description: "Your file has been encrypted and is downloading.",
@@ -55,7 +59,7 @@ export default function FileCryptor() {
 
   useEffect(() => {
     if (encryptError) {
-        const errorMessage = (encryptError as Error)?.message || "";
+        const errorMessage = (encryptError as any)?.message || "";
         let description = "An unexpected error occurred during encryption. Please try again.";
         if (errorMessage.includes("encryption failed")) {
             description = "The encryption process failed. This could be due to a malformed file or an issue with the encryption library."
@@ -68,7 +72,7 @@ export default function FileCryptor() {
   useEffect(() => {
     if (decryptResult) {
        const { decryptedBlob } = decryptResult;
-       const originalName = file?.name.startsWith('encrypted-') ? file.name.substring(10) : `decrypted-${file?.name}`;
+       const originalName = file?.name.replace('.encrypted', '') || `decrypted-file`;
        handleDownload(decryptedBlob, originalName);
        toast({ title: "Decryption Successful!", description: "Your file has been decrypted and is downloading." });
     }
@@ -76,10 +80,12 @@ export default function FileCryptor() {
   
   useEffect(() => {
     if (decryptError) {
-        const errorMessage = (decryptError as Error).message || "";
+        const errorMessage = (decryptError as any).message || "";
         let description = "An unexpected error occurred during decryption.";
         if (errorMessage.includes("decryption failed")) {
             description = "Decryption failed. Please check your password and try again."
+        } else if (errorMessage.includes("not encrypted")) {
+            description = "This file does not appear to be encrypted with this tool."
         }
         toast({ variant: "destructive", title: "Decryption Error", description });
     }
@@ -237,6 +243,7 @@ export default function FileCryptor() {
                     />
                      <button
                       type="button"
+                      suppressHydrationWarning
                       className="absolute right-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground"
                       onClick={() => setShowPassword(!showPassword)}
                     >
@@ -275,6 +282,7 @@ export default function FileCryptor() {
                         />
                         <button
                           type="button"
+                          suppressHydrationWarning
                           className="absolute right-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground"
                           onClick={() => setShowDecryptPassword(!showDecryptPassword)}
                         >
