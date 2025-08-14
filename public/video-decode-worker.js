@@ -1,69 +1,58 @@
 
-// public/video-decode-worker.js
+// This is the decoding worker for the Video Cloak tool.
+
 self.importScripts('https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.2.0/crypto-js.min.js');
 
-const SECRET_HEADER = "//SECRET_MESSAGE_BEGIN//";
-
-onmessage = (event) => {
+self.onmessage = (event) => {
     try {
         const { fileBuffer, password } = event.data;
-        const fileView = new Uint8Array(fileBuffer);
+        const view = new Uint8Array(fileBuffer);
+        const marker = new TextEncoder().encode('---BEGIN-SECRET---');
 
-        // Find the start of our secret message
-        const header = new TextEncoder().encode(SECRET_HEADER);
-        let headerIndex = -1;
-        for (let i = fileView.length - header.length; i >= 0; i--) {
+        let markerIndex = -1;
+        for (let i = view.length - marker.length - 1; i >= 0; i--) {
             let found = true;
-            for (let j = 0; j < header.length; j++) {
-                if (fileView[i + j] !== header[j]) {
+            for (let j = 0; j < marker.length; j++) {
+                if (view[i + j] !== marker[j]) {
                     found = false;
                     break;
                 }
             }
             if (found) {
-                headerIndex = i;
+                markerIndex = i;
                 break;
             }
         }
-
-        if (headerIndex === -1) {
-            throw new Error("No secret message found in this file.");
+        
+        if (markerIndex === -1) {
+            throw new Error('No secret message found in this file.');
         }
 
-        const messageData = new TextDecoder().decode(fileView.subarray(headerIndex + header.length));
+        const secretSlice = view.slice(markerIndex + marker.length);
+        let message = new TextDecoder().decode(secretSlice);
 
-        // Attempt to parse the JSON. If it fails, it's not a structure we recognize.
-        let parsedMessage;
-        try {
-            parsedMessage = JSON.parse(messageData);
-        } catch (e) {
-            throw new Error("Could not parse the hidden message structure.");
-        }
-
-        const { encrypted, isEncrypted } = parsedMessage;
-
-        if (isEncrypted) {
-            if (!password) {
-                throw new Error("This message is encrypted. A password is required to decode it.");
+        // Check if the message is encrypted
+        if (message.startsWith('U2FsdGVkX1')) { 
+             if (!password) {
+                throw new Error('Message is encrypted, but no password was provided.');
             }
             try {
-                const decryptedBytes = CryptoJS.AES.decrypt(encrypted, password);
+                const decryptedBytes = CryptoJS.AES.decrypt(message, password);
                 const decryptedMessage = decryptedBytes.toString(CryptoJS.enc.Utf8);
+                
                 if (!decryptedMessage) {
-                    throw new Error(); // Will be caught by the catch block
+                     throw new Error('Decryption failed. Please check your password.');
                 }
-                postMessage({ message: decryptedMessage });
+                message = decryptedMessage;
+
             } catch (e) {
-                throw new Error("Decryption failed. Please check your password.");
+                 throw new Error('Decryption failed. Please check your password.');
             }
-        } else {
-            // It's not encrypted, just return the plain message
-            postMessage({ message: encrypted });
         }
 
-    } catch (error) {
-        postMessage({ error: error.message });
+        self.postMessage({ message });
+
+    } catch (e) {
+        self.postMessage({ error: e.message });
     }
 };
-
-    
