@@ -51,7 +51,6 @@ const runWorker = (workerPath: string, payload: any): Promise<any> => {
 
         worker.onmessage = (event) => {
             if (event.data.error) {
-                console.error("Worker Error:", event.data.error);
                 reject(new Error(event.data.error));
             } else {
                 resolve(event.data);
@@ -118,10 +117,15 @@ export default function TextCloak() {
             description: "Your secret message has been invisibly hidden in the text below.",
         });
     } catch(err: any) {
+        const errorMessage = err.message || "";
+        let description = "An unknown error occurred during encoding.";
+        if (errorMessage.includes("too long for the cover text")) {
+            description = "The secret message is too long for the AI-generated text. Please try a shorter message or generate a new text.";
+        }
         toast({
             variant: "destructive",
             title: "Encoding Failed",
-            description: err.message || "An unknown error occurred.",
+            description,
         });
     } finally {
         setIsEncoding(false);
