@@ -23,7 +23,7 @@ export const useDocumentDecodeWorker = () => {
 
         worker.onmessage = (event: MessageEvent<any>) => {
             if (event.data.error) {
-                setError(new Error(event.data.error));
+                setError(event.data.error);
             } else {
                 setResult(event.data);
             }
