@@ -30,7 +30,7 @@ export default function AppPage() {
     image: { 
       title: "Image Cloak", 
       component: <ImageCloak />,
-      summary: "Embeds a secret message within an image's pixel data. The output is a new PNG file."
+      summary: "Hides a secret message directly inside an image's pixel data. The output is a new PNG file."
     },
     text: { 
       title: "AI Text Cloak", 
@@ -40,17 +40,17 @@ export default function AppPage() {
     video: { 
       title: "Video Cloak", 
       component: <FileCloak fileType="video" />,
-      summary: "Appends your encrypted message to the end of a video file."
+      summary: "Hides your encrypted message at the end of a video file."
     },
     audio: { 
       title: "Audio Cloak", 
       component: <FileCloak fileType="audio" />,
-      summary: "Appends your encrypted message to the end of an audio file."
+      summary: "Hides your encrypted message at the end of an audio file."
     },
     document: { 
       title: "Document Cloak", 
       component: <FileCloak fileType="document" />,
-      summary: "Appends your encrypted message to the end of a document like a PDF."
+      summary: "Hides your encrypted message at the end of a document file like a PDF."
     },
     cryptor: { 
       title: "File Cryptor", 
