@@ -55,7 +55,12 @@ export default function FileCryptor() {
 
   useEffect(() => {
     if (encryptError) {
-        toast({ variant: "destructive", title: "Encryption Error", description: "An unexpected error occurred during encryption. Please try again." });
+        const errorMessage = (encryptError as Error)?.message || "";
+        let description = "An unexpected error occurred during encryption. Please try again.";
+        if (errorMessage.includes("encryption failed")) {
+            description = "The encryption process failed. This could be due to a malformed file or an issue with the encryption library."
+        }
+        toast({ variant: "destructive", title: "Encryption Error", description });
     }
   }, [encryptError, toast]);
 
