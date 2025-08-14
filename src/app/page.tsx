@@ -134,7 +134,7 @@ export default function LoginPage() {
               <Logo className="w-10 h-10 text-primary" />
             </div>
           </div>
-          <CardTitle className="text-3xl font-bold font-headline">FileGuard</CardTitle>
+          <CardTitle className="text-3xl font-bold font-headline">ImageCloak</CardTitle>
           <CardDescription>Securely hide your secrets in plain sight.</CardDescription>
         </CardHeader>
         <form onSubmit={handleLogin}>

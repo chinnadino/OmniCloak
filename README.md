@@ -1,6 +1,6 @@
-# FileGuard: Secure Steganography and File Encryption Tool
+# ImageCloak: Secure Steganography and File Encryption Tool
 
-**Abstract:** FileGuard is a modern web application designed for securely hiding and encrypting data. It allows users to embed secret messages within images (steganography) or encrypt any file type with a password. Built with a robust tech stack including Next.js, React, and TypeScript, it leverages Web Workers for performant, non-blocking file processing. The application is enhanced with AI-powered features using Google's Genkit and Gemini models to provide users with intelligent suggestions for optimal message encoding. All user authentication activities, such as login and signup attempts, are securely logged to immutable collections in Firebase Firestore, ensuring a tamper-proof audit trail.
+**Abstract:** ImageCloak is a modern web application designed for securely hiding and encrypting data. It allows users to embed secret messages within images (steganography) or encrypt any file type with a password. Built with a robust tech stack including Next.js, React, and TypeScript, it leverages Web Workers for performant, non-blocking file processing. The application is enhanced with AI-powered features using Google's Genkit and Gemini models to provide users with intelligent suggestions for optimal message encoding. All user authentication activities, such as login and signup attempts, are securely logged to immutable collections in Firebase Firestore, ensuring a tamper-proof audit trail.
 
 ---
 
