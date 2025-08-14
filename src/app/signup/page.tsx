@@ -143,6 +143,7 @@ export default function SignupPage() {
                 />
                 <button
                   type="button"
+                  suppressHydrationWarning
                   className="absolute right-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground"
                   onClick={() => setShowPassword(!showPassword)}
                 >
@@ -166,6 +167,7 @@ export default function SignupPage() {
                 />
                 <button
                   type="button"
+                  suppressHydrationWarning
                   className="absolute right-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground"
                   onClick={() => setShowConfirmPassword(!showConfirmPassword)}
                 >

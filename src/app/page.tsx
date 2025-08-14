@@ -166,6 +166,7 @@ export default function LoginPage() {
                     <Label htmlFor="password">Password</Label>
                     <button
                       type="button"
+                      suppressHydrationWarning
                       onClick={() => setShowResetDialog(true)}
                       className="text-xs text-primary underline-offset-4 hover:underline"
                     >
@@ -186,6 +187,7 @@ export default function LoginPage() {
                     />
                     <button
                       type="button"
+                      suppressHydrationWarning
                       className="absolute right-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground"
                       onClick={() => setShowPassword(!showPassword)}
                     >
