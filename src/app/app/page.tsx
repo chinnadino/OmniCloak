@@ -4,15 +4,16 @@
 import FileCloak from "@/components/file-cloak";
 import FileCryptor from "@/components/file-cryptor";
 import ImageCloak from "@/components/image-cloak";
+import TextCloak from "@/components/text-cloak";
 import { useUIState } from "@/components/ui-state-provider";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
-import { ArrowLeft, FileKey, Film, Image as ImageIcon, Music, ShieldQuestion } from "lucide-react";
+import { ArrowLeft, FileKey, Film, Image as ImageIcon, Music, ShieldQuestion, PenTool } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 
 
-type Tool = "image" | "video" | "audio" | "document" | "cryptor";
+type Tool = "image" | "video" | "audio" | "document" | "cryptor" | "text";
 
 type ToolInfo = {
     title: string;
@@ -25,6 +26,7 @@ export default function AppPage() {
 
   const toolMap: Record<Tool, ToolInfo> = {
     image: { title: "Image Cloak", component: <ImageCloak /> },
+    text: { title: "AI Text Cloak", component: <TextCloak /> },
     video: { title: "Video Cloak", component: <FileCloak fileType="video" /> },
     audio: { title: "Audio Cloak", component: <FileCloak fileType="audio" /> },
     document: { title: "Document Cloak", component: <FileCloak fileType="document" /> },
@@ -67,6 +69,12 @@ export default function AppPage() {
           description="Hide a secret message within an image using steganography."
           icon={<ImageIcon className="w-12 h-12 mb-4 text-primary" />}
           onClick={() => handleToolSelect("image")}
+        />
+        <ToolCard
+          title="AI Text Cloak"
+          description="Hide a secret message inside an AI-generated cover text."
+          icon={<PenTool className="w-12 h-12 mb-4 text-primary" />}
+          onClick={() => handleToolSelect("text")}
         />
          <ToolCard
           title="Video Cloak"
