@@ -14,7 +14,7 @@ import {
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
-import { textCloak, CoverStoryStyle, CoverStoryStyleSchema } from "@/ai/flows/text-cloak";
+import { textCloak } from "@/ai/flows/text-cloak";
 import {
   Clipboard,
   ClipboardCheck,
@@ -30,8 +30,17 @@ import {
   useEffect,
 } from "react";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { z } from "zod";
 
 
+const CoverStoryStyleSchema = z.enum([
+    "Shopping List",
+    "Short Poem",
+    "Bug Report",
+    "Business Email",
+    "Recipe",
+]);
+type CoverStoryStyle = z.infer<typeof CoverStoryStyleSchema>;
 const coverStoryOptions = CoverStoryStyleSchema.enum;
 
 export default function TextCloak() {

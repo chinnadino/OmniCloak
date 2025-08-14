@@ -11,25 +11,25 @@
 import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
 
-export const CoverStoryStyleSchema = z.enum([
+const CoverStoryStyleSchema = z.enum([
     "Shopping List",
     "Short Poem",
     "Bug Report",
     "Business Email",
     "Recipe",
 ]);
-export type CoverStoryStyle = z.infer<typeof CoverStoryStyleSchema>;
+type CoverStoryStyle = z.infer<typeof CoverStoryStyleSchema>;
 
 const TextCloakInputSchema = z.object({
   secretMessage: z.string().describe('The secret message to hide.'),
   coverStory: CoverStoryStyleSchema.describe('The style of the cover text to generate.'),
 });
-export type TextCloakInput = z.infer<typeof TextCloakInputSchema>;
+type TextCloakInput = z.infer<typeof TextCloakInputSchema>;
 
 const TextCloakOutputSchema = z.object({
   cloakedText: z.string().describe('The generated text containing the hidden message.'),
 });
-export type TextCloakOutput = z.infer<typeof TextCloakOutputSchema>;
+type TextCloakOutput = z.infer<typeof TextCloakOutputSchema>;
 
 
 const textCloakPrompt = ai.definePrompt({
