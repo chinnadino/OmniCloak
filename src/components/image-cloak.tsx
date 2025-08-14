@@ -49,6 +49,7 @@ import {
 } from "react";
 import type { SteganographyReport } from "@/ai/flows/steganography-report";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "./ui/tooltip";
+import { Progress } from "./ui/progress";
 
 type WorkerError = {
   message: string;
@@ -253,7 +254,7 @@ export default function ImageCloak() {
           setIsAiReporting(false);
         });
     }
-  }, [encodeResult, imageFile, imagePreview, message, password, toast, resetEncodeWorker]);
+  }, [encodeResult, imageFile, imagePreview, message, password, toast]);
 
   useEffect(() => {
     if (encodeError) {
@@ -441,7 +442,7 @@ export default function ImageCloak() {
                 <div className="space-y-2">
                   <div className="flex justify-between items-center">
                     <Label htmlFor="message">Secret Message</Label>
-                    <span
+                     <span
                       className={cn(
                         "text-xs",
                         messageProgress > 100
@@ -450,13 +451,16 @@ export default function ImageCloak() {
                       )}
                     >
                       {isAiSuggesting ? (
-                        <Skeleton className="h-4 w-24" />
+                         <div className="flex items-center gap-2">
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                          <span>AI is analyzing...</span>
+                        </div>
                       ) : suggestion ? (
                           <TooltipProvider>
                             <Tooltip>
                               <TooltipTrigger asChild>
                                   <span className="cursor-help flex items-center gap-1 border-b border-dashed border-muted-foreground">
-                                    {message.length} / {suggestion.idealLength} chars (AI)
+                                    {message.length} / {suggestion.idealLength} chars
                                     <Info className="h-3 w-3" />
                                   </span>
                               </TooltipTrigger>
@@ -467,7 +471,9 @@ export default function ImageCloak() {
                           </TooltipProvider>
                         ) : imageFile ? (
                            <Skeleton className="h-4 w-24" />
-                        ) : null
+                        ) : (
+                          <span>Upload an image to get started</span>
+                        )
                       }
                     </span>
                   </div>
@@ -480,18 +486,14 @@ export default function ImageCloak() {
                     rows={4}
                   />
                 </div>
-                {suggestion && (
-                  <div className="relative w-full h-1 bg-muted rounded-full overflow-hidden">
-                    <div
-                      className={cn(
-                        "h-full transition-all",
-                        messageProgress > 100
-                          ? "bg-destructive"
-                          : "bg-primary"
-                      )}
-                      style={{ width: `${Math.min(messageProgress, 100)}%` }}
-                    />
-                  </div>
+                 {suggestion && (
+                  <Progress
+                    value={messageProgress}
+                    className={cn(
+                      "h-2",
+                      messageProgress > 100 && "[&>div]:bg-destructive"
+                    )}
+                  />
                 )}
 
                 <div className="space-y-2">
@@ -654,3 +656,5 @@ export default function ImageCloak() {
     </div>
   );
 }
+
+    
