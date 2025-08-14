@@ -35,6 +35,7 @@ function AppHeader() {
   const handleLogout = async () => {
     setIsLoggingOut(true);
     await signOut(auth);
+    // The fade-out animation is on the parent, so we just push to the new route
     router.push('/');
   };
 

@@ -58,8 +58,8 @@ export default function AppPage() {
 
 
   const renderSelection = () => (
-     <div className="animate-fade-in-up">
-      <div className="text-center mb-12">
+     <div className="animate-fade-in">
+      <div className="text-center mb-12 animate-fade-in-up">
         <h1 className="text-4xl font-bold font-headline">Welcome to FileCloak</h1>
         <p className="text-lg text-muted-foreground mt-2">
           Choose a tool to secure your data.
@@ -71,42 +71,49 @@ export default function AppPage() {
           description="Hide a secret message within an image using steganography."
           icon={<ImageIcon className="w-12 h-12 mb-4 text-primary" />}
           onClick={() => handleToolSelect("image")}
+          delay="100"
         />
         <ToolCard
           title="AI Text Cloak"
           description="Hide a secret message inside an AI-generated cover text."
           icon={<PenTool className="w-12 h-12 mb-4 text-primary" />}
           onClick={() => handleToolSelect("text")}
+          delay="200"
         />
          <ToolCard
           title="Video Cloak"
           description="Append a secret message directly to a video file."
           icon={<Film className="w-12 h-12 mb-4 text-primary" />}
           onClick={() => handleToolSelect("video")}
+          delay="300"
         />
         <ToolCard
           title="Audio Cloak"
           description="Append a secret message directly to an audio file."
           icon={<Music className="w-12 h-12 mb-4 text-primary" />}
           onClick={() => handleToolSelect("audio")}
+          delay="400"
         />
         <ToolCard
           title="Document Cloak"
           description="Append a secret message directly to a PDF or other document."
           icon={<ShieldQuestion className="w-12 h-12 mb-4 text-primary" />}
           onClick={() => handleToolSelect("document")}
+          delay="500"
         />
          <ToolCard
           title="File Cryptor"
           description="Simply encrypt and decrypt any file with a password."
           icon={<FileKey className="w-12 h-12 mb-4 text-primary" />}
           onClick={() => handleToolSelect("cryptor")}
+          delay="600"
         />
          <ToolCard
           title="Multimodal Cloak"
           description="Split a message across an image, video, and audio file for max security."
           icon={<Puzzle className="w-12 h-12 mb-4 text-primary" />}
           onClick={() => handleToolSelect("multimodal")}
+          delay="700"
         />
       </div>
     </div>
@@ -136,10 +143,11 @@ export default function AppPage() {
 }
 
 
-const ToolCard = ({ title, description, icon, onClick }: { title: string, description: string, icon: React.ReactNode, onClick: () => void}) => {
+const ToolCard = ({ title, description, icon, onClick, delay }: { title: string, description: string, icon: React.ReactNode, onClick: () => void, delay: string }) => {
     return (
         <Card
-            className="group cursor-pointer transition-all duration-300 hover:border-foreground/20 dark:hover:border-primary dark:hover:shadow-primary hover:shadow-2xl hover:-translate-y-2 flex flex-col"
+            className="group cursor-pointer transition-all duration-300 hover:border-foreground dark:hover:border-primary dark:hover:shadow-primary hover:shadow-2xl hover:-translate-y-2 flex flex-col animate-fade-in-up"
+            style={{ animationDelay: `${delay}ms` }}
             onClick={onClick}
         >
             <CardHeader className="items-center text-center flex-grow">

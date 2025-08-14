@@ -15,8 +15,8 @@ export default {
         primary: '0 8px 30px hsl(var(--primary) / 0.2)',
       },
       fontFamily: {
-        sans: ['Inter', ...fontFamily.sans],
-        code: ['Roboto Mono', ...fontFamily.mono],
+        sans: ['var(--font-inter)', ...fontFamily.sans],
+        mono: ['var(--font-roboto-mono)', ...fontFamily.mono],
       },
       colors: {
         background: 'hsl(var(--background))',
@@ -114,7 +114,7 @@ export default {
         'accordion-up': 'accordion-up 0.2s ease-out',
         'fade-in': 'fade-in 0.5s ease-in-out',
         'fade-out': 'fade-out 0.5s ease-in-out',
-        'fade-in-up': 'fade-in-up 0.5s ease-in-out',
+        'fade-in-up': 'fade-in-up 0.5s ease-in-out forwards',
         'slide-down': 'slide-down 0.3s ease-out',
       },
     },

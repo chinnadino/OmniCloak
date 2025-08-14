@@ -213,7 +213,7 @@ export default function LoginPage() {
         </form>
       </Card>
       <AlertDialog open={showResetDialog} onOpenChange={setShowResetDialog}>
-        <AlertDialogContent className="animate-fade-in-up">
+        <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Forgot Your Password?</AlertDialogTitle>
             <AlertDialogDescription>

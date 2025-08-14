@@ -381,7 +381,6 @@ export default function ImageCloak() {
   useEffect(() => {
     if (decodeError) {
       let description: string;
-      // The decodeError from the hook is now just a string
       switch (decodeError) {
         case 'Incorrect password':
           description = "Incorrect password. Please try again.";
@@ -450,7 +449,7 @@ export default function ImageCloak() {
                     src={imagePreview}
                     alt="Image preview"
                     fill
-                    className="rounded-lg object-contain"
+                    className="rounded-lg object-contain animate-fade-in"
                   />
                 ) : (
                   <div className="flex flex-col items-center justify-center space-y-4">
@@ -475,7 +474,7 @@ export default function ImageCloak() {
                     className="relative border-2 border-dashed rounded-lg p-6 text-center transition-colors duration-300 aspect-square flex items-center justify-center"
                 >
                     {isGenerating ? (
-                        <div className="flex flex-col items-center gap-4">
+                        <div className="flex flex-col items-center gap-4 animate-fade-in">
                             <Loader2 className="w-12 h-12 text-primary animate-spin" />
                             <p className="text-muted-foreground">Generating your masterpiece...</p>
                         </div>
@@ -484,7 +483,7 @@ export default function ImageCloak() {
                             src={imagePreview}
                             alt="Generated image"
                             fill
-                            className="rounded-lg object-contain"
+                            className="rounded-lg object-contain animate-fade-in"
                         />
                     ) : (
                         <div className="flex flex-col items-center justify-center space-y-4">
@@ -692,7 +691,7 @@ export default function ImageCloak() {
                 </div>
 
                 {isDecoding && (
-                  <div className="text-center py-8">
+                  <div className="text-center py-8 animate-fade-in">
                     <Loader2 className="mx-auto h-8 w-8 animate-spin text-primary" />
                     <p className="mt-2 text-muted-foreground">
                       Decoding in progress...

@@ -45,7 +45,6 @@ export default function FileCryptor() {
   useEffect(() => {
     if (encryptResult) {
       const { encodedBlob } = encryptResult;
-      // The filename now implies it's an encrypted file, so no need to prepend 'encrypted-'
       const encryptedFilename = file?.name.includes('.')
         ? file.name.replace(/\.(?=[^.]*$)/, '.encrypted')
         : `${file?.name}.encrypted`;
@@ -59,9 +58,8 @@ export default function FileCryptor() {
 
   useEffect(() => {
     if (encryptError) {
-        const errorMessage = (encryptError as any)?.message || "";
         let description = "An unexpected error occurred during encryption. Please try again.";
-        if (errorMessage.includes("encryption failed")) {
+        if (encryptError.message.includes("encryption failed")) {
             description = "The encryption process failed. This could be due to a malformed file or an issue with the encryption library."
         }
         toast({ variant: "destructive", title: "Encryption Error", description });
@@ -80,11 +78,10 @@ export default function FileCryptor() {
   
   useEffect(() => {
     if (decryptError) {
-        const errorMessage = (decryptError as any).message || "";
         let description = "An unexpected error occurred during decryption.";
-        if (errorMessage.includes("decryption failed")) {
+        if (decryptError.message.includes("decryption failed")) {
             description = "Decryption failed. Please check your password and try again."
-        } else if (errorMessage.includes("not encrypted")) {
+        } else if (decryptError.message.includes("not encrypted")) {
             description = "This file does not appear to be encrypted with this tool."
         }
         toast({ variant: "destructive", title: "Decryption Error", description });
