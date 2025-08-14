@@ -31,6 +31,7 @@ import {
 } from "react";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { z } from "zod";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "./ui/tabs";
 
 
 const CoverStoryStyleSchema = z.enum([
@@ -45,6 +46,7 @@ const coverStoryOptions = CoverStoryStyleSchema.enum;
 
 export default function TextCloak() {
   const { toast } = useToast();
+  const [activeTab, setActiveTab] = useState("encode");
 
   // Encode state
   const [secretMessage, setSecretMessage] = useState("");
@@ -125,8 +127,18 @@ export default function TextCloak() {
 
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 animate-fade-in">
-        <Card>
+    <div className="animate-fade-in">
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+        <TabsList className="grid w-full grid-cols-2">
+            <TabsTrigger value="encode" disabled={isLoading}>
+                <Lock className="mr-2 h-4 w-4"/> Encode
+            </TabsTrigger>
+            <TabsTrigger value="decode" disabled={isLoading}>
+                <Unlock className="mr-2 h-4 w-4" /> Decode
+            </TabsTrigger>
+        </TabsList>
+        <TabsContent value="encode">
+           <Card>
             <CardHeader>
                 <CardTitle className="flex items-center gap-2"><Sparkles className="text-primary"/> Cloak: Hide a Message</CardTitle>
                 <CardDescription>
@@ -161,23 +173,18 @@ export default function TextCloak() {
                         ))}
                     </RadioGroup>
                 </div>
-                <Button
-                    onClick={handleEncode}
-                    disabled={isLoading || !secretMessage}
-                    className="w-full"
-                >
-                    {isEncoding ? (
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    ) : (
-                    <Wand2 className="mr-2 h-4 w-4" />
-                    )}
-                    Generate Cloaked Text
-                </Button>
+               
 
                 {isEncoding && (
                     <div className="space-y-2 pt-4">
                         <Label>Generated Text</Label>
-                        <div className="border rounded-md p-4 bg-muted/50 min-h-[120px] animate-pulse"></div>
+                        <div className="border rounded-md p-4 bg-muted/50 min-h-[120px] animate-pulse">
+                          <div className="space-y-2">
+                              <div className="h-4 bg-muted-foreground/20 rounded w-3/4"></div>
+                              <div className="h-4 bg-muted-foreground/20 rounded w-1/2"></div>
+                              <div className="h-4 bg-muted-foreground/20 rounded w-5/6"></div>
+                          </div>
+                        </div>
                     </div>
                 )}
                 {cloakedText && (
@@ -199,46 +206,64 @@ export default function TextCloak() {
                     </div>
                 )}
             </CardContent>
+             <CardFooter>
+                 <Button
+                    onClick={handleEncode}
+                    disabled={isLoading || !secretMessage}
+                    className="w-full"
+                >
+                    {isEncoding ? (
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    ) : (
+                    <Wand2 className="mr-2 h-4 w-4" />
+                    )}
+                    Generate Cloaked Text
+                </Button>
+             </CardFooter>
         </Card>
-        <Card>
-            <CardHeader>
-                <CardTitle className="flex items-center gap-2"><Unlock /> Uncloak: Extract a Message</CardTitle>
-                <CardDescription>
-                Paste text here to extract the hidden message from it.
-                </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-                <div className="space-y-2">
-                    <Label htmlFor="textToDecode">Cloaked Text</Label>
-                    <Textarea
-                        id="textToDecode"
-                        placeholder="Paste the text you received here..."
-                        value={textToDecode}
-                        onChange={(e) => setTextToDecode(e.target.value)}
-                        rows={8}
-                    />
-                </div>
-                {decodedMessage ? (
-                     <div className="space-y-2 animate-fade-in">
-                        <Label>Extracted Secret Message</Label>
+        </TabsContent>
+        <TabsContent value="decode">
+            <Card>
+                <CardHeader>
+                    <CardTitle className="flex items-center gap-2"><Unlock /> Uncloak: Extract a Message</CardTitle>
+                    <CardDescription>
+                    Paste text here to extract the hidden message. The first letter of each word will be used.
+                    </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                    <div className="space-y-2">
+                        <Label htmlFor="textToDecode">Cloaked Text</Label>
                         <Textarea
-                            value={decodedMessage}
-                            readOnly
-                            rows={3}
-                            className="font-mono bg-muted/50"
+                            id="textToDecode"
+                            placeholder="Paste the text you received here..."
+                            value={textToDecode}
+                            onChange={(e) => setTextToDecode(e.target.value)}
+                            rows={8}
                         />
                     </div>
-                ) : (
-                     <Alert variant="default" className="bg-muted/50">
-                        <FileQuestion className="h-4 w-4" />
-                        <AlertTitle>Ready to Decode</AlertTitle>
-                        <AlertDescription>
-                        As you paste text into the box above, the extracted message will appear here.
-                        </AlertDescription>
-                    </Alert>
-                )}
-            </CardContent>
-        </Card>
+                    {decodedMessage ? (
+                        <div className="space-y-2 animate-fade-in">
+                            <Label>Extracted Secret Message</Label>
+                            <Textarea
+                                value={decodedMessage}
+                                readOnly
+                                rows={3}
+                                className="font-mono bg-muted/50"
+                            />
+                        </div>
+                    ) : (
+                        <Alert variant="default" className="bg-muted/50">
+                            <FileQuestion className="h-4 w-4" />
+                            <AlertTitle>Ready to Decode</AlertTitle>
+                            <AlertDescription>
+                            As you paste text into the box above, the extracted message will appear here.
+                            </AlertDescription>
+                        </Alert>
+                    )}
+                </CardContent>
+            </Card>
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }
