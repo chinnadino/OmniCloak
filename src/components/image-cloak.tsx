@@ -22,6 +22,7 @@ import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { steganographyReport } from "@/ai/flows/steganography-report";
 import { generateImage } from "@/ai/flows/image-generation";
+import { suggestIdealLength, type SuggestIdealLengthOutput } from "@/ai/flows/ideal-length-suggester";
 import {
   Download,
   FileQuestion,
@@ -47,6 +48,7 @@ import {
   useEffect,
 } from "react";
 import type { SteganographyReport } from "@/ai/flows/steganography-report";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "./ui/tooltip";
 
 type WorkerError = {
   message: string;
@@ -79,7 +81,8 @@ export default function ImageCloak() {
     reset: resetEncodeWorker,
   } = useEncodeWorker();
   const [isAiReporting, setIsAiReporting] = useState(false);
-  const [suggestedLength, setSuggestedLength] = useState<number | null>(null);
+  const [isAiSuggesting, setIsAiSuggesting] = useState(false);
+  const [suggestion, setSuggestion] = useState<SuggestIdealLengthOutput | null>(null);
   const [encodingReport, setEncodingReport] =
     useState<SteganographyReport | null>(null);
 
@@ -95,7 +98,7 @@ export default function ImageCloak() {
   } = useDecodeWorker();
 
   const isLoading =
-    isEncoding || isDecoding || isAiReporting || isGenerating;
+    isEncoding || isDecoding || isAiReporting || isGenerating || isAiSuggesting;
 
   const handleFileSelect = (file: File | null) => {
     if (!file) return;
@@ -119,8 +122,19 @@ export default function ImageCloak() {
       setImagePreview(dataUrl);
       const img = document.createElement("img");
       img.onload = () => {
-        const capacity = Math.floor((img.width * img.height * 3) / 8);
-        setSuggestedLength(capacity);
+        const maxCapacity = Math.floor((img.width * img.height * 3) / 8);
+        
+        setIsAiSuggesting(true);
+        suggestIdealLength({ photoDataUri: dataUrl, maxCapacity })
+          .then(setSuggestion)
+          .catch(err => {
+              console.error("AI suggestion failed:", err);
+              // Fallback to max capacity if AI fails
+              setSuggestion({ idealLength: maxCapacity, explanation: "Could not get AI suggestion." });
+          })
+          .finally(() => {
+              setIsAiSuggesting(false);
+          });
       };
       img.onerror = () => {
         toast({ variant: 'destructive', title: 'Image Error', description: 'Could not load image to calculate capacity.'})
@@ -129,19 +143,14 @@ export default function ImageCloak() {
     };
   
     if (typeof source === 'string') {
-        // It's a data URL or a remote URL
         if (source.startsWith('data:')) {
             processDataUrl(source);
             fetch(source).then(res => res.blob()).then(blob => {
               const generatedFile = new File([blob], "generated-image.png", { type: "image/png" });
               setImageFile(generatedFile);
             });
-        } else {
-             // To handle potential CORS issues with remote URLs, this part would need a proxy or server-side fetch.
-             // For simplicity, we'll assume data URLs are passed for generation.
         }
     } else {
-       // It's a File object
        const reader = new FileReader();
        reader.onload = (e) => {
          const dataUrl = e.target?.result as string;
@@ -171,7 +180,7 @@ export default function ImageCloak() {
     setMessage("");
     setPassword("");
     setDecodePassword("");
-    setSuggestedLength(null);
+    setSuggestion(null);
     setEncodingReport(null);
     if (fileInputRef.current) {
       fileInputRef.current.value = "";
@@ -280,8 +289,8 @@ export default function ImageCloak() {
     }
   }, [decodeError, toast, resetDecodeWorker]);
 
-  const messageProgress = suggestedLength
-    ? (message.length / suggestedLength) * 100
+  const messageProgress = suggestion
+    ? (message.length / suggestion.idealLength) * 100
     : 0;
 
   return (
@@ -440,11 +449,25 @@ export default function ImageCloak() {
                           : "text-muted-foreground"
                       )}
                     >
-                      {suggestedLength && (
-                          <>
-                            {message.length} / {suggestedLength} chars
-                          </>
-                        )
+                      {isAiSuggesting ? (
+                        <Skeleton className="h-4 w-24" />
+                      ) : suggestion ? (
+                          <TooltipProvider>
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                  <span className="cursor-help flex items-center gap-1 border-b border-dashed border-muted-foreground">
+                                    {message.length} / {suggestion.idealLength} chars (AI)
+                                    <Info className="h-3 w-3" />
+                                  </span>
+                              </TooltipTrigger>
+                              <TooltipContent>
+                                <p className="max-w-xs">{suggestion.explanation}</p>
+                              </TooltipContent>
+                            </Tooltip>
+                          </TooltipProvider>
+                        ) : imageFile ? (
+                           <Skeleton className="h-4 w-24" />
+                        ) : null
                       }
                     </span>
                   </div>
@@ -457,7 +480,7 @@ export default function ImageCloak() {
                     rows={4}
                   />
                 </div>
-                {suggestedLength && (
+                {suggestion && (
                   <div className="relative w-full h-1 bg-muted rounded-full overflow-hidden">
                     <div
                       className={cn(
