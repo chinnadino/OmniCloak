@@ -91,7 +91,7 @@ export default function SignupPage() {
             </div>
           </div>
           <CardTitle className="text-3xl font-bold font-headline">Create an Account</CardTitle>
-          <CardDescription>Join ImageCloak to start hiding secrets.</CardDescription>
+          <CardDescription>Join FileCloak to start hiding secrets.</CardDescription>
         </CardHeader>
         <form onSubmit={handleSignup}>
           <CardContent className="space-y-4">

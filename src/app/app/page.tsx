@@ -35,10 +35,10 @@ export default function AppPage() {
     if (selectedTool) {
       setToolName(toolMap[selectedTool].title);
     } else {
-      setToolName("ImageCloak");
+      setToolName("FileCloak");
     }
     // Cleanup function to reset tool name on component unmount
-    return () => setToolName("ImageCloak");
+    return () => setToolName("FileCloak");
   }, [selectedTool, setToolName]);
 
 
@@ -49,14 +49,14 @@ export default function AppPage() {
 
   const handleBack = () => {
     setSelectedTool(null);
-    setToolName("ImageCloak");
+    setToolName("FileCloak");
   }
 
 
   const renderSelection = () => (
      <div className="animate-fade-in-up">
       <div className="text-center mb-12">
-        <h1 className="text-4xl font-bold font-headline">Welcome to ImageCloak</h1>
+        <h1 className="text-4xl font-bold font-headline">Welcome to FileCloak</h1>
         <p className="text-lg text-muted-foreground mt-2">
           Choose a tool to secure your data.
         </p>
