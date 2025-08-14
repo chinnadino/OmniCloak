@@ -1,79 +1,63 @@
-// public/image-encode-worker.js
+/**
+ * @fileoverview Web Worker for image steganography encoding.
+ * This worker receives image data, a message, and an optional password,
+ * then embeds the message into the image's pixel data using the LSB technique.
+ */
 
-// Simple LSB Steganography using a 24-bit RGB canvas
+// Import CryptoJS for encryption if a password is provided.
 self.importScripts('https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.2.0/crypto-js.min.js');
 
-
-function textToBinary(text) {
-    return text.split('').map(char => {
+/**
+ * Converts a string to its binary representation.
+ * @param {string} str The input string.
+ * @returns {string} The binary string.
+ */
+function textToBinary(str) {
+    return str.split('').map(char => {
         return char.charCodeAt(0).toString(2).padStart(8, '0');
     }).join('');
 }
 
-function binaryToText(binary) {
-    const bytes = binary.match(/.{1,8}/g) || [];
-    return bytes.map(byte => String.fromCharCode(parseInt(byte, 2))).join('');
-}
-
-
-self.onmessage = function(e) {
-    const { imageDataUrl, message, password } = e.data;
-
+self.onmessage = function (e) {
     try {
-        const finalMessage = password 
-            ? CryptoJS.AES.encrypt(message, password).toString() 
-            : message;
+        let { imageData, message, password } = e.data;
 
-        // Add message length prefix with a delimiter
-        const
-        const messageToEncode = `${finalMessage.length}//${finalMessage}`;
-        const binaryMessage = textToBinary(messageToEncode);
+        // 1. Add a length prefix and delimiter to the message to know when to stop decoding.
+        const fullMessage = `${message.length}//${message}`;
 
-        const img = new Image();
-        img.onload = () => {
-            const canvas = new OffscreenCanvas(img.width, img.height);
-            const ctx = canvas.getContext('2d');
-            if (!ctx) {
-                self.postMessage({ error: "Could not get canvas context" });
-                return;
+        // 2. Encrypt the message if a password is provided.
+        const messageToHide = password 
+            ? CryptoJS.AES.encrypt(fullMessage, password).toString() 
+            : fullMessage;
+        
+        // 3. Add a null-terminator to the message to hide.
+        const binaryMessage = textToBinary(messageToHide) + "00000000";
+
+        const data = imageData.data;
+        const messageLength = binaryMessage.length;
+        
+        // Check if the message is too long for the image.
+        if (messageLength > data.length) {
+            postMessage({ error: "Message too long for this image." });
+            return;
+        }
+
+        // 4. Embed the binary message into the image's LSBs.
+        for (let i = 0, j = 0; i < data.length && j < messageLength; i++) {
+            // Process only RGB channels, skip alpha channel.
+            if ((i + 1) % 4 !== 0) {
+                // Clear the least significant bit
+                data[i] &= ~1;
+                // Set the least significant bit to the message bit
+                data[i] |= parseInt(binaryMessage[j], 2);
+                j++;
             }
-            ctx.drawImage(img, 0, 0);
-            const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-            const pixels = imageData.data;
+        }
+        
+        // 5. Post the modified image data back to the main thread.
+        postMessage({ encodedImageData: imageData }, [imageData.data.buffer]);
 
-            if (binaryMessage.length > pixels.length / 4 * 3) {
-                self.postMessage({ error: 'Message is too long for this image.' });
-                return;
-            }
-
-            let messageIndex = 0;
-            for (let i = 0; i < pixels.length && messageIndex < binaryMessage.length; i += 4) {
-                for (let j = 0; j < 3; j++) { // R, G, B channels
-                    if (messageIndex < binaryMessage.length) {
-                        pixels[i + j] = (pixels[i + j] & 0xFE) | parseInt(binaryMessage[messageIndex], 2);
-                        messageIndex++;
-                    }
-                }
-            }
-
-            ctx.putImageData(imageData, 0, 0);
-            
-            canvas.convertToBlob({ type: 'image/png' }).then(blob => {
-                 self.postMessage({ encodedBlob: blob });
-            }).catch(err => {
-                self.postMessage({ error: `Failed to create blob: ${err.message}` });
-            });
-
-        };
-
-        img.onerror = () => {
-            self.postMessage({ error: "Failed to load image." });
-        };
-
-        img.src = imageDataUrl;
-
-    } catch (error) {
-        console.error("Encoding error:", error);
-        self.postMessage({ error: error.message || 'An unknown encoding error occurred.' });
+    } catch (err) {
+         postMessage({ error: err.message || "An unknown worker error occurred." });
     }
 };
