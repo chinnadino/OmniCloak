@@ -19,6 +19,7 @@ type Tool = "image" | "video" | "audio" | "document" | "cryptor" | "text" | "mul
 type ToolInfo = {
     title: string;
     component: React.ReactNode;
+    summary: string;
 }
 
 export default function AppPage() {
@@ -26,13 +27,41 @@ export default function AppPage() {
   const { setToolName } = useUIState();
 
   const toolMap: Record<Tool, ToolInfo> = {
-    image: { title: "Image Cloak", component: <ImageCloak /> },
-    text: { title: "AI Text Cloak", component: <TextCloak /> },
-    video: { title: "Video Cloak", component: <FileCloak fileType="video" /> },
-    audio: { title: "Audio Cloak", component: <FileCloak fileType="audio" /> },
-    document: { title: "Document Cloak", component: <FileCloak fileType="document" /> },
-    cryptor: { title: "File Cryptor", component: <FileCryptor /> },
-    multimodal: { title: "Multimodal Cloak", component: <MultimodalCloak /> },
+    image: { 
+      title: "Image Cloak", 
+      component: <ImageCloak />,
+      summary: "Embeds a secret message within an image's pixel data. The output is a new PNG file."
+    },
+    text: { 
+      title: "AI Text Cloak", 
+      component: <TextCloak />,
+      summary: "Hides your message invisibly in AI-generated text using zero-width characters."
+    },
+    video: { 
+      title: "Video Cloak", 
+      component: <FileCloak fileType="video" />,
+      summary: "Appends your encrypted message to the end of a video file."
+    },
+    audio: { 
+      title: "Audio Cloak", 
+      component: <FileCloak fileType="audio" />,
+      summary: "Appends your encrypted message to the end of an audio file."
+    },
+    document: { 
+      title: "Document Cloak", 
+      component: <FileCloak fileType="document" />,
+      summary: "Appends your encrypted message to the end of a document like a PDF."
+    },
+    cryptor: { 
+      title: "File Cryptor", 
+      component: <FileCryptor />,
+      summary: "A standard encryption tool. Encrypts any file with a password to make it unreadable."
+    },
+    multimodal: { 
+      title: "Multimodal Cloak", 
+      component: <MultimodalCloak />,
+      summary: "Splits a message across an image, video, and audio file for maximum security."
+    },
   };
 
   useEffect(() => {
@@ -121,6 +150,7 @@ export default function AppPage() {
 
   const renderTool = () => {
     if (!selectedTool) return null;
+    const tool = toolMap[selectedTool];
 
     return (
         <div className="animate-fade-in">
@@ -128,9 +158,12 @@ export default function AppPage() {
                 <Button variant="outline" size="icon" onClick={handleBack}>
                     <ArrowLeft />
                 </Button>
-                <h1 className="text-3xl font-bold font-headline">{toolMap[selectedTool].title}</h1>
+                <div>
+                  <h1 className="text-3xl font-bold font-headline">{tool.title}</h1>
+                  <p className="text-muted-foreground">{tool.summary}</p>
+                </div>
             </div>
-            {toolMap[selectedTool].component}
+            {tool.component}
         </div>
     )
   }
