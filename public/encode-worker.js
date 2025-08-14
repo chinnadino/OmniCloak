@@ -1,197 +1,140 @@
 // public/encode-worker.js
 
-// IMPORTANT: This worker is NOT processed by Webpack or any bundler.
-// It runs directly in the browser and has no access to `import` or `require`.
-// All dependencies must be loaded using `importScripts`.
-
-importScripts("https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.2.0/crypto-js.min.js");
-
 const SECRET_HEADER = "//SECRET_MESSAGE_BEGIN//";
-const AES_KEY_SIZE = 256 / 32; // 256-bit key
-const AES_IV_SIZE = 128 / 32;  // 128-bit IV
-const PBKDF2_ITERATIONS = 10000;
 
-// --- Helper Functions ---
+// Simple XOR encryption
+const xorEncrypt = (data, key) => {
+  const keyBytes = new TextEncoder().encode(key);
+  const dataBytes =
+    typeof data === "string" ? new TextEncoder().encode(data) : data;
+  const encryptedBytes = new Uint8Array(dataBytes.length);
 
-function getEncryptionKey(password, salt) {
-    return CryptoJS.PBKDF2(password, salt, {
-        keySize: AES_KEY_SIZE,
-        iterations: PBKDF2_ITERATIONS,
-    });
-}
+  for (let i = 0; i < dataBytes.length; i++) {
+    encryptedBytes[i] = dataBytes[i] ^ keyBytes[i % keyBytes.length];
+  }
+  return encryptedBytes;
+};
 
-function textToArrayBuffer(str) {
-    const buf = new ArrayBuffer(str.length * 2); // 2 bytes for each char
-    const bufView = new Uint16Array(buf);
-    for (let i = 0, strLen = str.length; i < strLen; i++) {
-        bufView[i] = str.charCodeAt(i);
+// --- Steganography Functions (for images) ---
+const encodeMessageInImage = async ({ imageDataUrl, message, password }) => {
+  try {
+    const response = await fetch(imageDataUrl);
+    const blob = await response.blob();
+    const imageBitmap = await createImageBitmap(blob);
+
+    const { width, height } = imageBitmap;
+    const canvas = new OffscreenCanvas(width, height);
+    const ctx = canvas.getContext("2d");
+
+    if (!ctx) {
+      throw new Error("Failed to get OffscreenCanvas context");
     }
-    return buf;
-}
 
-function arrayBufferToText(buffer) {
-    return String.fromCharCode.apply(null, new Uint16Array(buffer));
-}
+    ctx.drawImage(imageBitmap, 0, 0);
+    const imageData = ctx.getImageData(0, 0, width, height);
+    const { data } = imageData; // data is a Uint8ClampedArray
 
+    let finalMessage = message;
+    if (password) {
+      const encrypted = xorEncrypt(message, password);
+      // Convert encrypted bytes to a string representation to handle all byte values
+      finalMessage = Array.from(encrypted, (byte) =>
+        String.fromCharCode(byte)
+      ).join("");
+    }
 
-// --- Main Logic ---
+    // Add a delimiter to mark the end of the message
+    finalMessage += "\0";
 
-self.onmessage = (event) => {
+    if (finalMessage.length * 8 > data.length) {
+      throw new Error("Message is too long for this image.");
+    }
+
+    // Embed the message
+    for (let i = 0; i < finalMessage.length; i++) {
+      const charCode = finalMessage.charCodeAt(i);
+      for (let j = 0; j < 8; j++) {
+        const bit = (charCode >> j) & 1;
+        const dataIndex = (i * 8 + j) * 4 + 3; // Modify the alpha channel
+        data[dataIndex] = (data[dataIndex] & 0xfe) | bit;
+      }
+    }
+
+    ctx.putImageData(imageData, 0, 0);
+
+    const encodedBlob = await canvas.convertToBlob({ type: "image/png" });
+    self.postMessage({ encodedBlob });
+  } catch (e) {
+    self.postMessage({ error: e.message || "An unknown error occurred during image encoding." });
+  }
+};
+
+// --- File Cloaking Functions (for any file type) ---
+const cloakMessageInFile = ({ fileBuffer, message, password }) => {
+  try {
+    const fileBytes = new Uint8Array(fileBuffer);
+    let messageBytes;
+    
+    if (password) {
+        messageBytes = xorEncrypt(message, password);
+    } else {
+        messageBytes = new TextEncoder().encode(message);
+    }
+    
+    const headerBytes = new TextEncoder().encode(SECRET_HEADER);
+    
+    const combinedBytes = new Uint8Array(
+      fileBytes.length + headerBytes.length + messageBytes.length
+    );
+
+    combinedBytes.set(fileBytes, 0);
+    combinedBytes.set(headerBytes, fileBytes.length);
+    combinedBytes.set(messageBytes, fileBytes.length + headerBytes.length);
+
+    const encodedBlob = new Blob([combinedBytes]);
+    self.postMessage({ encodedBlob });
+  } catch (e) {
+    self.postMessage({ error: e.message || "An unknown error occurred during file cloaking." });
+  }
+};
+
+// --- File Encryption Functions (for FileCryptor) ---
+const encryptEntireFile = ({ fileBuffer, password }) => {
+    if (!password) {
+        return self.postMessage({ error: "A password is required for file encryption." });
+    }
     try {
-        const {
-            imageDataUrl,
-            message,
-            password,
-            fileBuffer
-        } = event.data;
-
-        if (imageDataUrl) {
-            // SCENARIO 1: Image Steganography (for Image Cloak)
-            handleImageSteganography(imageDataUrl, message, password);
-        } else if (fileBuffer && message === null) {
-            // SCENARIO 2: Full File Encryption (for File Cryptor)
-            handleFullFileEncryption(fileBuffer, password);
-        } else if (fileBuffer && message) {
-            // SCENARIO 3: File Cloaking / Appending Message (for File Cloak, Multimodal)
-            handleFileCloaking(fileBuffer, message, password);
-        } else {
-            throw new Error("Invalid worker payload. Must provide imageDataUrl or fileBuffer.");
-        }
+        const encryptedBytes = xorEncrypt(new Uint8Array(fileBuffer), password);
+        const encodedBlob = new Blob([encryptedBytes]);
+        self.postMessage({ encodedBlob });
     } catch (e) {
-        self.postMessage({
-            error: e.message
-        });
+        self.postMessage({ error: e.message || "An unknown error occurred during file encryption."});
     }
 };
 
-// --- Handlers for each scenario ---
+self.onmessage = (event) => {
+  const { imageDataUrl, fileBuffer, message, password } = event.data;
 
-/**
- * SCENARIO 1: Hides a message in an image's pixel data.
- */
-function handleImageSteganography(imageDataUrl, message, password) {
-    const canvas = new OffscreenCanvas(1, 1);
-    const ctx = canvas.getContext('2d');
-    if (!ctx) {
-        throw new Error("Could not create OffscreenCanvas context.");
+  if (imageDataUrl) {
+    // SCENARIO 1: Image Steganography (Image Cloak, Multimodal Cloak)
+    if (!message) {
+      return self.postMessage({ error: "A message is required for steganography." });
     }
-
-    const img = new Image();
-    img.onload = () => {
-        canvas.width = img.width;
-        canvas.height = img.height;
-        ctx.drawImage(img, 0, 0);
-        const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-        const {
-            data
-        } = imageData;
-
-        let finalMessage = message;
-        if (password) {
-            const salt = CryptoJS.lib.WordArray.random(128 / 8);
-            const key = getEncryptionKey(password, salt);
-            const iv = CryptoJS.lib.WordArray.random(128 / 8);
-            const encrypted = CryptoJS.AES.encrypt(message, key, { iv });
-            finalMessage = "enc::" + salt.toString() + "::" + iv.toString() + "::" + encrypted.toString();
-        }
-
-        const binaryMessage = toBinary(finalMessage);
-        const requiredPixels = Math.ceil((binaryMessage.length + 32) / 3);
-
-        if (requiredPixels > data.length / 4) {
-            throw new Error(`Message is too long for this image. Max length: ${Math.floor((data.length / 4) * 3 / 8)} bytes.`);
-        }
-
-        const binaryLength = binaryMessage.length.toString(2).padStart(32, '0');
-        const dataToHide = binaryLength + binaryMessage;
-
-        let dataIndex = 0;
-        for (let i = 0; i < dataToHide.length; i++) {
-            // Skip the alpha channel
-            if ((dataIndex + 1) % 4 === 0) {
-                dataIndex++;
-            }
-            // Modify the LSB
-            data[dataIndex] = (data[dataIndex] & 0xFE) | parseInt(dataToHide[i], 2);
-            dataIndex++;
-        }
-
-        ctx.putImageData(imageData, 0, 0);
-        canvas.convertToBlob({
-            type: 'image/png'
-        }).then(blob => {
-            self.postMessage({
-                encodedBlob: blob
-            });
-        });
-    };
-    img.onerror = () => {
-        throw new Error("Failed to load image for encoding.");
-    };
-    img.src = imageDataUrl;
-}
-
-/**
- * SCENARIO 2: Encrypts an entire file.
- */
-function handleFullFileEncryption(fileBuffer, password) {
-    if (!password) {
-        throw new Error("A password is required for full file encryption.");
+    encodeMessageInImage({ imageDataUrl, message, password });
+  } else if (fileBuffer) {
+    if (message === null) {
+      // SCENARIO 2: Full File Encryption (File Cryptor)
+      encryptEntireFile({ fileBuffer, password });
+    } else {
+      // SCENARIO 3: Append Message to File (File Cloak, Multimodal Cloak)
+      if (!message) {
+         return self.postMessage({ error: "A message is required to cloak in a file." });
+      }
+      cloakMessageInFile({ fileBuffer, message, password });
     }
-
-    const wordArray = CryptoJS.lib.WordArray.create(fileBuffer);
-    const salt = CryptoJS.lib.WordArray.random(128 / 8);
-    const key = getEncryptionKey(password, salt);
-    const iv = CryptoJS.lib.WordArray.random(128 / 8);
-
-    const encrypted = CryptoJS.AES.encrypt(wordArray, key, { iv });
-
-    const saltHex = CryptoJS.enc.Hex.stringify(salt);
-    const ivHex = CryptoJS.enc.Hex.stringify(iv);
-    const encryptedHex = CryptoJS.enc.Base64.stringify(encrypted.ciphertext);
-
-    const combined = saltHex + ivHex + encryptedHex;
-    const combinedBuffer = textToArrayBuffer(combined);
-
+  } else {
     self.postMessage({
-        encodedBlob: new Blob([combinedBuffer])
+      error: "No image data or file buffer provided.",
     });
-}
-
-/**
- * SCENARIO 3: Appends a secret message to the end of a file.
- */
-function handleFileCloaking(fileBuffer, message, password) {
-    let messageToAppend = message;
-    if (password) {
-        const salt = CryptoJS.lib.WordArray.random(128 / 8);
-        const key = getEncryptionKey(password, salt);
-        const iv = CryptoJS.lib.WordArray.random(128 / 8);
-        const encrypted = CryptoJS.AES.encrypt(message, key, { iv });
-        messageToAppend = "enc::" + salt.toString() + "::" + iv.toString() + "::" + encrypted.toString();
-    }
-    
-    const headerBuffer = textToArrayBuffer(SECRET_HEADER);
-    const messageBuffer = textToArrayBuffer(messageToAppend);
-    const originalFileBlob = new Blob([fileBuffer]);
-    
-    const finalBlob = new Blob([originalFileBlob, headerBuffer, messageBuffer]);
-    
-    self.postMessage({
-        encodedBlob: finalBlob
-    });
-}
-
-
-// Helper for image steganography
-function toBinary(string) {
-    const codeUnits = new Uint16Array(string.length);
-    for (let i = 0; i < codeUnits.length; i++) {
-        codeUnits[i] = string.charCodeAt(i);
-    }
-    let binary = '';
-    for (let i = 0; i < codeUnits.length; i++) {
-        binary += codeUnits[i].toString(2).padStart(16, '0');
-    }
-    return binary;
-}
+  }
+};

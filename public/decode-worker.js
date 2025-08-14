@@ -1,203 +1,188 @@
 // public/decode-worker.js
 
-// IMPORTANT: This worker is NOT processed by Webpack or any bundler.
-// It runs directly in the browser and has no access to `import` or `require`.
-// All dependencies must be loaded using `importScripts`.
-
-importScripts("https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.2.0/crypto-js.min.js");
-
 const SECRET_HEADER = "//SECRET_MESSAGE_BEGIN//";
-const AES_KEY_SIZE = 256 / 32; // 256-bit key
-const PBKDF2_ITERATIONS = 10000;
 
+// Simple XOR decryption (it's the same as encryption)
+const xorDecrypt = (data, key) => {
+  const keyBytes = new TextEncoder().encode(key);
+  const dataBytes = new Uint8Array(data);
+  const decryptedBytes = new Uint8Array(dataBytes.length);
 
-// --- Helper Functions ---
-
-function getEncryptionKey(password, salt) {
-    return CryptoJS.PBKDF2(password, salt, {
-        keySize: AES_KEY_SIZE,
-        iterations: PBKDF2_ITERATIONS,
-    });
-}
-
-function textToArrayBuffer(str) {
-    const buf = new ArrayBuffer(str.length * 2); // 2 bytes for each char
-    const bufView = new Uint16Array(buf);
-    for (let i = 0, strLen = str.length; i < strLen; i++) {
-        bufView[i] = str.charCodeAt(i);
-    }
-    return buf;
-}
-
-function arrayBufferToText(buffer) {
-    return String.fromCharCode.apply(null, new Uint16Array(buffer));
-}
-
-
-// --- Main Logic ---
-
-self.onmessage = async (event) => {
-    try {
-        const {
-            imageDataUrl,
-            password,
-            fileBuffer
-        } = event.data;
-
-        if (imageDataUrl) {
-            // SCENARIO 1: Image Steganography (for Image Cloak)
-            handleImageSteganography(imageDataUrl, password);
-        } else if (fileBuffer) {
-            // SCENARIO 2 & 3: Full File Decryption OR File Cloaking
-            await handleFileProcessing(fileBuffer, password);
-        } else {
-            throw new Error("Invalid worker payload. Must provide imageDataUrl or fileBuffer.");
-        }
-    } catch (e) {
-        self.postMessage({
-            error: e.message
-        });
-    }
+  for (let i = 0; i < dataBytes.length; i++) {
+    decryptedBytes[i] = dataBytes[i] ^ keyBytes[i % keyBytes.length];
+  }
+  return decryptedBytes;
 };
 
-// --- Handlers for each scenario ---
-
-/**
- * SCENARIO 1: Extracts a message from an image's pixel data.
- */
-function handleImageSteganography(imageDataUrl, password) {
-    const canvas = new OffscreenCanvas(1, 1);
-    const ctx = canvas.getContext('2d');
-    if (!ctx) {
-        throw new Error("Could not create OffscreenCanvas context.");
-    }
-    const img = new Image();
-    img.onload = () => {
-        canvas.width = img.width;
-        canvas.height = img.height;
-        ctx.drawImage(img, 0, 0);
-        const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-        const { data } = imageData;
-
-        let binaryMessage = '';
-        // First, read 32 bits to get the message length
-        for (let i = 0; i < 32 * 3; i++) {
-            if ((i + 1) % 4 === 0) continue;
-            binaryMessage += data[i] & 1;
-        }
-        const messageLength = parseInt(binaryMessage, 2);
-
-        if (isNaN(messageLength) || messageLength <= 0 || messageLength > data.length * 4) {
-             throw new Error("No valid message found or data is corrupted.");
-        }
-
-        binaryMessage = '';
-        let dataIndex = 32 * 3;
-        for (let i = 0; i < messageLength; i++) {
-            if ((dataIndex + 1) % 4 === 0) {
-                dataIndex++;
-            }
-            binaryMessage += data[dataIndex] & 1;
-            dataIndex++;
-        }
-        
-        let message = '';
-        for (let i = 0; i < binaryMessage.length; i += 16) {
-            const charCode = parseInt(binaryMessage.substring(i, i + 16), 2);
-            message += String.fromCharCode(charCode);
-        }
-
-        let finalMessage = message;
-        if (message.startsWith("enc::")) {
-            if (!password) {
-                throw new Error("This message is encrypted. A password is required for decoding.");
-            }
-            try {
-                const parts = message.split('::');
-                const salt = CryptoJS.enc.Hex.parse(parts[1]);
-                const iv = CryptoJS.enc.Hex.parse(parts[2]);
-                const encryptedText = parts[3];
-                const key = getEncryptionKey(password, salt);
-                const decrypted = CryptoJS.AES.decrypt(encryptedText, key, { iv });
-                finalMessage = decrypted.toString(CryptoJS.enc.Utf8);
-                if (!finalMessage) {
-                    throw new Error("Decryption failed. Check your password.");
-                }
-            } catch (e) {
-                 throw new Error("Decryption failed. Check your password.");
-            }
-        }
-        
-        self.postMessage({ message: finalMessage });
-    };
-    img.onerror = () => {
-        throw new Error("Failed to load image for decoding.");
-    };
-    img.src = imageDataUrl;
-}
-
-/**
- * SCENARIO 2 & 3: Handles both full file decryption and extracting appended messages.
- */
-async function handleFileProcessing(fileBuffer, password) {
-    const textContent = arrayBufferToText(fileBuffer);
-
-    const headerIndex = textContent.lastIndexOf(SECRET_HEADER);
+// --- Steganography Functions (for images) ---
+const decodeMessageFromImage = async ({ imageDataUrl, password }) => {
+  try {
+    const response = await fetch(imageDataUrl);
+    const blob = await response.blob();
+    const imageBitmap = await createImageBitmap(blob);
     
-    if (headerIndex !== -1) {
-        // SCENARIO 3: Appended Message Found (File Cloak / Multimodal)
-        const message = textContent.substring(headerIndex + SECRET_HEADER.length);
+    const { width, height } = imageBitmap;
+    const canvas = new OffscreenCanvas(width, height);
+    const ctx = canvas.getContext("2d");
+    if (!ctx) {
+      throw new Error("Failed to get OffscreenCanvas context");
+    }
 
-        if (message.startsWith("enc::")) {
-            if (!password) {
-                throw new Error("This message is encrypted. A password is required for decoding.");
-            }
-            try {
-                const parts = message.split('::');
-                const salt = CryptoJS.enc.Hex.parse(parts[1]);
-                const iv = CryptoJS.enc.Hex.parse(parts[2]);
-                const encryptedText = parts[3];
-                const key = getEncryptionKey(password, salt);
-                const decrypted = CryptoJS.AES.decrypt(encryptedText, key, { iv });
-                const finalMessage = decrypted.toString(CryptoJS.enc.Utf8);
-                 if (!finalMessage) {
-                    throw new Error("Decryption failed. Check your password.");
-                }
-                self.postMessage({ message: finalMessage });
-            } catch (e) {
-                throw new Error("Decryption failed. Check your password.");
-            }
-        } else {
-            // Not encrypted
-            self.postMessage({ message });
+    ctx.drawImage(imageBitmap, 0, 0);
+    const imageData = ctx.getImageData(0, 0, width, height);
+    const { data } = imageData;
+
+    let charCodes = [];
+    let finished = false;
+
+    for (let i = 0; !finished; i++) {
+      let charCode = 0;
+      for (let j = 0; j < 8; j++) {
+        const dataIndex = (i * 8 + j) * 4 + 3; // Get from alpha channel
+        if (dataIndex >= data.length) {
+            finished = true;
+            break;
         }
-    } else {
-        // SCENARIO 2: No Header, assume Full File Encryption (File Cryptor)
-        if (!password) {
-            throw new Error("This appears to be an encrypted file, but no password was provided.");
+        const bit = data[dataIndex] & 1;
+        charCode |= bit << j;
+      }
+
+      if (charCode === 0) {
+        finished = true;
+      } else {
+        charCodes.push(charCode);
+      }
+    }
+    
+    let message = charCodes.map(code => String.fromCharCode(code)).join('');
+
+    if (password) {
+        // The message was stored as a string of byte values, convert it back
+        const encryptedBytes = new Uint8Array(message.length);
+        for(let i=0; i < message.length; i++) {
+            encryptedBytes[i] = message.charCodeAt(i);
         }
         
         try {
-            const hexContent = CryptoJS.enc.Utf16.parse(textContent);
-            const hexString = CryptoJS.enc.Hex.stringify(hexContent);
-
-            const salt = CryptoJS.enc.Hex.parse(hexString.substring(0, 32));
-            const iv = CryptoJS.enc.Hex.parse(hexString.substring(32, 64));
-            const encrypted = CryptoJS.enc.Base64.parse(arrayBufferToText(textToArrayBuffer(textContent.substring(48))));
-
-            const key = getEncryptionKey(password, salt);
-            const decrypted = CryptoJS.AES.decrypt({ ciphertext: encrypted }, key, { iv });
-
-            const decryptedArrayBuffer = CryptoJS.lib.WordArray.create(decrypted.words, decrypted.sigBytes).toArrayBuffer();
-
-            if (decryptedArrayBuffer.byteLength === 0) {
-                 throw new Error(); // Trigger catch block
-            }
-
-            self.postMessage({ decryptedBlob: new Blob([decryptedArrayBuffer]) }, [decryptedArrayBuffer]);
-
-        } catch (e) {
-            throw new Error("Decryption failed. Please check your password and ensure the file is a valid encrypted file.");
+            const decryptedBytes = xorDecrypt(encryptedBytes, password);
+            message = new TextDecoder().decode(decryptedBytes);
+        } catch(e) {
+            throw new Error("Decryption failed. Check your password.");
         }
     }
-}
+    
+    self.postMessage({ message });
+
+  } catch (e) {
+    self.postMessage({ error: e.message || "An unknown error occurred during image decoding."});
+  }
+};
+
+
+// --- File Cloaking Functions (for any file type) ---
+const uncloakMessageFromFile = ({ fileBuffer, password }) => {
+  try {
+    const fileBytes = new Uint8Array(fileBuffer);
+    const headerBytes = new TextEncoder().encode(SECRET_HEADER);
+    let messageStartIndex = -1;
+
+    // Naive search for the header
+    for (let i = 0; i <= fileBytes.length - headerBytes.length; i++) {
+        let found = true;
+        for (let j = 0; j < headerBytes.length; j++) {
+            if (fileBytes[i + j] !== headerBytes[j]) {
+                found = false;
+                break;
+            }
+        }
+        if (found) {
+            messageStartIndex = i + headerBytes.length;
+            break;
+        }
+    }
+
+    if (messageStartIndex === -1) {
+      throw new Error("No secret message found.");
+    }
+    
+    let messageBytes = fileBytes.slice(messageStartIndex);
+    let message;
+
+    if (password) {
+        try {
+            const decryptedBytes = xorDecrypt(messageBytes, password);
+            message = new TextDecoder().decode(decryptedBytes);
+        } catch(e) {
+            throw new Error("Decryption failed. Please check your password.");
+        }
+    } else {
+        try {
+            message = new TextDecoder("utf-8", { fatal: true }).decode(messageBytes);
+        } catch(e) {
+             throw new Error("The hidden message in this file is encrypted, but no password was provided.");
+        }
+    }
+    
+    self.postMessage({ message });
+
+  } catch (e) {
+    self.postMessage({ error: e.message || "An unknown error occurred during file uncloaking." });
+  }
+};
+
+
+// --- File Decryption Functions (for FileCryptor) ---
+const decryptEntireFile = ({ fileBuffer, password }) => {
+    if (!password) {
+        return self.postMessage({ error: "A password is required to decrypt this file." });
+    }
+    try {
+        const decryptedBytes = xorDecrypt(new Uint8Array(fileBuffer), password);
+        // We can't know the original file type, so we return a generic blob
+        const decryptedBlob = new Blob([decryptedBytes]);
+        self.postMessage({ decryptedBlob });
+    } catch(e) {
+        self.postMessage({ error: "Decryption failed. Check your password."});
+    }
+};
+
+
+self.onmessage = (event) => {
+  const { imageDataUrl, fileBuffer, password } = event.data;
+
+  if (imageDataUrl) {
+    // SCENARIO 1: Decode from Image (Image Cloak, Multimodal Cloak)
+    decodeMessageFromImage({ imageDataUrl, password });
+  } else if (fileBuffer) {
+    // To distinguish between a cloaked file and a fully encrypted file,
+    // we search for the header. If it's not there, we assume full encryption.
+    const fileBytes = new Uint8Array(fileBuffer);
+    const headerBytes = new TextEncoder().encode(SECRET_HEADER);
+    let foundHeader = false;
+    for (let i = 0; i <= fileBytes.length - headerBytes.length; i++) {
+        let found = true;
+        for (let j = 0; j < headerBytes.length; j++) {
+            if (fileBytes[i + j] !== headerBytes[j]) {
+                found = false;
+                break;
+            }
+        }
+        if (found) {
+            foundHeader = true;
+            break;
+        }
+    }
+
+    if (foundHeader) {
+        // SCENARIO 2: Extract appended message (File Cloak, Multimodal Cloak)
+        uncloakMessageFromFile({ fileBuffer, password });
+    } else {
+        // SCENARIO 3: Decrypt entire file (File Cryptor)
+        decryptEntireFile({ fileBuffer, password });
+    }
+  } else {
+    self.postMessage({
+      error: "No image data or file buffer provided for decoding.",
+    });
+  }
+};
