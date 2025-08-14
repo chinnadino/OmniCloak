@@ -38,6 +38,16 @@ function AppHeader() {
     router.push('/');
   };
 
+  const getAvatarFallback = () => {
+    if (user?.displayName) {
+        return user.displayName.charAt(0).toUpperCase();
+    }
+    if (user?.email) {
+        return user.email.charAt(0).toUpperCase();
+    }
+    return 'U';
+  }
+
   const renderAvatarContent = () => {
     if (loading) {
        return <Skeleton className="h-8 w-8 rounded-full" />;
@@ -45,7 +55,7 @@ function AppHeader() {
     if (user) {
       return (
          <Avatar>
-            <AvatarFallback>{user?.displayName?.charAt(0) || 'U'}</AvatarFallback>
+            <AvatarFallback>{getAvatarFallback()}</AvatarFallback>
           </Avatar>
       );
     }

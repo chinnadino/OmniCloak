@@ -177,12 +177,30 @@ export default function MultimodalCloak() {
         videoFile.arrayBuffer(),
       ]);
       
+      const img = document.createElement('img');
+      img.src = imagePreview;
+      await new Promise(resolve => img.onload = resolve);
+      const canvas = document.createElement('canvas');
+      canvas.width = img.width;
+      canvas.height = img.height;
+      const ctx = canvas.getContext('2d');
+      ctx!.drawImage(img, 0, 0);
+      const imageData = ctx!.getImageData(0, 0, img.width, img.height);
+
+
       setEncodeStatus("Step 1/4: Cloaking image file...");
-      const { encodedBlob: imageBlob } = await runWorker('/image-encode-worker.js', {
-          imageDataUrl: imagePreview,
+      const { encodedImageData } = await runWorker('/image-encode-worker.js', {
+          imageData: imageData,
           message: part1,
           password: encodePassword,
-      });
+      }, [imageData.data.buffer]);
+
+      const imageCanvas = document.createElement('canvas');
+      imageCanvas.width = encodedImageData.width;
+      imageCanvas.height = encodedImageData.height;
+      imageCanvas.getContext('2d')!.putImageData(encodedImageData, 0, 0);
+      const imageBlob = await new Promise<Blob | null>(resolve => imageCanvas.toBlob(resolve, 'image/png'));
+
 
       setEncodeStatus("Step 2/4: Cloaking audio file...");
       const { encodedBlob: audioBlob } = await runWorker('/audio-encode-worker.js', {
@@ -204,7 +222,7 @@ export default function MultimodalCloak() {
       const safeAudioName = audioFile.name.replace(/[^a-zA-Z0-9._-]/g, '_');
       const safeVideoName = videoFile.name.replace(/[^a-zA-Z0-9._-]/g, '_');
       
-      zip.file(`cloaked_1_${safeImageName}.png`, imageBlob);
+      zip.file(`cloaked_1_${safeImageName}.png`, imageBlob!);
       zip.file(`cloaked_2_${safeAudioName}`, audioBlob);
       zip.file(`cloaked_3_${safeVideoName}`, videoBlob);
 
@@ -254,8 +272,15 @@ export default function MultimodalCloak() {
         }
 
         // Decode image
-        const imageDataUrl = await imageFileInZip.async('base64').then(b64 => `data:image/png;base64,${b64}`);
-        const { message: msg1 } = await runWorker('/image-decode-worker.js', { imageDataUrl, password: decodePassword });
+        const imageBlob = await imageFileInZip.async('blob');
+        const imageBitmap = await createImageBitmap(imageBlob);
+        const canvas = document.createElement('canvas');
+        canvas.width = imageBitmap.width;
+        canvas.height = imageBitmap.height;
+        const ctx = canvas.getContext('2d');
+        ctx!.drawImage(imageBitmap, 0, 0);
+        const imageData = ctx!.getImageData(0, 0, imageBitmap.width, imageBitmap.height);
+        const { message: msg1 } = await runWorker('/image-decode-worker.js', { imageData, password: decodePassword }, [imageData.data.buffer]);
 
         // Decode audio
         const audioBuffer = await audioFileInZip.async('arraybuffer');
@@ -270,9 +295,10 @@ export default function MultimodalCloak() {
 
     } catch (err: any) {
         let description = "An unexpected error occurred during decoding. Please check the ZIP file and password.";
-        if (err.message.includes('decryption failed') || err.message.includes('password was provided')) {
-            description = "Decoding failed. Please check your password.";
-        } else if (err.message.includes('missing one or more')) {
+        const errorMessage = err.message || "";
+        if (errorMessage.includes('decryption failed') || errorMessage.includes('Incorrect password')) {
+            description = "Decoding failed. The password may be incorrect.";
+        } else if (errorMessage.includes('missing one or more')) {
             description = "The ZIP file is missing one or more required cloaked files and cannot be decoded."
         }
         toast({
@@ -563,7 +589,7 @@ export default function MultimodalCloak() {
                             <FileQuestion className="h-4 w-4" />
                             <AlertTitle>Ready to Decode</AlertTitle>
                             <AlertDescription>
-                            Upload a `.zip` file and enter the password. The result will appear here.
+                             Upload a `.zip` file and enter the password. The result will appear here.
                             </AlertDescription>
                         </Alert>
                     )}
