@@ -21,13 +21,13 @@ const CoverStoryStyleSchema = z.enum([
 export type CoverStoryStyle = z.infer<typeof CoverStoryStyleSchema>;
 
 const TextCloakInputSchema = z.object({
-  secretMessage: z.string().describe('The secret message to hide.'),
+  secretMessage: z.string().describe('A placeholder, the AI will just generate text in the chosen style.'),
   coverStory: CoverStoryStyleSchema.describe('The style of the cover text to generate.'),
 });
 export type TextCloakInput = z.infer<typeof TextCloakInputSchema>;
 
 const TextCloakOutputSchema = z.object({
-  cloakedText: z.string().describe('The generated text containing the hidden message.'),
+  cloakedText: z.string().describe('The generated text to be used as a cover.'),
 });
 export type TextCloakOutput = z.infer<typeof TextCloakOutputSchema>;
 
@@ -36,23 +36,16 @@ const textCloakPrompt = ai.definePrompt({
   name: 'textCloakPrompt',
   input: {schema: TextCloakInputSchema},
   output: {schema: TextCloakOutputSchema},
-  prompt: `You are an expert in steganography. Your task is to hide a secret message within a cover text.
-The hiding method is simple: the first letter of each word in the generated text must spell out the secret message.
+  prompt: `You are a creative writer. Your task is to generate a short, natural-sounding piece of text based on a requested style.
+This text will be used as a "cover story" for a secret message.
 
 RULES:
 1.  The generated text must perfectly match the requested style: {{coverStory}}.
-2.  The first letter of EVERY word in the output must correspond to a letter in the secret message, in order.
-3.  The secret message provided is a continuous string of letters, with no spaces.
-4.  The generated text must appear natural and unsuspicious for the chosen style.
-5.  Do NOT include any titles, headers, or explanations. Only output the final cloaked text.
+2.  The text should be a reasonable length, about 30-60 words.
+3.  Do NOT include any titles, headers, or explanations. Only output the final text.
+4.  Do NOT mention anything about secret messages or steganography.
 
-SECRET MESSAGE: {{{secretMessage}}}
 COVER STORY STYLE: {{{coverStory}}}
-
-Example:
-Secret Message: "weneedsupplies"
-Cover Story: "Shopping List"
-Output: "Walnuts, eggs, nectarines, envelopes, extension cords, dish soap. Sour cream, unsalted butter, paper plates, plastic wrap, lemons, ice, extra salt."
 `,
 });
 
@@ -63,17 +56,7 @@ const textCloakFlow = ai.defineFlow(
     outputSchema: TextCloakOutputSchema,
   },
   async (input) => {
-    // Sanitize the message to only include letters and make it lowercase.
-    const sanitizedMessage = input.secretMessage.replace(/[^a-zA-Z]/g, '').toLowerCase();
-
-    if (!sanitizedMessage) {
-        throw new Error("Secret message must contain at least one letter.");
-    }
-
-    const {output} = await textCloakPrompt({
-        ...input,
-        secretMessage: sanitizedMessage,
-    });
+    const {output} = await textCloakPrompt(input);
     return output!;
   }
 );

@@ -44,6 +44,32 @@ const CoverStoryStyleSchema = z.enum([
 type CoverStoryStyle = z.infer<typeof CoverStoryStyleSchema>;
 const coverStoryOptions = CoverStoryStyleSchema.enum;
 
+// This function wraps the Web Worker logic in a Promise, making it awaitable.
+const runWorker = (workerPath: string, payload: any): Promise<any> => {
+    return new Promise((resolve, reject) => {
+        const worker = new Worker(workerPath);
+
+        worker.onmessage = (event) => {
+            if (event.data.error) {
+                console.error("Worker Error:", event.data.error);
+                reject(new Error(event.data.error));
+            } else {
+                resolve(event.data);
+            }
+            worker.terminate();
+        };
+
+        worker.onerror = (error) => {
+            console.error("Actual Worker Error Obj:", error);
+            reject(new Error(`Worker failed: ${error.message}`));
+            worker.terminate();
+        };
+        
+        worker.postMessage(payload);
+    });
+};
+
+
 export default function TextCloak() {
   const { toast } = useToast();
   const [activeTab, setActiveTab] = useState("encode");
@@ -58,8 +84,9 @@ export default function TextCloak() {
   // Decode state
   const [textToDecode, setTextToDecode] = useState("");
   const [decodedMessage, setDecodedMessage] = useState<string | null>(null);
+  const [isDecoding, setIsDecoding] = useState(false);
   
-  const isLoading = isEncoding;
+  const isLoading = isEncoding || isDecoding;
 
   const handleEncode = async () => {
     if (!secretMessage || !coverStory) {
@@ -75,11 +102,20 @@ export default function TextCloak() {
     setCloakedText(null);
 
     try {
-        const result = await textCloak({ secretMessage, coverStory });
-        setCloakedText(result.cloakedText);
+        // Step 1: Generate the cover text using the AI flow
+        const aiResult = await textCloak({ secretMessage: "placeholder", coverStory });
+        const coverText = aiResult.cloakedText;
+
+        // Step 2: Use the new worker to embed the secret message into the cover text
+        const { result: finalCloakedText } = await runWorker('/zerowidth-encode-worker.js', {
+            text: coverText,
+            secret: secretMessage,
+        });
+
+        setCloakedText(finalCloakedText);
         toast({
             title: "Text Cloaked!",
-            description: "Your secret message has been hidden in the text below.",
+            description: "Your secret message has been invisibly hidden in the text below.",
         });
     } catch(err: any) {
         toast({
@@ -92,14 +128,32 @@ export default function TextCloak() {
     }
   }
 
-  const handleDecode = () => {
-    const extracted = textToDecode
-        .split(/\s+/) // Split by whitespace
-        .map(word => word.replace(/[^a-zA-Z]/g, '')) // Remove punctuation
-        .filter(word => word.length > 0) // Filter out empty strings
-        .map(word => word[0].toLowerCase()) // Get first letter
-        .join('');
-    setDecodedMessage(extracted);
+  const handleDecode = async () => {
+     if (!textToDecode) return;
+     
+     setIsDecoding(true);
+     setDecodedMessage(null);
+     
+     try {
+        const { result } = await runWorker('/zerowidth-decode-worker.js', { text: textToDecode });
+        if (result) {
+            setDecodedMessage(result);
+        } else {
+            setDecodedMessage(null); // Explicitly set to null if no message found
+             toast({
+                title: "No Message Found",
+                description: "No invisible secret message was found in the provided text.",
+            });
+        }
+     } catch (err: any) {
+        toast({
+            variant: 'destructive',
+            title: 'Decoding Error',
+            description: err.message || "An unexpected error occurred."
+        })
+     } finally {
+        setIsDecoding(false);
+     }
   }
 
   const handleCopyToClipboard = () => {
@@ -117,15 +171,6 @@ export default function TextCloak() {
     }
   }, [hasCopied]);
 
-  useEffect(() => {
-    if (textToDecode) {
-        handleDecode();
-    } else {
-        setDecodedMessage(null);
-    }
-  }, [textToDecode]);
-
-
   return (
     <div className="animate-fade-in">
       <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
@@ -142,7 +187,7 @@ export default function TextCloak() {
             <CardHeader>
                 <CardTitle className="flex items-center gap-2"><Sparkles className="text-primary"/> Cloak: Hide a Message</CardTitle>
                 <CardDescription>
-                Write a secret message and choose a style. AI will generate a cover text to hide it in.
+                Write a secret message. AI will generate a cover text and invisibly embed your message within it.
                 </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -201,8 +246,15 @@ export default function TextCloak() {
                             value={cloakedText}
                             readOnly
                             rows={5}
-                            className="font-mono text-sm"
+                            className="text-sm"
                         />
+                         <Alert>
+                            <Sparkles className="h-4 w-4" />
+                            <AlertTitle>Success!</AlertTitle>
+                            <AlertDescription>
+                                Your secret message is now invisibly stored in the text above. Copy and paste it anywhere.
+                            </AlertDescription>
+                        </Alert>
                     </div>
                 )}
             </CardContent>
@@ -227,7 +279,7 @@ export default function TextCloak() {
                 <CardHeader>
                     <CardTitle className="flex items-center gap-2"><Unlock /> Uncloak: Extract a Message</CardTitle>
                     <CardDescription>
-                    Paste text here to extract the hidden message. The first letter of each word will be used.
+                     Paste text here to extract a secret message hidden with zero-width characters.
                     </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
@@ -238,10 +290,16 @@ export default function TextCloak() {
                             placeholder="Paste the text you received here..."
                             value={textToDecode}
                             onChange={(e) => setTextToDecode(e.target.value)}
+                            disabled={isLoading}
                             rows={8}
                         />
                     </div>
-                    {decodedMessage ? (
+                    {isDecoding ? (
+                         <div className="w-full text-center mb-2 animate-fade-in">
+                            <Loader2 className="mr-2 h-4 w-4 animate-spin inline-block" />
+                            <p className="text-sm text-muted-foreground inline-block">Searching for secret message...</p>
+                        </div>
+                    ) : decodedMessage ? (
                         <div className="space-y-2 animate-fade-in">
                             <Label>Extracted Secret Message</Label>
                             <Textarea
@@ -256,11 +314,17 @@ export default function TextCloak() {
                             <FileQuestion className="h-4 w-4" />
                             <AlertTitle>Ready to Decode</AlertTitle>
                             <AlertDescription>
-                            As you paste text into the box above, the extracted message will appear here.
+                             Paste text into the box above and click the button to find a hidden message.
                             </AlertDescription>
                         </Alert>
                     )}
                 </CardContent>
+                 <CardFooter>
+                    <Button onClick={handleDecode} disabled={isLoading || !textToDecode} className="w-full">
+                        {isDecoding ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Unlock className="mr-2 h-4 w-4"/>}
+                        Decode Text
+                    </Button>
+                </CardFooter>
             </Card>
         </TabsContent>
       </Tabs>
