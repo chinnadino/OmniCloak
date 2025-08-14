@@ -171,15 +171,20 @@ export default function FileCloak({ fileType }: FileCloakProps) {
 
   useEffect(() => {
     if (decodeError) {
-      const errorMessage = (decodeError as any)?.message || decodeError;
-      let description = "An unexpected error occurred during uncloaking.";
-
-      if (errorMessage === "decryption failed") {
-        description = "Uncloaking failed. The password may be incorrect.";
-      } else if (errorMessage === "password is required") {
-        description = "File is encrypted. Please enter a password.";
-      } else if (errorMessage === "No secret message found") {
-        description = "Uncloaking failed. No secret message was found in this file."
+      let description: string;
+      switch (decodeError) {
+        case "password is required":
+          description = "File is encrypted. Please enter a password.";
+          break;
+        case "decryption failed":
+          description = "Uncloaking failed. The password may be incorrect.";
+          break;
+        case "No secret message found":
+          description = "Uncloaking failed. No secret message was found in this file.";
+          break;
+        default:
+          description = "An unexpected error occurred during uncloaking.";
+          break;
       }
       
       toast({

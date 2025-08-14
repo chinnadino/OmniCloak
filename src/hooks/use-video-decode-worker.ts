@@ -5,7 +5,7 @@ import { useState, useCallback } from 'react';
 
 export const useVideoDecodeWorker = () => {
     const [result, setResult] = useState<any>(null);
-    const [error, setError] = useState<any>(null);
+    const [error, setError] = useState<string | null>(null);
     const [loading, setLoading] = useState(false);
 
     const postMessage = (message: any, transfer?: Transferable[]) => {
@@ -14,7 +14,7 @@ export const useVideoDecodeWorker = () => {
         setLoading(true);
 
         if (typeof window === 'undefined') {
-            setError(new Error("Web Workers are not supported in this environment."));
+            setError("Web Workers are not supported in this environment.");
             setLoading(false);
             return;
         }
@@ -32,7 +32,7 @@ export const useVideoDecodeWorker = () => {
         };
 
         worker.onerror = (err) => {
-            setError(err);
+            setError(err.message);
             setLoading(false);
             worker.terminate();
         };
@@ -52,5 +52,3 @@ export const useVideoDecodeWorker = () => {
 
     return { postMessage, result, error, loading, reset };
 };
-
-    
