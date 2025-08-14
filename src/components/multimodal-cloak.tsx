@@ -163,6 +163,7 @@ export default function MultimodalCloak() {
       return;
     }
 
+    setEncodeStatus("Starting...");
     try {
       // Split the message
       const len = message.length;
@@ -170,14 +171,12 @@ export default function MultimodalCloak() {
       const part2 = message.slice(Math.ceil(len / 3), Math.ceil((2 * len) / 3));
       const part3 = message.slice(Math.ceil((2 * len) / 3));
 
-      // Read file buffers first and wait for them to be ready.
       setEncodeStatus("Reading files...");
       const [audioBuffer, videoBuffer] = await Promise.all([
         audioFile.arrayBuffer(),
         videoFile.arrayBuffer(),
       ]);
       
-      // 1. Encode Image
       setEncodeStatus("Step 1/4: Cloaking image file...");
       const { encodedBlob: imageBlob } = await runWorker('/encode-worker.js', {
           imageDataUrl: imagePreview,
@@ -185,7 +184,6 @@ export default function MultimodalCloak() {
           password: encodePassword,
       });
 
-      // 2. Encode Audio
       setEncodeStatus("Step 2/4: Cloaking audio file...");
       const { encodedBlob: audioBlob } = await runWorker('/encode-worker.js', {
           fileBuffer: audioBuffer,
@@ -193,7 +191,6 @@ export default function MultimodalCloak() {
           password: encodePassword,
       }, [audioBuffer]);
 
-      // 3. Encode Video
       setEncodeStatus("Step 3/4: Cloaking video file...");
       const { encodedBlob: videoBlob } = await runWorker('/encode-worker.js', {
           fileBuffer: videoBuffer,
@@ -201,7 +198,6 @@ export default function MultimodalCloak() {
           password: encodePassword,
       }, [videoBuffer]);
       
-      // 4. Zip files
       setEncodeStatus("Step 4/4: Creating ZIP archive...");
       const zip = new JSZip();
       const safeImageName = imageFile.name.replace(/[^a-zA-Z0-9._-]/g, '_');
