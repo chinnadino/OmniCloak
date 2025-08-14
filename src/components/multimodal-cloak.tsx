@@ -181,7 +181,7 @@ export default function MultimodalCloak() {
     }
   };
 
-  const handleCloak = () => {
+  const handleCloak = async () => {
     if (!allFilesSet || !message || !imageFile || !audioFile || !videoFile || !imagePreview) {
       toast({
         variant: "destructive",
@@ -201,39 +201,40 @@ export default function MultimodalCloak() {
     const part2 = message.slice(Math.ceil(len / 3), Math.ceil((2 * len) / 3));
     const part3 = message.slice(Math.ceil((2 * len) / 3));
 
-    // Encode Image immediately since we already have the data URL
-    postImageEncode({
-      imageDataUrl: imagePreview,
-      message: part1,
-      password,
-    });
+    try {
+        // Step 2: Read both files into buffers first, ensuring they are ready.
+        const [audioBuffer, videoBuffer] = await Promise.all([
+            audioFile.arrayBuffer(),
+            videoFile.arrayBuffer()
+        ]);
 
-    // Use Promise.all to read both files before encoding
-    Promise.all([
-      audioFile.arrayBuffer(),
-      videoFile.arrayBuffer()
-    ]).then(([audioBuffer, videoBuffer]) => {
-      // 3. Encode Audio
-      postAudioEncode({
-        fileBuffer: audioBuffer,
-        message: part2,
-        password,
-      }, [audioBuffer]);
-      
-      // 4. Encode Video
-      postVideoEncode({
-        fileBuffer: videoBuffer,
-        message: part3,
-        password,
-      }, [videoBuffer]);
-    }).catch(err => {
-       toast({
+        // Step 3: Now that buffers are loaded, post messages to workers.
+        postImageEncode({
+            imageDataUrl: imagePreview,
+            message: part1,
+            password,
+        });
+
+        postAudioEncode({
+            fileBuffer: audioBuffer,
+            message: part2,
+            password,
+        }, [audioBuffer]);
+        
+        postVideoEncode({
+            fileBuffer: videoBuffer,
+            message: part3,
+            password,
+        }, [videoBuffer]);
+
+    } catch (err: any) {
+        toast({
             variant: "destructive",
             title: "Error Reading Files",
             description: err.message || "Could not read one of the files for processing."
         });
         setIsEncoding(false);
-    });
+    }
   };
 
   const handleDownload = (blob: Blob, filename: string) => {
