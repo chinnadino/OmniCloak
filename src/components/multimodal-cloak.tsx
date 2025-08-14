@@ -1,3 +1,4 @@
+
 "use client";
 
 import { Button } from "@/components/ui/button";
@@ -227,7 +228,6 @@ export default function MultimodalCloak() {
         fileBuffer: videoBuffer,
         message: part3,
         password,
-        
       },
       [videoBuffer]
     );
