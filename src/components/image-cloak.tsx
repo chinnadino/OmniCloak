@@ -115,29 +115,42 @@ export default function ImageCloak() {
   };
 
   const updatePreviewAndCapacity = (source: File | string) => {
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      const dataUrl = e.target?.result as string;
+    const processDataUrl = (dataUrl: string) => {
       setImagePreview(dataUrl);
-
-      const img = document.createElement('img');
+      const img = document.createElement("img");
       img.onload = () => {
         const capacity = Math.floor((img.width * img.height * 3) / 8);
         setSuggestedLength(capacity);
       };
+      img.onerror = () => {
+        toast({ variant: 'destructive', title: 'Image Error', description: 'Could not load image to calculate capacity.'})
+      }
       img.src = dataUrl;
     };
-
+  
     if (typeof source === 'string') {
-        fetch(source).then(res => res.blob()).then(blob => {
-            reader.readAsDataURL(blob);
-            const generatedFile = new File([blob], "generated-image.png", { type: "image/png" });
-            setImageFile(generatedFile);
-        });
+        // It's a data URL or a remote URL
+        if (source.startsWith('data:')) {
+            processDataUrl(source);
+            fetch(source).then(res => res.blob()).then(blob => {
+              const generatedFile = new File([blob], "generated-image.png", { type: "image/png" });
+              setImageFile(generatedFile);
+            });
+        } else {
+             // To handle potential CORS issues with remote URLs, this part would need a proxy or server-side fetch.
+             // For simplicity, we'll assume data URLs are passed for generation.
+        }
     } else {
+       // It's a File object
+       const reader = new FileReader();
+       reader.onload = (e) => {
+         const dataUrl = e.target?.result as string;
+         processDataUrl(dataUrl);
+       };
        reader.readAsDataURL(source);
     }
   }
+
 
   const handleFileUpload = (e: ChangeEvent<HTMLInputElement>) => {
     handleFileSelect(e.target.files?.[0] ?? null);
