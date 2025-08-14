@@ -257,7 +257,7 @@ export default function ImageCloak() {
 
   // --- ENCODING LOGIC ---
   const handleEncode = async () => {
-    if (!imageFile || !message || !imagePreview) {
+    if (!imageFile || !message) {
       toast({
         variant: "destructive",
         title: "Missing Information",
@@ -266,40 +266,43 @@ export default function ImageCloak() {
       return;
     }
 
-    const img = document.createElement('img');
-    img.onload = () => {
-        // Create a canvas with the image's dimensions
-        const canvas = document.createElement('canvas');
-        canvas.width = img.width;
-        canvas.height = img.height;
-        const ctx = canvas.getContext('2d');
-        if (!ctx) {
-            toast({ variant: "destructive", title: "Canvas Error", description: "Could not create canvas context." });
-            return;
-        }
+    const reader = new FileReader();
+    reader.onload = (e) => {
+        const dataUrl = e.target?.result as string;
+        const img = document.createElement('img');
+        img.onload = () => {
+            const canvas = document.createElement('canvas');
+            canvas.width = img.width;
+            canvas.height = img.height;
+            const ctx = canvas.getContext('2d');
+            if (!ctx) {
+                toast({ variant: "destructive", title: "Canvas Error", description: "Could not create canvas context." });
+                return;
+            }
+            ctx.drawImage(img, 0, 0);
+            const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
 
-        // Draw the image to the canvas and get its pixel data
-        ctx.drawImage(img, 0, 0);
-        const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-
-        // Send the pixel data to the worker for encoding
-        postEncode({
-          imageData,
-          message,
-          password,
-        }, [imageData.data.buffer]);
+            postEncode({
+                imageData,
+                message,
+                password,
+            }, [imageData.data.buffer]);
+        };
+        img.onerror = () => {
+            toast({ variant: "destructive", title: "Image Load Error", description: "Could not load the image for processing." });
+        };
+        img.src = dataUrl;
     };
-    img.onerror = () => {
-        toast({ variant: "destructive", title: "Image Load Error", description: "Could not load the image for processing." });
+    reader.onerror = () => {
+        toast({ variant: "destructive", title: "File Read Error", description: "Could not read the selected image file." });
     };
-    img.src = imagePreview;
+    reader.readAsDataURL(imageFile);
   };
 
   useEffect(() => {
     if (encodeResult?.encodedImageData && imageFile) {
         const { encodedImageData } = encodeResult;
         
-        // Create a new canvas to draw the modified image data
         const canvas = document.createElement('canvas');
         canvas.width = encodedImageData.width;
         canvas.height = encodedImageData.height;
@@ -310,7 +313,6 @@ export default function ImageCloak() {
         }
         ctx.putImageData(encodedImageData, 0, 0);
 
-        // Convert the canvas to a Blob and trigger download
         canvas.toBlob((blob) => {
             if (blob) {
                 handleDownload(blob, `cloaked-${imageFile.name}.png`);
@@ -346,10 +348,29 @@ export default function ImageCloak() {
   // --- DECODING LOGIC ---
   const handleDecode = async () => {
     if (!imagePreview) return;
-    postDecode({
-      imageDataUrl: imagePreview,
-      password: decodePassword,
-    });
+    
+    const img = document.createElement('img');
+    img.onload = () => {
+        const canvas = document.createElement('canvas');
+        canvas.width = img.width;
+        canvas.height = img.height;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+            toast({ variant: "destructive", title: "Canvas Error", description: "Could not create canvas context." });
+            return;
+        }
+        ctx.drawImage(img, 0, 0);
+        const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+
+        postDecode({
+            imageData,
+            password: decodePassword,
+        }, [imageData.data.buffer]);
+    };
+    img.onerror = () => {
+        toast({ variant: "destructive", title: "Image Load Error", description: "Could not load the image for decoding." });
+    };
+    img.src = imagePreview;
   };
 
   useEffect(() => {
