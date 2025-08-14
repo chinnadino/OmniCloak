@@ -39,6 +39,13 @@ export const useEncodeWorker = () => {
     }, []);
 
     const postMessage = (message: any, transfer?: Transferable[]) => {
+        if (message.reset) {
+            setResult(null);
+            setError(null);
+            setLoading(false);
+            return;
+        }
+
         if (workerRef.current) {
             setResult(null);
             setError(null);

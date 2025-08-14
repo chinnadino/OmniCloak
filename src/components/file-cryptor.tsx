@@ -34,13 +34,18 @@ export default function FileCryptor() {
   const { postMessage: postDecrypt, result: decryptResult, error: decryptError, loading: isDecrypting } = useDecodeWorker();
 
   const isLoading = isEncrypting || isDecrypting;
+  
+  // Reset worker states on mount
+  useEffect(() => {
+    postEncrypt({ reset: true });
+    postDecrypt({ reset: true });
+  }, []);
 
   // Effect to handle encryption results
   useEffect(() => {
     if (encryptResult) {
       const { encodedBlob } = encryptResult;
-      const url = URL.createObjectURL(encodedBlob);
-      handleDownload(url, `encrypted-${file?.name}`);
+      handleDownload(encodedBlob, `encrypted-${file?.name}`);
       toast({
           title: "Encryption Successful!",
           description: "Your file has been encrypted and is downloading.",
@@ -57,11 +62,10 @@ export default function FileCryptor() {
   // Effect to handle decryption results
   useEffect(() => {
     if (decryptResult) {
-       const { message, decryptedBlob } = decryptResult;
-       // In cryptor mode, the "message" is the original file content
+       const { decryptedBlob } = decryptResult;
        const url = URL.createObjectURL(decryptedBlob);
        const originalName = file?.name.startsWith('encrypted-') ? file.name.substring(10) : `decrypted-${file?.name}`;
-       handleDownload(url, originalName);
+       handleDownload(decryptedBlob, originalName);
        toast({ title: "Decryption Successful!", description: "Your file has been decrypted and is downloading." });
     }
   }, [decryptResult, file?.name, toast]);
@@ -85,6 +89,8 @@ export default function FileCryptor() {
       }
       setPassword("");
       setDecryptPassword("");
+      postEncrypt({ reset: true });
+      postDecrypt({ reset: true });
   };
   
   const handleTabChange = (value: string) => {

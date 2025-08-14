@@ -95,11 +95,21 @@ export default function FileCloak({ fileType = "any" }: FileCloakProps) {
 
   const isLoading = isEncoding || isDecoding;
 
+  // Reset worker states on mount
+  useEffect(() => {
+    postEncode({ reset: true });
+    postDecode({ reset: true });
+  }, []);
+
   // Effect to handle encoding results
   useEffect(() => {
     if (encodeResult) {
       const { encodedBlob } = encodeResult;
-      handleDownload(encodedBlob, `cloaked-${file?.name}`);
+      const cloakedFileName = file?.name.includes('.') 
+          ? file.name.replace(/\.(?=[^.]*$)/, '.cloaked.')
+          : `${file?.name}.cloaked`;
+
+      handleDownload(encodedBlob, cloakedFileName);
       toast({
         title: "File Cloaking Successful!",
         description: "Your cloaked file is downloading.",
@@ -153,6 +163,9 @@ export default function FileCloak({ fileType = "any" }: FileCloakProps) {
     setPassword("");
     setUncloakPassword("");
     setUncloakedMessage(null);
+    // Also reset worker states
+    postEncode({ reset: true });
+    postDecode({ reset: true });
   };
 
   const handleFileSelect = (selectedFile: File | null) => {
@@ -188,7 +201,6 @@ export default function FileCloak({ fileType = "any" }: FileCloakProps) {
     postEncode(
       {
         fileBuffer,
-        fileName: file.name,
         message,
         password,
       },
