@@ -57,7 +57,7 @@ const runEncodeWorker = (payload: any, transfer?: Transferable[]): Promise<{ enc
             worker.terminate();
         };
 
-        if (transfer) {
+        if (transfer && transfer.length > 0) {
             worker.postMessage(payload, transfer);
         } else {
             worker.postMessage(payload);
@@ -415,5 +415,3 @@ export default function MultimodalCloak() {
     </div>
   );
 }
-
-    
