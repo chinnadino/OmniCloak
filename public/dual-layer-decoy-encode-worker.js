@@ -1,17 +1,7 @@
 
-// This is free and unencumbered software released into the public domain.
-// See accompanying file UNLICENSE or copy at http://unlicense.org/
-// https://github.com/stegano/lsb.js
+// dual-layer-decoy-encode-worker.js
 
-self.onmessage = function (event) {
-    const { imageData, message } = event.data;
-    try {
-        const newImageData = encodeMessage(imageData, message);
-        self.postMessage({ imageData: newImageData }, [newImageData.data.buffer]);
-    } catch (e) {
-        self.postMessage({ error: e.message });
-    }
-};
+// A simple LSB encoder for the decoy message. No encryption.
 
 const textToBinary = (text) => {
     return text.split('').map(char => {
@@ -20,29 +10,36 @@ const textToBinary = (text) => {
 };
 
 const encodeMessage = (imageData, message) => {
+    const messageBinary = textToBinary(`[DECOY_MSG]${message}[/DECOY_MSG]`);
+    
+    if (messageBinary.length > imageData.data.length * 0.375) {
+        throw new Error('Message too long for this image');
+    }
+
     const data = imageData.data;
-    const marker = "[DECOY_MSG]";
-    const binaryMessage = textToBinary(marker + message);
-    const messageLength = binaryMessage.length;
+    let bitIndex = 0;
 
-    if (messageLength > (data.length * 0.75)) {
-        throw new Error('Message too long for image.');
-    }
-
-    let dataIndex = 0;
-    for (let i = 0; i < messageLength; i++) {
-        // Skip alpha channel
-        if ((dataIndex + 1) % 4 === 0) {
-            dataIndex++;
+    for (let i = 0; i < data.length; i += 4) { // Iterate over pixels
+        for (let j = 0; j < 3; j++) { // Iterate over R, G, B channels
+            if (bitIndex < messageBinary.length) {
+                // Clear the LSB and set it to the message bit
+                data[i + j] = (data[i + j] & 254) | parseInt(messageBinary[bitIndex], 2);
+                bitIndex++;
+            } else {
+                return imageData; // Return early once message is encoded
+            }
         }
-        
-        // Modify the least significant bit
-        const bit = parseInt(binaryMessage[i], 10);
-        data[dataIndex] &= 0xFE; // Clear the LSB
-        data[dataIndex] |= bit;  // Set the LSB
-        
-        dataIndex++;
     }
-
     return imageData;
+};
+
+
+self.onmessage = (event) => {
+    try {
+        const { imageData, message } = event.data;
+        const modifiedImageData = encodeMessage(imageData, message);
+        self.postMessage({ imageData: modifiedImageData }, [modifiedImageData.data.buffer]);
+    } catch (e) {
+        self.postMessage({ error: e.message });
+    }
 };
