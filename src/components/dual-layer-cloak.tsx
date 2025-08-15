@@ -71,7 +71,7 @@ export default function DualLayerCloak() {
   // --- Decode State ---
   const [decodeDecoyPassword, setDecodeDecoyPassword] = useState("");
   const [decodeSecretPassword, setDecodeSecretPassword] = useState("");
-  const [showDecodeDecoyPassword, setShowDecodeDecoyPassword] = useState(false);
+  const [showDecodeDecoyPassword, setShowDecodeDecodeDecoyPassword] = useState(false);
   const [showDecodeSecretPassword, setShowDecodeSecretPassword] = useState(false);
   const {
     postMessage: postDecode,
@@ -161,6 +161,8 @@ export default function DualLayerCloak() {
       });
       return;
     }
+    
+    resetEncodeWorker();
 
     const reader = new FileReader();
     reader.onload = (e) => {
@@ -204,9 +206,8 @@ export default function DualLayerCloak() {
                 });
             }
         }, 'image/png');
-        resetEncodeWorker();
     }
-  }, [encodeResult, imageFile, resetEncodeWorker, toast]);
+  }, [encodeResult, imageFile, toast]);
 
   useEffect(() => {
     if (encodeError) {
@@ -227,8 +228,10 @@ export default function DualLayerCloak() {
         toast({ variant: 'destructive', title: 'Password Required', description: 'The secret password is required to decode the secret message.'});
         return;
     }
-
+    
+    resetDecodeWorker();
     setDecodingLevel(level);
+
     if(level === 'decoy') setDecodedDecoyMessage(null);
     if(level === 'secret') setDecodedSecretMessage(null);
 
@@ -258,10 +261,9 @@ export default function DualLayerCloak() {
       if (decodeResult.level === 'secret' && typeof decodeResult.message === 'string') {
         setDecodedSecretMessage(decodeResult.message);
       }
-      resetDecodeWorker();
       setDecodingLevel(null);
     }
-  }, [decodeResult, resetDecodeWorker]);
+  }, [decodeResult]);
 
 
   useEffect(() => {
@@ -271,10 +273,9 @@ export default function DualLayerCloak() {
         title: "Decoding Error",
         description: (decodeError as Error)?.message || "An unexpected error occurred."
       });
-      resetDecodeWorker();
       setDecodingLevel(null);
     }
-  }, [decodeError, resetDecodeWorker, toast]);
+  }, [decodeError, toast]);
 
   const handleCopy = (text: string, type: 'decoy' | 'secret') => {
     if(!text) return;
@@ -594,3 +595,5 @@ export default function DualLayerCloak() {
     </div>
   );
 }
+
+    
