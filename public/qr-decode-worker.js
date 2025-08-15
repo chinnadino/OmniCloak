@@ -1,4 +1,32 @@
-const binaryToText = (binary) => {
+// public/qr-decode-worker.js
+
+self.onmessage = (e) => {
+    try {
+        const { imageData } = e.data;
+        const binaryMessage = decode(imageData);
+        if (!binaryMessage) {
+            throw new Error("No hidden message found in this QR code.");
+        }
+        const message = binaryToText(binaryMessage);
+        self.postMessage({ message });
+    } catch (err) {
+        self.postMessage({ error: err.message });
+    }
+};
+
+const DELIMITER = "::STEGQR::";
+
+// Function to convert text to a binary string (e.g., "a" -> "01100001")
+function textToBinary(text) {
+    return text.split('').map(char => {
+        return char.charCodeAt(0).toString(2).padStart(8, '0');
+    }).join('');
+}
+
+const BINARY_DELIMITER = textToBinary(DELIMITER);
+
+// Function to convert a binary string back to text
+function binaryToText(binary) {
     const chars = [];
     for (let i = 0; i < binary.length; i += 8) {
         const byte = binary.substr(i, 8);
@@ -6,57 +34,26 @@ const binaryToText = (binary) => {
             chars.push(String.fromCharCode(parseInt(byte, 2)));
         }
     }
-    return chars.join("");
-};
+    return chars.join('');
+}
 
-
-const extractPayload = (imageData) => {
-    const data = imageData.data;
+function decode(imageData) {
+    const { data } = imageData;
     let binaryMessage = "";
     
-    // Extract up to a reasonable length to find the marker
-    // Marker is 11 chars * 8 bits/char = 88 bits long. We'll check a bit more.
-    const maxBitsToExtract = 100 * 8; // 100 chars
+    for (let i = 0; i < data.length; i += 4) {
+        // We only use the alpha channel for simplicity in QR codes
+        // since the R, G, B values are often uniform (black or white)
+        const lsb = data[i + 3] & 1;
+        binaryMessage += lsb;
 
-    for (let i = 0; i < maxBitsToExtract; i++) {
-         const pixelIndex = i * 4;
-         if (pixelIndex >= data.length) break;
-
-         const channel = i % 3;
-         const lsb = data[pixelIndex + channel] & 1;
-         binaryMessage += lsb;
+        // Check if the binary message ends with the delimiter
+        if (binaryMessage.endsWith(BINARY_DELIMITER)) {
+            // Return the message part *before* the delimiter
+            return binaryMessage.substring(0, binaryMessage.length - BINARY_DELIMITER.length);
+        }
     }
 
-    const marker = "::QRCLOAK::";
-    const markerBinary = textToBinary(marker);
-
-    const markerIndex = binaryMessage.indexOf(markerBinary);
-
-    if (markerIndex === -1) {
-        throw new Error("No hidden message found in this QR code.");
-    }
-    
-    // If we found the marker, now we extract the *rest* of the message
-    let fullBinaryMessage = binaryMessage.substring(markerIndex + markerBinary.length);
-    const startBit = maxBitsToExtract;
-
-    for (let i = startBit; i < data.length / 4 * 3; i++) {
-        const pixelIndex = i * 4;
-        if (pixelIndex >= data.length) break;
-        const channel = i % 3;
-        const lsb = data[pixelIndex + channel] & 1;
-        fullBinaryMessage += lsb;
-    }
-
-    return binaryToText(fullBinaryMessage);
-};
-
-self.onmessage = (event) => {
-    try {
-        const { imageData } = event.data;
-        const message = extractPayload(imageData);
-        self.postMessage({ message });
-    } catch (e) {
-        self.postMessage({ error: e.message });
-    }
-};
+    // If loop finishes and no delimiter was found
+    return null; 
+}
