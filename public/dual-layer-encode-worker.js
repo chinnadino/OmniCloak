@@ -1,89 +1,77 @@
+// dual-layer-encode-worker.js
 
-// A robust LSB steganography worker for dual-layer encoding.
+// --- HELPER FUNCTIONS ---
 
-// --- UTILITY FUNCTIONS ---
-
-// Converts a string to an array of its character codes' binary representations.
-function textToBinary(text) {
-    return text.split('').map(char => char.charCodeAt(0).toString(2).padStart(8, '0')).join('');
-}
-
-// Encrypts a message with a password using a simple XOR cipher.
-// Note: This is not cryptographically secure, but serves as a deterrent.
-function xorEncrypt(message, password) {
-    if (!password) return message;
-    let encrypted = '';
-    for (let i = 0; i < message.length; i++) {
-        const messageChar = message.charCodeAt(i);
-        const passwordChar = password.charCodeAt(i % password.length);
-        encrypted += String.fromCharCode(messageChar ^ passwordChar);
-    }
-    return encrypted;
-}
+// Function to convert text to its binary representation
+const textToBinary = (text) => {
+    return text.split('').map(char =>
+        char.charCodeAt(0).toString(2).padStart(8, '0')
+    ).join('');
+};
 
 
 // --- CORE ENCODING LOGIC ---
 
-/**
- * Embeds a message into the imageData.
- * @param {ImageData} imageData - The pixel data of the image.
- * @param {string} message - The message to hide.
- * @param {string} password - The password to encrypt the message.
- * @param {string} marker - A unique string to mark the start of the data.
- * @param {number} startBit - The bit position to start writing from.
- * @returns {number} The next available bit position after writing.
- */
-function encodeMessage(imageData, message, password, marker, startBit) {
-    const data = imageData.data;
-    const encryptedMessage = xorEncrypt(message, password);
-
-    // Combine all data to be hidden: marker, password length, password, message length, message
-    const passwordBinary = textToBinary(password);
-    const messageBinary = textToBinary(encryptedMessage);
-
-    const passwordLengthBinary = passwordBinary.length.toString(2).padStart(16, '0'); // 16 bits for password length
-    const messageLengthBinary = messageBinary.length.toString(2).padStart(32, '0'); // 32 bits for message length
-    const markerBinary = textToBinary(marker);
-
-    const binaryData = markerBinary + passwordLengthBinary + passwordBinary + messageLengthBinary + messageBinary;
-    
-    if (binaryData.length + startBit > data.length * 8) {
-        throw new Error('Message and password are too long for this image.');
+// Sets a single bit in a color component
+const setBit = (number, bitPosition, value) => {
+    if (value === 0) {
+        return number & ~(1 << bitPosition); // Clears the bit
+    } else {
+        return number | (1 << bitPosition);  // Sets the bit
     }
+};
 
-    let bitIndex = startBit;
-    for (let i = 0; i < binaryData.length; i++) {
-        const pixelIndex = Math.floor(bitIndex / 3); // 3 bits per pixel (RGB)
-        const componentIndex = bitIndex % 3; // R=0, G=1, B=2
-        const dataIndex = pixelIndex * 4 + componentIndex;
+// Encodes a single message layer into the image data
+const encodeMessage = (imageData, message, password, marker) => {
+    const data = imageData.data;
+    const markerBinary = textToBinary(marker);
+    const passwordBinary = textToBinary(password || "");
+    const passwordLengthBinary = passwordBinary.length.toString(2).padStart(16, '0');
+    const messageBinary = textToBinary(message);
+    const messageLengthBinary = message.length.toString(2).padStart(32, '0');
 
-        // Clear the LSB and set it to the new bit
-        data[dataIndex] = (data[dataIndex] & 0xFE) | parseInt(binaryData[i], 2);
+    const totalBits = markerBinary.length + passwordLengthBinary.length + passwordBinary.length + messageLengthBinary.length + messageBinary.length;
+    if (totalBits > data.length) { // Each pixel can hold 3 bits (in R,G,B), Alpha is ignored for simplicity
+        throw new Error("Message is too long for this image.");
+    }
+    
+    const fullBinaryPayload = markerBinary + passwordLengthBinary + passwordBinary + messageLengthBinary + messageBinary;
+
+    let bitIndex = 0;
+    for(const bit of fullBinaryPayload) {
+        const dataIndex = bitIndex; // Each bit goes into a new color component
+        const pixelIndex = Math.floor(dataIndex / 4); // Find the pixel
+        const componentIndex = dataIndex % 4; // Find the color component (R,G,B,A)
+        
+        // Skip the alpha channel for encoding
+        if (componentIndex === 3) {
+            bitIndex++; // Move to the next component (R of the next pixel)
+        }
+        
+        const currentDataIndex = bitIndex;
+        data[currentDataIndex] = setBit(data[currentDataIndex], 0, parseInt(bit, 10));
         bitIndex++;
     }
     
-    return bitIndex; // Return the next free bit
-}
+    return imageData;
+};
 
+// --- WEB WORKER ---
 
-self.onmessage = function(e) {
+self.onmessage = function (e) {
     try {
         const { imageData, decoyMessage, secretMessage, decoyPassword, secretPassword } = e.data;
+
+        // Layer 1: Encode the decoy message
+        const decoyImageData = encodeMessage(imageData, decoyMessage, decoyPassword, '[DECOY_MSG]');
         
-        // --- DECOY ENCODING ---
-        const decoyMarker = '[DECOY_MSG]';
-        const nextBit = encodeMessage(imageData, decoyMessage, decoyPassword, decoyMarker, 0);
+        // Layer 2: Encode the secret message into the result of the first encoding
+        const finalImageData = encodeMessage(decoyImageData, secretMessage, secretPassword, '[SECRET_MSG]');
 
-        // --- SECRET ENCODING ---
-        // The secret message is encoded *after* the decoy message in the same image data.
-        const secretMarker = '[SECRET_MSG]';
-        encodeMessage(imageData, secretMessage, secretPassword, secretMarker, nextBit);
-
-        self.postMessage({ encodedImageData: imageData }, [imageData.data.buffer]);
+        self.postMessage({ encodedImageData: finalImageData }, [finalImageData.data.buffer]);
     } catch (error) {
         self.postMessage({ error: error.message });
     }
 };
-
 
     

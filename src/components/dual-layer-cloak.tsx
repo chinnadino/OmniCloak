@@ -205,7 +205,7 @@ export default function DualLayerCloak() {
                     description: "Your new dual-layer image is downloading.",
                 });
             }
-        }, 'image/png');
+        }, 'image/png'); // Ensure format is PNG
     }
   }, [encodeResult, imageFile, toast]);
 
