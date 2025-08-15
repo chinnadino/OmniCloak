@@ -20,7 +20,6 @@ import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import {
   Download,
-  FileQuestion,
   Image as ImageIcon,
   Key,
   Loader2,
@@ -43,6 +42,36 @@ import {
 } from "react";
 import { Separator } from "./ui/separator";
 
+// This function wraps the Web Worker logic in a Promise, making it awaitable.
+const runWorker = (workerPath: string, payload: any, transfer?: Transferable[]): Promise<any> => {
+    return new Promise((resolve, reject) => {
+        const worker = new Worker(workerPath);
+
+        worker.onmessage = (event) => {
+            if (event.data.error) {
+                console.error("Worker Error:", event.data.error);
+                reject(new Error(event.data.error));
+            } else {
+                resolve(event.data);
+            }
+            worker.terminate();
+        };
+
+        worker.onerror = (error) => {
+            console.error("Actual Worker Error Obj:", error);
+            reject(new Error(`Worker failed: ${error.message}`));
+            worker.terminate();
+        };
+
+        if (transfer && transfer.length > 0) {
+            worker.postMessage(payload, transfer);
+        } else {
+            worker.postMessage(payload);
+        }
+    });
+};
+
+
 export default function DualLayerCloak() {
   const { toast } = useToast();
   const [activeTab, setActiveTab] = useState("encode");
@@ -56,38 +85,28 @@ export default function DualLayerCloak() {
   // --- Encode State ---
   const [decoyMessage, setDecoyMessage] = useState("");
   const [secretMessage, setSecretMessage] = useState("");
-  const [decoyPassword, setDecoyPassword] = useState("");
+  const [decoyPassword, setDecoyPassword] = useState(""); // Kept for UI consistency, but not used by decoy worker
   const [secretPassword, setSecretPassword] = useState("");
   const [showDecoyPassword, setShowDecoyPassword] = useState(false);
   const [showSecretPassword, setShowSecretPassword] = useState(false);
-  const {
-    postMessage: postEncode,
-    result: encodeResult,
-    error: encodeError,
-    loading: isEncoding,
-    reset: resetEncodeWorker,
-  } = useWorker('/dual-layer-encode-worker.js');
+  const [isEncoding, setIsEncoding] = useState(false);
+  
 
   // --- Decode State ---
   const [decodeDecoyPassword, setDecodeDecoyPassword] = useState("");
   const [decodeSecretPassword, setDecodeSecretPassword] = useState("");
   const [showDecodeDecoyPassword, setShowDecodeDecoyPassword] = useState(false);
   const [showDecodeSecretPassword, setShowDecodeSecretPassword] = useState(false);
-  const {
-    postMessage: postDecode,
-    result: decodeResult,
-    error: decodeError,
-    loading: isDecoding,
-    reset: resetDecodeWorker,
-  } = useWorker('/dual-layer-decode-worker.js');
+  const [isDecodingDecoy, setIsDecodingDecoy] = useState(false);
+  const [isDecodingSecret, setIsDecodingSecret] = useState(false);
+
   const [decodedDecoyMessage, setDecodedDecoyMessage] = useState<string | null>(null);
   const [decodedSecretMessage, setDecodedSecretMessage] = useState<string | null>(null);
-  const [decodingLevel, setDecodingLevel] = useState<'decoy' | 'secret' | null>(null);
 
   const [hasCopiedDecoy, setHasCopiedDecoy] = useState(false);
   const [hasCopiedSecret, setHasCopiedSecret] = useState(false);
 
-  const isProcessing = isEncoding || isDecoding;
+  const isProcessing = isEncoding || isDecodingDecoy || isDecodingSecret;
 
   const resetAllStates = () => {
     // Shared
@@ -99,14 +118,14 @@ export default function DualLayerCloak() {
     setSecretMessage("");
     setDecoyPassword("");
     setSecretPassword("");
-    resetEncodeWorker();
+    setIsEncoding(false);
     // Decode
     setDecodeDecoyPassword("");
     setDecodeSecretPassword("");
     setDecodedDecoyMessage(null);
     setDecodedSecretMessage(null);
-    setDecodingLevel(null);
-    resetDecodeWorker();
+    setIsDecodingDecoy(false);
+    setIsDecodingSecret(false);
   };
 
   const handleFileSelect = (file: File | null) => {
@@ -152,7 +171,7 @@ export default function DualLayerCloak() {
   };
 
   // --- ENCODING ---
-  const handleEncode = () => {
+  const handleEncode = async () => {
      if (!imageFile || !decoyMessage || !secretMessage || !secretPassword) {
       toast({
         variant: 'destructive',
@@ -162,42 +181,32 @@ export default function DualLayerCloak() {
       return;
     }
     
-    resetEncodeWorker();
+    setIsEncoding(true);
 
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      const dataUrl = e.target?.result as string;
-      const img = document.createElement('img');
-      img.onload = () => {
-        const canvas = document.createElement('canvas');
-        canvas.width = img.width;
-        canvas.height = img.height;
-        const ctx = canvas.getContext('2d');
-        if (!ctx) return;
-        ctx.drawImage(img, 0, 0);
-        const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-        postEncode({
-          imageData,
-          decoyMessage,
-          secretMessage,
-          decoyPassword,
-          secretPassword
-        }, [imageData.data.buffer]);
-      };
-      img.src = dataUrl;
-    };
-    reader.readAsDataURL(imageFile);
-  };
+    try {
+        const originalImageData = await getImageData(imageFile);
 
-  useEffect(() => {
-    if (encodeResult?.encodedImageData && imageFile) {
-        const { encodedImageData } = encodeResult;
-        const canvas = document.createElement('canvas');
-        canvas.width = encodedImageData.width;
-        canvas.height = encodedImageData.height;
-        canvas.getContext('2d')!.putImageData(encodedImageData, 0, 0);
+        // Step 1: Encode the decoy message
+        const { imageData: decoyLayerData } = await runWorker('/decoy-encode-worker.js', {
+            imageData: originalImageData,
+            message: decoyMessage,
+            // password is not used for decoy, but we could pass it if we wanted
+        }, [originalImageData.data.buffer]);
 
-        canvas.toBlob((blob) => {
+        // Step 2: Encode the secret message into the result of the first step
+        const { imageData: finalImageData } = await runWorker('/dual-layer-encode-worker.js', {
+            imageData: decoyLayerData,
+            message: secretMessage,
+            password: secretPassword,
+        }, [decoyLayerData.data.buffer]);
+
+        // Step 3: Create downloadable image from the final result
+        const finalCanvas = document.createElement('canvas');
+        finalCanvas.width = finalImageData.width;
+        finalCanvas.height = finalImageData.height;
+        finalCanvas.getContext('2d')!.putImageData(finalImageData, 0, 0);
+
+        finalCanvas.toBlob((blob) => {
             if (blob) {
                 handleDownload(blob, `dual-layer-${imageFile.name}.png`);
                 toast({
@@ -205,77 +214,83 @@ export default function DualLayerCloak() {
                     description: "Your new dual-layer image is downloading.",
                 });
             }
-        }, 'image/png'); // Ensure format is PNG
-    }
-  }, [encodeResult, imageFile, toast]);
+        }, 'image/png');
 
-  useEffect(() => {
-    if (encodeError) {
-      toast({
-        variant: "destructive",
-        title: "Encoding Error",
-        description: (encodeError as Error)?.message || "An unexpected error occurred."
-      });
-      resetEncodeWorker();
+    } catch (err: any) {
+        toast({ variant: 'destructive', title: "Encoding Error", description: err.message || "An unexpected error occurred" });
+    } finally {
+        setIsEncoding(false);
     }
-  }, [encodeError, resetEncodeWorker, toast]);
+  };
+
+
+  const getImageData = (file: File): Promise<ImageData> => {
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            const dataUrl = e.target?.result as string;
+            const img = document.createElement('img');
+            img.onload = () => {
+                const canvas = document.createElement('canvas');
+                canvas.width = img.width;
+                canvas.height = img.height;
+                const ctx = canvas.getContext('2d');
+                if (!ctx) return reject(new Error("Could not get canvas context"));
+                ctx.drawImage(img, 0, 0);
+                resolve(ctx.getImageData(0, 0, canvas.width, canvas.height));
+            };
+            img.onerror = () => reject(new Error("Could not load image"));
+            img.src = dataUrl;
+        };
+        reader.onerror = () => reject(new Error("Could not read file"));
+        reader.readAsDataURL(file);
+    });
+  }
+
 
   // --- DECODING ---
-  const handleDecode = (level: 'decoy' | 'secret') => {
-    if (!imagePreview) return;
+  const handleDecode = async (level: 'decoy' | 'secret') => {
+    if (!imageFile) return;
 
     if (level === 'secret' && !decodeSecretPassword) {
         toast({ variant: 'destructive', title: 'Password Required', description: 'The secret password is required to decode the secret message.'});
         return;
     }
     
-    resetDecodeWorker();
-    setDecodingLevel(level);
+    let setLoading, workerPath, payload;
+    
+    if (level === 'decoy') {
+        setLoading = setIsDecodingDecoy;
+        workerPath = '/decoy-decode-worker.js';
+        payload = {}; // No password needed for decoy
+        setDecodedDecoyMessage(null);
+    } else { // secret
+        setLoading = setIsDecodingSecret;
+        workerPath = '/dual-layer-decode-worker.js';
+        payload = { password: decodeSecretPassword };
+        setDecodedSecretMessage(null);
+    }
+    
+    setLoading(true);
 
-    if(level === 'decoy') setDecodedDecoyMessage(null);
-    if(level === 'secret') setDecodedSecretMessage(null);
+    try {
+        const imageData = await getImageData(imageFile);
+        const result = await runWorker(workerPath, { ...payload, imageData }, [imageData.data.buffer]);
+        
+        if (level === 'decoy') {
+            setDecodedDecoyMessage(result.message);
+        } else {
+            setDecodedSecretMessage(result.message);
+        }
+        toast({title: "Decoding Successful", description: `The ${level} message has been extracted.`})
 
-    const img = document.createElement('img');
-    img.onload = () => {
-        const canvas = document.createElement('canvas');
-        canvas.width = img.width;
-        canvas.height = img.height;
-        const ctx = canvas.getContext('2d');
-        if (!ctx) return;
-        ctx.drawImage(img, 0, 0);
-        const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-        postDecode({
-            imageData,
-            password: level === 'decoy' ? decodeDecoyPassword : decodeSecretPassword,
-            level
-        }, [imageData.data.buffer]);
-    };
-    img.src = imagePreview;
+    } catch (err: any) {
+        toast({ variant: 'destructive', title: `Decoding ${level} failed`, description: err.message || "An unexpected error occurred" });
+    } finally {
+        setLoading(false);
+    }
   }
 
-  useEffect(() => {
-    if (decodeResult) {
-      if (decodeResult.level === 'decoy' && typeof decodeResult.message === 'string') {
-        setDecodedDecoyMessage(decodeResult.message);
-      }
-      if (decodeResult.level === 'secret' && typeof decodeResult.message === 'string') {
-        setDecodedSecretMessage(decodeResult.message);
-      }
-      setDecodingLevel(null);
-    }
-  }, [decodeResult]);
-
-
-  useEffect(() => {
-    if (decodeError) {
-       toast({
-        variant: "destructive",
-        title: "Decoding Error",
-        description: (decodeError as Error)?.message || "An unexpected error occurred."
-      });
-      setDecodingLevel(null);
-    }
-  }, [decodeError, toast]);
 
   const handleCopy = (text: string, type: 'decoy' | 'secret') => {
     if(!text) return;
@@ -399,26 +414,18 @@ export default function DualLayerCloak() {
                             />
                         </div>
                         <div className="space-y-2">
-                            <Label htmlFor="decoyPassword">Decoy Password (Optional)</Label>
+                            <Label htmlFor="decoyPassword">Decoy Password (Not Used)</Label>
                              <div className="relative">
                                 <Key className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
                                 <Input
                                 id="decoyPassword"
                                 type={showDecoyPassword ? "text" : "password"}
-                                placeholder="An optional, simple password..."
+                                placeholder="Decoy is not encrypted"
                                 className="pl-10 pr-10"
                                 value={decoyPassword}
                                 onChange={(e) => setDecoyPassword(e.target.value)}
-                                disabled={!imageFile || isProcessing}
+                                disabled={true}
                                 />
-                                <button
-                                type="button"
-                                suppressHydrationWarning
-                                className="absolute right-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground"
-                                onClick={() => setShowDecoyPassword(!showDecoyPassword)}
-                                >
-                                {showDecoyPassword ? <EyeOff /> : <Eye />}
-                                </button>
                             </div>
                         </div>
                         <Separator className="my-6" />
@@ -486,30 +493,22 @@ export default function DualLayerCloak() {
                     <CardContent className="space-y-6">
                         {/* Decode Decoy */}
                         <div className="space-y-2">
-                            <Label htmlFor="decodeDecoyPassword">Decoy Password</Label>
+                            <Label htmlFor="decodeDecoyPassword">Decoy Password (Not Needed)</Label>
                             <div className="flex gap-2">
                                 <div className="relative flex-grow">
                                     <Key className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
                                     <Input
                                     id="decodeDecoyPassword"
                                     type={showDecodeDecoyPassword ? "text" : "password"}
-                                    placeholder="Password for decoy message..."
+                                    placeholder="Decoy is not encrypted"
                                     className="pl-10 pr-10"
                                     value={decodeDecoyPassword}
                                     onChange={(e) => setDecodeDecoyPassword(e.target.value)}
-                                    disabled={!imageFile || isProcessing}
+                                    disabled={true}
                                     />
-                                    <button
-                                    type="button"
-                                    suppressHydrationWarning
-                                    className="absolute right-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground"
-                                    onClick={() => setShowDecodeDecoyPassword(!showDecodeDecoyPassword)}
-                                    >
-                                    {showDecodeDecoyPassword ? <EyeOff /> : <Eye />}
-                                    </button>
                                 </div>
                                 <Button variant="secondary" onClick={() => handleDecode('decoy')} disabled={!imageFile || isProcessing}>
-                                    {isDecoding && decodingLevel === 'decoy' ? <Loader2 className="animate-spin"/> : 'Decode Decoy'}
+                                    {isDecodingDecoy ? <Loader2 className="animate-spin"/> : 'Decode Decoy'}
                                 </Button>
                             </div>
                         </div>
@@ -539,7 +538,7 @@ export default function DualLayerCloak() {
                                     </button>
                                 </div>
                                 <Button onClick={() => handleDecode('secret')} disabled={!imageFile || !decodeSecretPassword || isProcessing}>
-                                    {isDecoding && decodingLevel === 'secret' ? <Loader2 className="animate-spin"/> : 'Decode Secret'}
+                                    {isDecodingSecret ? <Loader2 className="animate-spin"/> : 'Decode Secret'}
                                 </Button>
                             </div>
                         </div>
@@ -597,7 +596,3 @@ export default function DualLayerCloak() {
     </div>
   );
 }
-
-    
-
-    
