@@ -483,93 +483,98 @@ export default function DualLayerCloak() {
                     </CardHeader>
                     <CardContent className="space-y-4">
                         {/* Decode Decoy */}
-                        <Label htmlFor="decodeDecoyPassword">Decoy Password</Label>
-                        <div className="flex gap-2">
-                             <div className="relative flex-grow">
-                                <Key className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
-                                <Input
-                                id="decodeDecoyPassword"
-                                type={showDecodeDecoyPassword ? "text" : "password"}
-                                placeholder="Password for decoy message..."
-                                className="pl-10 pr-10"
-                                value={decodeDecoyPassword}
-                                onChange={(e) => setDecodeDecoyPassword(e.target.value)}
-                                disabled={!imageFile || isProcessing}
-                                />
-                                <button
-                                type="button"
-                                suppressHydrationWarning
-                                className="absolute right-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground"
-                                onClick={() => setShowDecodeDecoyPassword(!showDecodeDecoyPassword)}
-                                >
-                                {showDecodeDecoyPassword ? <EyeOff /> : <Eye />}
-                                </button>
-                            </div>
-                            <Button variant="secondary" onClick={() => handleDecode('decoy')} disabled={!imageFile || isProcessing}>
-                                {isDecoding && decodingLevel === 'decoy' ? <Loader2 className="animate-spin"/> : 'Decode Decoy'}
-                            </Button>
-                        </div>
-                        {decodedDecoyMessage && (
-                            <div className="space-y-2 animate-fade-in">
-                                <Label>Extracted Decoy Message</Label>
-                                <div className="relative">
-                                    <Textarea
-                                        value={decodedDecoyMessage}
-                                        readOnly
-                                        rows={2}
-                                        className="font-code"
+                        <div className="space-y-2">
+                            <Label htmlFor="decodeDecoyPassword">Decoy Password</Label>
+                            <div className="flex gap-2">
+                                <div className="relative flex-grow">
+                                    <Key className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+                                    <Input
+                                    id="decodeDecoyPassword"
+                                    type={showDecodeDecoyPassword ? "text" : "password"}
+                                    placeholder="Password for decoy message..."
+                                    className="pl-10 pr-10"
+                                    value={decodeDecoyPassword}
+                                    onChange={(e) => setDecodeDecoyPassword(e.target.value)}
+                                    disabled={!imageFile || isProcessing}
                                     />
-                                    <Button variant="ghost" size="icon" className="absolute top-2 right-2 h-7 w-7" onClick={() => handleCopy(decodedDecoyMessage, 'decoy')}>
-                                        {hasCopiedDecoy ? <CopyCheck className="h-4 w-4"/> : <Copy className="h-4 w-4"/>}
-                                    </Button>
+                                    <button
+                                    type="button"
+                                    suppressHydrationWarning
+                                    className="absolute right-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground"
+                                    onClick={() => setShowDecodeDecoyPassword(!showDecodeDecoyPassword)}
+                                    >
+                                    {showDecodeDecoyPassword ? <EyeOff /> : <Eye />}
+                                    </button>
                                 </div>
+                                <Button variant="secondary" onClick={() => handleDecode('decoy')} disabled={!imageFile || isProcessing}>
+                                    {isDecoding && decodingLevel === 'decoy' ? <Loader2 className="animate-spin"/> : 'Decode Decoy'}
+                                </Button>
                             </div>
-                        )}
+                            {decodedDecoyMessage && (
+                                <div className="space-y-2 animate-fade-in">
+                                    <Label>Extracted Decoy Message</Label>
+                                    <div className="relative">
+                                        <Textarea
+                                            value={decodedDecoyMessage}
+                                            readOnly
+                                            rows={2}
+                                            className="font-code"
+                                        />
+                                        <Button variant="ghost" size="icon" className="absolute top-2 right-2 h-7 w-7" onClick={() => handleCopy(decodedDecoyMessage, 'decoy')}>
+                                            {hasCopiedDecoy ? <CopyCheck className="h-4 w-4"/> : <Copy className="h-4 w-4"/>}
+                                        </Button>
+                                    </div>
+                                </div>
+                            )}
+                        </div>
                         <Separator className="my-6" />
 
                         {/* Decode Secret */}
-                        <Label htmlFor="decodeSecretPassword">Secret Password</Label>
-                        <div className="flex gap-2">
-                             <div className="relative flex-grow">
-                                <Key className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
-                                <Input
-                                id="decodeSecretPassword"
-                                type={showDecodeSecretPassword ? "text" : "password"}
-                                placeholder="Password for the REAL secret..."
-                                className="pl-10 pr-10"
-                                value={decodeSecretPassword}
-                                onChange={(e) => setDecodeSecretPassword(e.target.value)}
-                                disabled={!imageFile || isProcessing}
-                                />
-                                <button
-                                type="button"
-                                suppressHydrationWarning
-                                className="absolute right-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground"
-                                onClick={() => setShowDecodeSecretPassword(!showDecodeSecretPassword)}
-                                >
-                                {showDecodeSecretPassword ? <EyeOff /> : <Eye />}
-                                </button>
-                            </div>
-                            <Button onClick={() => handleDecode('secret')} disabled={!imageFile || !decodeSecretPassword || isProcessing}>
-                                 {isDecoding && decodingLevel === 'secret' ? <Loader2 className="animate-spin"/> : 'Decode Secret'}
-                            </Button>
-                        </div>
-                         {decodedSecretMessage && (
-                            <div className="space-y-2 animate-fade-in">
-                                <Label>Extracted Secret Message</Label>
-                                 <div className="relative">
-                                    <Textarea
-                                        value={decodedSecretMessage}
-                                        readOnly
-                                        rows={2}
-                                        className="font-code"
+                         <div className="space-y-2">
+                            <Label htmlFor="decodeSecretPassword">Secret Password</Label>
+                            <div className="flex gap-2">
+                                <div className="relative flex-grow">
+                                    <Key className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+                                    <Input
+                                    id="decodeSecretPassword"
+                                    type={showDecodeSecretPassword ? "text" : "password"}
+                                    placeholder="Password for the REAL secret..."
+                                    className="pl-10 pr-10"
+                                    value={decodeSecretPassword}
+                                    onChange={(e) => setDecodeSecretPassword(e.target.value)}
+                                    disabled={!imageFile || isProcessing}
                                     />
-                                    <Button variant="ghost" size="icon" className="absolute top-2 right-2 h-7 w-7" onClick={() => handleCopy(decodedSecretMessage, 'secret')}>
-                                        {hasCopiedSecret ? <CopyCheck className="h-4 w-4"/> : <Copy className="h-4 w-4"/>}
-                                    </Button>
+                                    <button
+                                    type="button"
+                                    suppressHydrationWarning
+                                    className="absolute right-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground"
+                                    onClick={() => setShowDecodeSecretPassword(!showDecodeSecretPassword)}
+                                    >
+                                    {showDecodeSecretPassword ? <EyeOff /> : <Eye />}
+                                    </button>
                                 </div>
+                                <Button onClick={() => handleDecode('secret')} disabled={!imageFile || !decodeSecretPassword || isProcessing}>
+                                    {isDecoding && decodingLevel === 'secret' ? <Loader2 className="animate-spin"/> : 'Decode Secret'}
+                                </Button>
                             </div>
-                        )}
+                            {decodedSecretMessage && (
+                                <div className="space-y-2 animate-fade-in">
+                                    <Label>Extracted Secret Message</Label>
+                                    <div className="relative">
+                                        <Textarea
+                                            value={decodedSecretMessage}
+                                            readOnly
+                                            rows={2}
+                                            className="font-code"
+                                        />
+                                        <Button variant="ghost" size="icon" className="absolute top-2 right-2 h-7 w-7" onClick={() => handleCopy(decodedSecretMessage, 'secret')}>
+                                            {hasCopiedSecret ? <CopyCheck className="h-4 w-4"/> : <Copy className="h-4 w-4"/>}
+                                        </Button>
+                                    </div>
+                                </div>
+                            )}
+                        </div>
+
                          {!decodedDecoyMessage && !decodedSecretMessage && !isDecoding && (
                             <Alert variant="default" className="bg-muted/50 mt-4">
                                 <FileQuestion className="h-4 w-4" />
@@ -588,5 +593,3 @@ export default function DualLayerCloak() {
     </div>
   );
 }
-
-    
