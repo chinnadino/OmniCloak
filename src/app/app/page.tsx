@@ -22,11 +22,7 @@ type ToolInfo = {
     summary: string;
 }
 
-export default function AppPage() {
-  const [selectedTool, setSelectedTool] = useState<Tool | null>(null);
-  const { setToolName } = useUIState();
-
-  const toolMap: Record<Tool, ToolInfo> = {
+const toolMap: Record<Tool, ToolInfo> = {
     image: { 
       title: "Image Cloak", 
       component: <ImageCloak />,
@@ -63,6 +59,10 @@ export default function AppPage() {
       summary: "Splits a message across an image, video, and audio file for maximum security."
     },
   };
+
+export default function AppPage() {
+  const [selectedTool, setSelectedTool] = useState<Tool | null>(null);
+  const { setToolName } = useUIState();
 
   useEffect(() => {
     if (selectedTool) {
