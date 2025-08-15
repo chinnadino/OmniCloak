@@ -1,184 +1,129 @@
 
-// A more robust LSB steganography worker for dual-layer decoding.
-self.importScripts('https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.2.0/crypto-js.min.js');
-
+// A robust LSB steganography worker for dual-layer decoding.
 
 // --- UTILITY FUNCTIONS ---
 
-// Converts a string to an array of bits.
-const stringToBits = (str) => {
-    let bits = [];
-    for (let i = 0; i < str.length; i++) {
-        let charCode = str.charCodeAt(i);
-        // Get 8 bits for each character
-        for (let j = 7; j >= 0; j--) {
-            bits.push((charCode >> j) & 1);
-        }
+// Converts a binary string to a text string.
+function binaryToText(binary) {
+    const chars = [];
+    for (let i = 0; i < binary.length; i += 8) {
+        chars.push(String.fromCharCode(parseInt(binary.substring(i, i + 8), 2)));
+    }
+    return chars.join('');
+}
+
+// Decrypts a message with a password using a simple XOR cipher.
+function xorDecrypt(encryptedMessage, password) {
+    if (!password) return encryptedMessage;
+    let decrypted = '';
+    for (let i = 0; i < encryptedMessage.length; i++) {
+        const encryptedChar = encryptedMessage.charCodeAt(i);
+        const passwordChar = password.charCodeAt(i % password.length);
+        decrypted += String.fromCharCode(encryptedChar ^ passwordChar);
+    }
+    return decrypted;
+}
+
+// Extracts a specific number of bits from the image data starting at a given position.
+function extractBits(data, startBit, count) {
+    let bits = '';
+    for (let i = 0; i < count; i++) {
+        const bitIndex = startBit + i;
+        const pixelIndex = Math.floor(bitIndex / 3);
+        const componentIndex = bitIndex % 3;
+        const dataIndex = pixelIndex * 4 + componentIndex;
+        bits += (data[dataIndex] & 1).toString();
     }
     return bits;
-};
+}
 
-// Converts an array of bits back to a string.
-const bitsToString = (bits) => {
-    let str = "";
-    for (let i = 0; i < bits.length; i += 8) {
-        let byteBits = bits.slice(i, i + 8);
-        if (byteBits.length < 8) continue; // Ignore incomplete bytes
-        let charCode = 0;
-        for (let j = 0; j < 8; j++) {
-            charCode = (charCode << 1) | byteBits[j];
-        }
-        str += String.fromCharCode(charCode);
-    }
-    return str;
-};
 
-// Decodes bits from the image data's least significant bits (LSB).
-const decodeBits = (imageData, bitCount) => {
-    let bits = [];
+// --- CORE DECODING LOGIC ---
+
+/**
+ * Finds and decodes a message from the imageData.
+ * @param {ImageData} imageData - The pixel data of the image.
+ * @param {string} password - The password to decrypt the message.
+ * @param {string} marker - The unique marker to search for.
+ * @returns {object} An object containing the decoded message and the next bit position.
+ */
+function decodeMessage(imageData, password, marker) {
     const data = imageData.data;
-    for (let i = 0; i < data.length && bits.length < bitCount; i++) {
-        if ((i + 1) % 4 !== 0) { // Skip alpha channel
-            bits.push(data[i] & 1);
-        }
-    }
-    return bits;
-};
-
-
-// Main decoding logic for a single layer.
-const decodeMessage = (imageData, marker, password) => {
-    const data = imageData.data;
-    const markerBits = stringToBits(marker);
-    const markerLength = markerBits.length;
-    const maxCapacity = data.length * 3 / 4; // Max bits available (RGB channels)
-
+    const markerBinary = textToBinary(marker);
+    const markerLength = markerBinary.length;
     let bitIndex = 0;
-    let foundMarker = false;
 
-    // Search for the marker in the image data
-    for (let i = 0; i < data.length && bitIndex <= maxCapacity - markerLength; i++) {
-        if ((i + 1) % 4 === 0) continue; // Skip alpha channel
+    // Search for the marker
+    while (bitIndex <= data.length * 8 - markerLength) {
+        const currentBits = extractBits(data, bitIndex, markerLength);
+        if (currentBits === markerBinary) {
+            // Marker found, now decode the rest of the data
+            let currentPosition = bitIndex + markerLength;
 
-        // Check if the next sequence of bits matches the marker
-        let potentialMarkerBits = [];
-        let tempIndex = i;
-        while(potentialMarkerBits.length < markerLength && tempIndex < data.length) {
-            if((tempIndex + 1) % 4 !== 0) {
-                potentialMarkerBits.push(data[tempIndex] & 1);
+            // 1. Extract password length (16 bits) and password
+            const passLengthBinary = extractBits(data, currentPosition, 16);
+            const passLength = parseInt(passLengthBinary, 2);
+            currentPosition += 16;
+            
+            const passBinary = extractBits(data, currentPosition, passLength);
+            const storedPassword = binaryToText(passBinary);
+            currentPosition += passLength;
+
+            // 2. Check if the provided password matches
+            if (storedPassword !== password) {
+                // Return null message but continue searching from the next bit
+                bitIndex++;
+                continue; 
             }
-            tempIndex++;
-        }
 
-        if (potentialMarkerBits.every((bit, idx) => bit === markerBits[idx])) {
-            foundMarker = true;
-            bitIndex = i; // Start of the marker found
-            break;
+            // 3. Extract message length (32 bits) and message
+            const messageLengthBinary = extractBits(data, currentPosition, 32);
+            const messageLength = parseInt(messageLengthBinary, 2);
+            currentPosition += 32;
+
+            const messageBinary = extractBits(data, currentPosition, messageLength);
+            const encryptedMessage = binaryToText(messageBinary);
+            currentPosition += messageLength;
+
+            // 4. Decrypt and return the message
+            const message = xorDecrypt(encryptedMessage, password);
+            return { message, nextBit: currentPosition };
         }
+        bitIndex++;
     }
-
-    if (!foundMarker) {
-        throw new Error(`Could not find the ${marker} marker. The image may not contain this layer or is corrupted.`);
-    }
-
-    // Position the bit index right after the marker
-    let pixelIndex = bitIndex;
-    let bitsReadForMarker = 0;
-    while(bitsReadForMarker < markerLength) {
-        if ((pixelIndex + 1) % 4 !== 0) {
-            bitsReadForMarker++;
-        }
-        pixelIndex++;
-    }
+    
+    // If we get here, the marker was not found at all
+    return { message: null, nextBit: -1 };
+}
 
 
-    // --- Extract Password Length (next 8 bits) ---
-    let passwordLengthBits = [];
-    let tempPixelIndex = pixelIndex;
-    while(passwordLengthBits.length < 8 && tempPixelIndex < data.length) {
-        if ((tempPixelIndex + 1) % 4 !== 0) {
-           passwordLengthBits.push(data[tempPixelIndex] & 1);
-        }
-        tempPixelIndex++;
-    }
-    const passwordLength = parseInt(bitsToString(passwordLengthBits), 2);
-    pixelIndex = tempPixelIndex;
-
-    // --- Extract Password ---
-    let extractedPasswordBits = [];
-    tempPixelIndex = pixelIndex;
-     while(extractedPasswordBits.length < passwordLength * 8 && tempPixelIndex < data.length) {
-        if ((tempPixelIndex + 1) % 4 !== 0) {
-           extractedPasswordBits.push(data[tempPixelIndex] & 1);
-        }
-        tempPixelIndex++;
-    }
-    const extractedPassword = bitsToString(extractedPasswordBits);
-    pixelIndex = tempPixelIndex;
-
-    // --- Extract Message Length (next 32 bits) ---
-    let msgLengthBits = [];
-    tempPixelIndex = pixelIndex;
-     while(msgLengthBits.length < 32 && tempPixelIndex < data.length) {
-        if ((tempPixelIndex + 1) % 4 !== 0) {
-           msgLengthBits.push(data[tempPixelIndex] & 1);
-        }
-        tempPixelIndex++;
-    }
-    const msgLength = parseInt(bitsToString(msgLengthBits), 2);
-    pixelIndex = tempPixelIndex;
-
-
-    // --- Extract Message ---
-    let msgBits = [];
-    tempPixelIndex = pixelIndex;
-     while(msgBits.length < msgLength * 8 && tempPixelIndex < data.length) {
-        if ((tempPixelIndex + 1) % 4 !== 0) {
-           msgBits.push(data[tempPixelIndex] & 1);
-        }
-        tempPixelIndex++;
-    }
-
-    let message = bitsToString(msgBits);
-
-    // --- Decrypt if necessary ---
-    if (extractedPassword) {
-        if (!password) {
-            throw new Error("Message is encrypted, but no password was provided.");
-        }
-        if (password !== extractedPassword) {
-             throw new Error("Incorrect password for this layer.");
-        }
-        try {
-            const bytes = CryptoJS.AES.decrypt(message, password);
-            const decryptedMessage = bytes.toString(CryptoJS.enc.Utf8);
-            if (!decryptedMessage) {
-                 throw new Error("Decryption failed. The password may be incorrect or the data is corrupted.");
-            }
-            return decryptedMessage;
-        } catch (e) {
-            throw new Error("Decryption failed. The password may be incorrect or the data is corrupted.");
-        }
-    }
-
-    return message;
-};
-
-
-self.onmessage = (event) => {
-    const { imageData, password, level } = event.data;
-
+self.onmessage = function(e) {
     try {
+        const { imageData, password, level } = e.data;
+
         if (level === 'decoy') {
-            const message = decodeMessage(imageData, '[DECOY_MSG]', password);
-            self.postMessage({ level: 'decoy', message });
+            const { message } = decodeMessage(imageData, password, '[DECOY_MSG]');
+            if (message === null) {
+                 throw new Error('Decoy message not found or password incorrect.');
+            }
+            self.postMessage({ level, message });
+
         } else if (level === 'secret') {
-            const message = decodeMessage(imageData, '[SECRET_MSG]', password);
-            self.postMessage({ level: 'secret', message });
+            // To find the secret message, we first have to find and skip over the decoy message.
+            const decoyResult = decodeMessage(imageData, decoyPassword, '[DECOY_MSG]');
+            const { message } = decodeMessage(imageData, password, '[SECRET_MSG]');
+            
+             if (message === null) {
+                 throw new Error('Secret message not found or password incorrect.');
+            }
+            self.postMessage({ level, message });
         } else {
-            throw new Error('Invalid decoding level specified.');
+             throw new Error('Invalid decoding level specified.');
         }
-    } catch (e) {
-        self.postMessage({ error: e.message });
+
+    } catch (error) {
+        self.postMessage({ error: error.message });
     }
 };
+
+    

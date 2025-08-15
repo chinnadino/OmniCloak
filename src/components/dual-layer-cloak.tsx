@@ -71,7 +71,7 @@ export default function DualLayerCloak() {
   // --- Decode State ---
   const [decodeDecoyPassword, setDecodeDecoyPassword] = useState("");
   const [decodeSecretPassword, setDecodeSecretPassword] = useState("");
-  const [showDecodeDecoyPassword, setShowDecodeDecodeDecoyPassword] = useState(false);
+  const [showDecodeDecoyPassword, setShowDecodeDecoyPassword] = useState(false);
   const [showDecodeSecretPassword, setShowDecodeSecretPassword] = useState(false);
   const {
     postMessage: postDecode,
@@ -565,10 +565,11 @@ export default function DualLayerCloak() {
                     </div>
                      <Textarea
                         id="decoyOutput"
-                        value={decodedDecoyMessage || "Decoded message will appear here..."}
+                        placeholder="Decoded message will appear here..."
+                        value={decodedDecoyMessage || ""}
                         readOnly
                         rows={2}
-                        className="font-code bg-muted/50"
+                        className="font-code bg-muted/50 placeholder:text-muted-foreground/50"
                     />
                 </div>
                  <Separator />
@@ -582,10 +583,11 @@ export default function DualLayerCloak() {
                     </div>
                      <Textarea
                         id="secretOutput"
-                        value={decodedSecretMessage || "Decoded message will appear here..."}
+                        placeholder="Decoded message will appear here..."
+                        value={decodedSecretMessage || ""}
                         readOnly
                         rows={2}
-                        className="font-code bg-muted/50"
+                        className="font-code bg-muted/50 placeholder:text-muted-foreground/50"
                     />
                 </div>
             </CardContent>

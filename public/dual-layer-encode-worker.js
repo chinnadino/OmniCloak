@@ -1,106 +1,89 @@
 
-// A more robust LSB steganography worker for dual-layer encoding.
-self.importScripts('https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.2.0/crypto-js.min.js');
-
+// A robust LSB steganography worker for dual-layer encoding.
 
 // --- UTILITY FUNCTIONS ---
 
-const stringToBits = (str) => {
-    let bits = [];
-    for (let i = 0; i < str.length; i++) {
-        let charCode = str.charCodeAt(i);
-        // Get 8 bits for each character
-        for (let j = 7; j >= 0; j--) {
-            bits.push((charCode >> j) & 1);
-        }
+// Converts a string to an array of its character codes' binary representations.
+function textToBinary(text) {
+    return text.split('').map(char => char.charCodeAt(0).toString(2).padStart(8, '0')).join('');
+}
+
+// Encrypts a message with a password using a simple XOR cipher.
+// Note: This is not cryptographically secure, but serves as a deterrent.
+function xorEncrypt(message, password) {
+    if (!password) return message;
+    let encrypted = '';
+    for (let i = 0; i < message.length; i++) {
+        const messageChar = message.charCodeAt(i);
+        const passwordChar = password.charCodeAt(i % password.length);
+        encrypted += String.fromCharCode(messageChar ^ passwordChar);
     }
-    return bits;
-};
+    return encrypted;
+}
+
 
 // --- CORE ENCODING LOGIC ---
 
 /**
- * Embeds a full message payload into image data.
- * @param {ImageData} imageData - The source image data to modify.
- * @param {string} marker - A unique string marker for the message layer (e.g., '[DECOY_MSG]').
- * @param {string} message - The secret message to hide.
- * @param {string} password - The password for encryption (can be empty).
- * @returns {ImageData} The modified image data with the message embedded.
+ * Embeds a message into the imageData.
+ * @param {ImageData} imageData - The pixel data of the image.
+ * @param {string} message - The message to hide.
+ * @param {string} password - The password to encrypt the message.
+ * @param {string} marker - A unique string to mark the start of the data.
+ * @param {number} startBit - The bit position to start writing from.
+ * @returns {number} The next available bit position after writing.
  */
-const encodeMessage = (imageData, marker, message, password) => {
+function encodeMessage(imageData, message, password, marker, startBit) {
     const data = imageData.data;
-    const capacity = data.length / 4 * 3; // Total bits available (3 per pixel)
+    const encryptedMessage = xorEncrypt(message, password);
 
-    // Encrypt the message if a password is provided
-    const finalMessage = password ? CryptoJS.AES.encrypt(message, password).toString() : message;
-    
-    // Create the full payload to embed
-    const markerBits = stringToBits(marker);
-    const passwordBits = stringToBits(password);
-    const passwordLengthBits = stringToBits(String.fromCharCode(password.length)); // Store length as a character
-    const messageBits = stringToBits(finalMessage);
-    const messageLengthBits = stringToBits(String.fromCharCode(finalMessage.length >> 24, finalMessage.length >> 16, finalMessage.length >> 8, finalMessage.length)); // 32-bit length
-    
-    const payloadBits = [
-        ...markerBits,
-        ...passwordLengthBits,
-        ...passwordBits,
-        ...messageLengthBits,
-        ...messageBits
-    ];
+    // Combine all data to be hidden: marker, password length, password, message length, message
+    const passwordBinary = textToBinary(password);
+    const messageBinary = textToBinary(encryptedMessage);
 
-    if (payloadBits.length > capacity) {
-        throw new Error(`Message is too long to hide in this image. Required: ${payloadBits.length} bits, Available: ${capacity} bits.`);
+    const passwordLengthBinary = passwordBinary.length.toString(2).padStart(16, '0'); // 16 bits for password length
+    const messageLengthBinary = messageBinary.length.toString(2).padStart(32, '0'); // 32 bits for message length
+    const markerBinary = textToBinary(marker);
+
+    const binaryData = markerBinary + passwordLengthBinary + passwordBinary + messageLengthBinary + messageBinary;
+    
+    if (binaryData.length + startBit > data.length * 8) {
+        throw new Error('Message and password are too long for this image.');
     }
 
-    // Embed the payload bits into the image data
-    let bitIndex = 0;
-    for (let i = 0; i < data.length && bitIndex < payloadBits.length; i++) {
-        if ((i + 1) % 4 !== 0) { // Skip the alpha channel
-            // Modify the least significant bit (LSB)
-            data[i] = (data[i] & 0xFE) | payloadBits[bitIndex];
-            bitIndex++;
-        }
+    let bitIndex = startBit;
+    for (let i = 0; i < binaryData.length; i++) {
+        const pixelIndex = Math.floor(bitIndex / 3); // 3 bits per pixel (RGB)
+        const componentIndex = bitIndex % 3; // R=0, G=1, B=2
+        const dataIndex = pixelIndex * 4 + componentIndex;
+
+        // Clear the LSB and set it to the new bit
+        data[dataIndex] = (data[dataIndex] & 0xFE) | parseInt(binaryData[i], 2);
+        bitIndex++;
     }
     
-    return imageData;
-};
+    return bitIndex; // Return the next free bit
+}
 
 
-// --- WEB WORKER LOGIC ---
-
-self.onmessage = (event) => {
-    const {
-        imageData,
-        decoyMessage,
-        secretMessage,
-        decoyPassword,
-        secretPassword
-    } = event.data;
-
+self.onmessage = function(e) {
     try {
-        // Step 1: Encode the decoy message into the original image data.
-        const decoyEncodedImageData = encodeMessage(
-            imageData,
-            '[DECOY_MSG]',
-            decoyMessage,
-            decoyPassword
-        );
+        const { imageData, decoyMessage, secretMessage, decoyPassword, secretPassword } = e.data;
+        
+        // --- DECOY ENCODING ---
+        const decoyMarker = '[DECOY_MSG]';
+        const nextBit = encodeMessage(imageData, decoyMessage, decoyPassword, decoyMarker, 0);
 
-        // Step 2: Encode the secret message into the *result* of the first encoding.
-        // This creates the second layer.
-        const finalEncodedImageData = encodeMessage(
-            decoyEncodedImageData,
-            '[SECRET_MSG]',
-            secretMessage,
-            secretPassword
-        );
+        // --- SECRET ENCODING ---
+        // The secret message is encoded *after* the decoy message in the same image data.
+        const secretMarker = '[SECRET_MSG]';
+        encodeMessage(imageData, secretMessage, secretPassword, secretMarker, nextBit);
 
-        // Send the final result back to the main thread
-        self.postMessage({ encodedImageData: finalEncodedImageData }, [finalEncodedImageData.data.buffer]);
-
-    } catch (e) {
-        // If any error occurs (e.g., message too long), send an error message back.
-        self.postMessage({ error: e.message });
+        self.postMessage({ encodedImageData: imageData }, [imageData.data.buffer]);
+    } catch (error) {
+        self.postMessage({ error: error.message });
     }
 };
+
+
+    
