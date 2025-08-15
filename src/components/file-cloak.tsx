@@ -290,7 +290,7 @@ export default function FileCloak({ fileType }: FileCloakProps) {
   const renderMedia = () => {
     if (!mediaPreview) return null;
     if (fileType === 'video') {
-      return <video src={mediaPreview} controls className="w-full rounded-lg" />;
+      return <video src={mediaPreview} controls className="w-full h-full rounded-lg object-contain" />;
     }
     if (fileType === 'audio') {
       return <audio src={mediaPreview} controls className="w-full" />;
@@ -324,8 +324,7 @@ export default function FileCloak({ fileType }: FileCloakProps) {
                       isDragging
                         ? "border-primary bg-primary/10"
                         : "border-border hover:border-primary/50",
-                      isLoading && "cursor-not-allowed opacity-50",
-                      file && (fileType === 'video' || fileType === 'audio') && 'p-0 aspect-video'
+                      isLoading && "cursor-not-allowed opacity-50"
                     )}
                     onDragLeave={() => setIsDragging(false)}
                     onDragOver={(e) => e.preventDefault()}
@@ -333,18 +332,20 @@ export default function FileCloak({ fileType }: FileCloakProps) {
                   >
                     {file ? (
                       <div className="relative flex flex-col items-center justify-center w-full h-full space-y-4 animate-fade-in">
-                        {mediaPreview && (fileType === 'video' || fileType === 'audio') ? (
-                          renderMedia()
+                        {mediaPreview && (fileType === 'video') ? (
+                          <div className="w-full aspect-video">
+                            {renderMedia()}
+                          </div>
+                        ) : mediaPreview && (fileType === 'audio') ? (
+                            renderMedia()
                         ) : (
                           <FileCheck className="w-16 h-16 text-primary" />
                         )}
-                         <div className={cn("text-center", mediaPreview && (fileType === 'video' || fileType === 'audio') ? "absolute bottom-2 bg-background/80 px-2 rounded" : "")}>
+                         <div className={cn("text-center", (mediaPreview && (fileType === 'video' || fileType === 'audio')) ? "mt-4" : "")}>
                           <p className="font-semibold break-all text-sm">{file.name}</p>
-                           {!(mediaPreview && (fileType === 'video' || fileType === 'audio')) && (
-                             <p className="text-xs text-muted-foreground">
-                                {(file.size / 1024 / 1024).toFixed(2)} MB
-                              </p>
-                           )}
+                           <p className="text-xs text-muted-foreground">
+                            {(file.size / 1024 / 1024).toFixed(2)} MB
+                          </p>
                         </div>
                       </div>
                     ) : (
