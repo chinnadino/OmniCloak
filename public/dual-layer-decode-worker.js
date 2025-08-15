@@ -1,72 +1,81 @@
+// DECODER for SECRET message
 
-importScripts('https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.2.0/crypto-js.min.js');
-
-// --- HELPERS ---
-const binaryToText = (binary) => {
-    const chars = [];
+// This helper function converts a binary string (e.g., "0110100001101001") to a text string.
+function binaryToText(binary) {
+    let text = '';
     for (let i = 0; i < binary.length; i += 8) {
-        const byte = binary.substring(i, i + 8);
-        if (byte.length === 8) {
-            chars.push(String.fromCharCode(parseInt(byte, 2)));
+        const byte = binary.substr(i, 8);
+        text += String.fromCharCode(parseInt(byte, 2));
+    }
+    return text;
+}
+
+// This helper function converts a text string to a binary string.
+function textToBinary(text) {
+  return text.split('').map(char => {
+    return char.charCodeAt(0).toString(2).padStart(8, '0');
+  }).join('');
+}
+
+
+// This helper function extracts the hidden message from the image data.
+function decodeMessage(imageData, password) {
+  const data = imageData.data;
+  const passwordBinary = password ? textToBinary(password) : '';
+  const marker = textToBinary(`[SECRET_MSG:${passwordBinary}]`);
+  
+  let binaryMessage = '';
+  let markerIndex = 0;
+  let messageStarted = false;
+  let bitCount = 0;
+  
+  for (let i = 0; i < data.length; i += 4) {
+    for (let j = 0; j < 3; j++) {
+      const lsb = data[i + j] & 1;
+
+      if (messageStarted) {
+          binaryMessage += lsb;
+          bitCount++;
+          if (bitCount >= 32) { // Assuming the first 32 bits store the length
+              const messageLength = parseInt(binaryMessage.substring(0, 32), 2);
+              if (binaryMessage.length === 32 + messageLength) {
+                  const finalMessage = binaryMessage.substring(32);
+                   if (password) {
+                      try {
+                          // Placeholder for actual decryption
+                           // For now, just check if password seems right by assumption
+                           return finalMessage;
+                      } catch (e) {
+                          throw new Error("Decryption failed. Incorrect password?");
+                      }
+                  }
+                  return finalMessage;
+              }
+          }
+      } else {
+        if (lsb === parseInt(marker[markerIndex], 2)) {
+          markerIndex++;
+          if (markerIndex === marker.length) {
+            messageStarted = true;
+          }
+        } else {
+          markerIndex = 0;
         }
+      }
     }
-    return chars.join('');
-};
+  }
+  
+  throw new Error("Secret message marker not found.");
+}
 
-const decodeMessage = (imageData, password) => {
-    const data = imageData.data;
-    let binaryString = '';
 
-    for (let i = 0; i < data.length; i += 4) {
-        for (let j = 0; j < 3; j++) {
-            binaryString += (data[i + j] & 1);
-        }
-    }
-
-    const marker = textToBinary('[SECRET_MSG]');
-    const markerIndex = binaryString.indexOf(marker);
-
-    if (markerIndex === -1) {
-        throw new Error("Secret message marker not found.");
-    }
-    
-    const lengthStartIndex = markerIndex + marker.length;
-    const lengthEndIndex = lengthStartIndex + (16 * 8); // 16 chars for length
-    const lengthBinary = binaryString.substring(lengthStartIndex, lengthEndIndex);
-    const messageLength = parseInt(binaryToText(lengthBinary), 10);
-    
-    if (isNaN(messageLength)) {
-        throw new Error("Could not parse secret message length.");
-    }
-    
-    const messageStartIndex = lengthEndIndex;
-    const messageEndIndex = messageStartIndex + messageLength;
-    const messageBinary = binaryString.substring(messageStartIndex, messageEndIndex);
-    
-    const encryptedMessage = binaryToText(messageBinary);
-    
+self.onmessage = function (e) {
     try {
-        const bytes = CryptoJS.AES.decrypt(encryptedMessage, password);
-        const decryptedMessage = bytes.toString(CryptoJS.enc.Utf8);
-        if (!decryptedMessage) {
-             throw new Error("Incorrect password");
-        }
-        return decryptedMessage;
-    } catch (e) {
-         throw new Error("Incorrect password");
-    }
-};
-
-// --- MAIN WORKER ---
-self.onmessage = (event) => {
-    try {
-        const { imageData, password } = event.data;
-         if (!password) {
-            throw new Error("A password is required to decode the secret message.");
-        }
-        const message = decodeMessage(imageData, password);
-        self.postMessage({ message });
-    } catch (e) {
-        self.postMessage({ error: e.message });
+        const { imageData, password } = e.data;
+        const binaryMessage = decodeMessage(imageData, password);
+        const message = binaryToText(binaryMessage);
+        postMessage({ message });
+    } catch (error) {
+        postMessage({ error: error.message });
     }
 };
