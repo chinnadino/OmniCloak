@@ -10,14 +10,15 @@ import SteganographicBundler from "@/components/steganographic-bundler";
 import { useUIState } from "@/components/ui-state-provider";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
-import { ArrowLeft, Film, Image as ImageIcon, Music, ShieldQuestion, PenTool, Puzzle, Layers, Package, QrCode, Link as LinkIcon } from "lucide-react";
+import { ArrowLeft, Film, Image as ImageIcon, Music, ShieldQuestion, PenTool, Puzzle, Layers, Package, QrCode, Link as LinkIcon, Video } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import QRCloak from "@/components/qr-cloak";
 import URLCloak from "@/components/url-cloak";
+import VideoFileBundler from "@/components/video-file-bundler";
 
 
-type Tool = "image" | "video" | "audio" | "document" | "text" | "multimodal" | "dual-layer" | "bundler" | "qr-cloak" | "url-cloak";
+type Tool = "image" | "video" | "audio" | "document" | "text" | "multimodal" | "dual-layer" | "bundler" | "qr-cloak" | "url-cloak" | "video-bundler";
 
 type ToolInfo = {
     title: string;
@@ -55,6 +56,11 @@ const toolMap: Record<Tool, ToolInfo> = {
         title: "Steganographic Bundler",
         component: <SteganographicBundler />,
         summary: "Hides a secret file (e.g., a PDF) inside a cover image."
+    },
+    "video-bundler": {
+        title: "Video File Bundler",
+        component: <VideoFileBundler />,
+        summary: "Hides a secret file (e.g., a PDF) inside a cover video."
     },
     video: { 
       title: "Video Cloak", 
@@ -154,6 +160,13 @@ export default function AppPage() {
           icon={<Package className="w-12 h-12 mb-4 text-primary" />}
           onClick={() => handleToolSelect("bundler")}
           delay="400"
+        />
+        <ToolCard
+          title="Video File Bundler"
+          description="Hide a secret file (e.g., a PDF) inside a video."
+          icon={<Video className="w-12 h-12 mb-4 text-primary" />}
+          onClick={() => handleToolSelect("video-bundler")}
+          delay="450"
         />
          <ToolCard
           title="Video Cloak"
