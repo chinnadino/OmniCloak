@@ -53,7 +53,7 @@ const toolMap: Record<Tool, ToolInfo> = {
       summary: "Hides your message invisibly in AI-generated text using characters you can't see."
     },
     bundler: {
-        title: "Steganographic Bundler",
+        title: "Image File Bundler",
         component: <SteganographicBundler />,
         summary: "Hides a secret file (e.g., a PDF) inside a cover image."
     },
@@ -155,7 +155,7 @@ export default function AppPage() {
           delay="300"
         />
         <ToolCard
-          title="Steganographic Bundler"
+          title="Image File Bundler"
           description="Hide a secret file (e.g., a PDF) inside an image."
           icon={<Package className="w-12 h-12 mb-4 text-primary" />}
           onClick={() => handleToolSelect("bundler")}

@@ -68,7 +68,7 @@ OmniCloak offers five distinct tools, each designed for a specific data-hiding s
     4.  The final text can be copied and pasted anywhere (emails, documents, websites) and will look completely normal, but it secretly carries your hidden data.
 - **Best For**: Hiding secrets in plain sight within text-based communication channels.
 
-### 2.6 Steganographic Bundler
+### 2.6 Image File Bundler
 
 - **Purpose**: To hide an entire file (e.g., a PDF, document, or another image) inside a cover image.
 - **How it Works**: This tool embeds the binary data of a secret file into the pixels of a cover image. It creates a special header inside the image data that stores the original filename and file type. When decoding, it reads this header to reconstruct and download the original secret file. The output is a single PNG image that looks normal but contains the hidden file.
