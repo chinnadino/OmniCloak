@@ -79,6 +79,7 @@ export default function FileCloak({ fileType }: FileCloakProps) {
   // Shared state
   const [file, setFile] = useState<File | null>(null);
   const [mediaPreview, setMediaPreview] = useState<string | null>(null);
+  const [aspectRatio, setAspectRatio] = useState<number | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -179,6 +180,7 @@ export default function FileCloak({ fileType }: FileCloakProps) {
       setUncloakPassword("");
       setUncloakedMessage(null);
       setMediaPreview(null);
+      setAspectRatio(null);
       setPrompt("");
       setSourceTab("upload");
       resetEncodeWorker();
@@ -195,6 +197,17 @@ export default function FileCloak({ fileType }: FileCloakProps) {
     const reader = new FileReader();
     reader.onload = (e) => setMediaPreview(e.target?.result as string);
     reader.readAsDataURL(selectedFile);
+
+    if (fileType === 'video' && selectedFile) {
+      const video = document.createElement('video');
+      video.src = URL.createObjectURL(selectedFile);
+      video.onloadedmetadata = () => {
+        setAspectRatio(video.videoWidth / video.videoHeight);
+        URL.revokeObjectURL(video.src); // Clean up
+      };
+    } else {
+        setAspectRatio(null); // Reset for non-video files
+    }
   };
 
   const handleFileUpload = (e: ChangeEvent<HTMLInputElement>) => {
@@ -290,7 +303,11 @@ export default function FileCloak({ fileType }: FileCloakProps) {
   const renderMedia = () => {
     if (!mediaPreview) return null;
     if (fileType === 'video') {
-      return <video src={mediaPreview} controls className="w-full h-full rounded-lg object-contain" />;
+      return (
+        <div className="w-full" style={aspectRatio ? { aspectRatio: `${aspectRatio}` } : {}}>
+            <video src={mediaPreview} controls className="w-full h-full rounded-lg object-contain" />
+        </div>
+      );
     }
     if (fileType === 'audio') {
       return <audio src={mediaPreview} controls className="w-full" />;
@@ -324,7 +341,8 @@ export default function FileCloak({ fileType }: FileCloakProps) {
                       isDragging
                         ? "border-primary bg-primary/10"
                         : "border-border hover:border-primary/50",
-                      isLoading && "cursor-not-allowed opacity-50"
+                      isLoading && "cursor-not-allowed opacity-50",
+                      file && mediaPreview && fileType !== 'video' && 'p-4' // reduce padding if not a video
                     )}
                     onDragLeave={() => setIsDragging(false)}
                     onDragOver={(e) => e.preventDefault()}
@@ -332,16 +350,12 @@ export default function FileCloak({ fileType }: FileCloakProps) {
                   >
                     {file ? (
                       <div className="relative flex flex-col items-center justify-center w-full h-full space-y-4 animate-fade-in">
-                        {mediaPreview && (fileType === 'video') ? (
-                          <div className="w-full aspect-video">
-                            {renderMedia()}
-                          </div>
-                        ) : mediaPreview && (fileType === 'audio') ? (
+                        {mediaPreview && (fileType === 'video' || fileType === 'audio') ? (
                             renderMedia()
                         ) : (
                           <FileCheck className="w-16 h-16 text-primary" />
                         )}
-                         <div className={cn("text-center", (mediaPreview && (fileType === 'video' || fileType === 'audio')) ? "mt-4" : "")}>
+                         <div className={cn("text-center", mediaPreview ? "mt-4" : "")}>
                           <p className="font-semibold break-all text-sm">{file.name}</p>
                            <p className="text-xs text-muted-foreground">
                             {(file.size / 1024 / 1024).toFixed(2)} MB
@@ -554,3 +568,5 @@ export default function FileCloak({ fileType }: FileCloakProps) {
     </div>
   );
 }
+
+    
