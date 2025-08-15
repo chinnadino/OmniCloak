@@ -1,6 +1,7 @@
 
 "use client";
 
+import DualLayerCloak from "@/components/dual-layer-cloak";
 import FileCloak from "@/components/file-cloak";
 import ImageCloak from "@/components/image-cloak";
 import MultimodalCloak from "@/components/multimodal-cloak";
@@ -8,12 +9,12 @@ import TextCloak from "@/components/text-cloak";
 import { useUIState } from "@/components/ui-state-provider";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
-import { ArrowLeft, Film, Image as ImageIcon, Music, ShieldQuestion, PenTool, Puzzle } from "lucide-react";
+import { ArrowLeft, Film, Image as ImageIcon, Music, ShieldQuestion, PenTool, Puzzle, Layers } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 
 
-type Tool = "image" | "video" | "audio" | "document" | "text" | "multimodal";
+type Tool = "image" | "video" | "audio" | "document" | "text" | "multimodal" | "dual-layer";
 
 type ToolInfo = {
     title: string;
@@ -26,6 +27,11 @@ const toolMap: Record<Tool, ToolInfo> = {
       title: "Image Cloak", 
       component: <ImageCloak />,
       summary: "Hides your secret message in an image file. The output is a new PNG that looks the same but contains your data."
+    },
+    "dual-layer": {
+      title: "Dual-Layer Cloak",
+      component: <DualLayerCloak />,
+      summary: "Hides two messages in one image: a decoy message and a real secret message."
     },
     text: { 
       title: "AI Text Cloak", 
@@ -97,32 +103,39 @@ export default function AppPage() {
           delay="100"
         />
         <ToolCard
+          title="Dual-Layer Cloak"
+          description="Hide a decoy and a secret message in one image."
+          icon={<Layers className="w-12 h-12 mb-4 text-primary" />}
+          onClick={() => handleToolSelect("dual-layer")}
+          delay="200"
+        />
+        <ToolCard
           title="AI Text Cloak"
           description="Hide a secret message inside an AI-generated cover text."
           icon={<PenTool className="w-12 h-12 mb-4 text-primary" />}
           onClick={() => handleToolSelect("text")}
-          delay="200"
+          delay="300"
         />
          <ToolCard
           title="Video Cloak"
           description="Append a secret message directly to a video file."
           icon={<Film className="w-12 h-12 mb-4 text-primary" />}
           onClick={() => handleToolSelect("video")}
-          delay="300"
+          delay="400"
         />
         <ToolCard
           title="Audio Cloak"
           description="Append a secret message directly to an audio file."
           icon={<Music className="w-12 h-12 mb-4 text-primary" />}
           onClick={() => handleToolSelect("audio")}
-          delay="400"
+          delay="500"
         />
         <ToolCard
           title="Document Cloak"
           description="Append a secret message directly to a PDF or other document."
           icon={<ShieldQuestion className="w-12 h-12 mb-4 text-primary" />}
           onClick={() => handleToolSelect("document")}
-          delay="500"
+          delay="600"
         />
          <ToolCard
           title="Multimodal Cloak"
