@@ -177,9 +177,9 @@ export default function URLCloak() {
     <div className="animate-fade-in">
        <Alert variant="destructive" className="mb-4">
         <AlertTriangle className="h-4 w-4" />
-        <AlertTitle>Mobile Compatibility Notice</AlertTitle>
+        <AlertTitle>Mobile Use Warning</AlertTitle>
         <AlertDescription>
-          The URL Cloak tool may not function as expected on all mobile devices. Copying and pasting the full, unmodified URL can be difficult on some mobile browsers and applications, which may prevent successful decoding. For best results, use a desktop browser.
+          This tool may not work correctly on mobile. Some apps can break the hidden message when copying the URL. Use a desktop for best results.
         </AlertDescription>
       </Alert>
       <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
