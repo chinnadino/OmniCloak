@@ -1,157 +1,110 @@
-
-const textToBinary = (str) => {
-    return str.split('').map(char => {
-        return char.charCodeAt(0).toString(2).padStart(8, '0');
-    }).join('');
-};
-
-const binaryToText = (binary) => {
-    const chars = binary.match(/.{1,8}/g);
-    if (!chars) return "";
-    return chars.map(char => String.fromCharCode(parseInt(char, 2))).join('');
-};
-
-
-self.onmessage = (event) => {
-    const { imageData } = event.data;
-    const { data } = imageData;
-    const marker = textToBinary("$$STEGANO_BUNDLE_START$$");
-    let markerIndex = 0;
-    let headerBits = [];
-    let foundMarker = false;
-
+self.onmessage = (e) => {
     try {
-        let nameLength, typeLength, secretFileSize;
-        let secretFileName, secretFileType;
-        let byteIndex = 0;
-        let bitIndex = 0;
+        const { imageData } = e.data;
+        const { data } = imageData;
 
-        // Find marker
-        for (let i = 0; i < data.length; i += 4) {
-             for (let j = 0; j < 3; j++) {
-                const lsb = data[i + j] & 1;
-                if (lsb === parseInt(marker[markerIndex], 2)) {
-                    markerIndex++;
-                    if (markerIndex === marker.length) {
-                        foundMarker = true;
-                        // The position right after the marker
-                        byteIndex = Math.floor((i * 3 + j + 1) / 8);
-                        bitIndex = (i * 3 + j + 1) % 8;
-                        break;
+        const marker = "::STEGABUNDLE::";
+        // Convert the marker string to a Uint8Array for byte-wise comparison
+        const textEncoder = new TextEncoder();
+        const markerBytes = textEncoder.encode(marker);
+
+        let extractedBits = "";
+        let foundMarker = false;
+        let markerMatchCount = 0;
+        let payloadStartIndex = -1;
+
+        for (let i = 0; i < data.length; i++) {
+            if (i % 4 === 3) continue; // Skip alpha channel
+
+            const bit = data[i] & 1;
+            extractedBits += bit;
+
+            if (extractedBits.length === 8) {
+                const byte = parseInt(extractedBits, 2);
+                extractedBits = "";
+
+                if (!foundMarker) {
+                    if (byte === markerBytes[markerMatchCount]) {
+                        markerMatchCount++;
+                        if (markerMatchCount === markerBytes.length) {
+                            foundMarker = true;
+                            payloadStartIndex = i + 1; // Start of the actual payload
+                        }
+                    } else {
+                        markerMatchCount = 0; // Reset if the sequence breaks
                     }
-                } else {
-                    markerIndex = 0;
                 }
             }
-            if (foundMarker) break;
         }
 
         if (!foundMarker) {
             throw new Error("No hidden file found in this image.");
         }
+        
+        let headerBits = "";
+        const headerByteLength = 8; // 4 bytes for name length, 4 for type length
+        let bytesRead = 0;
 
-        // --- DECODE HEADER & PAYLOAD ---
-
-        const getBits = (numBits) => {
-            let bits = [];
-            for (let k = 0; k < numBits; k++) {
-                if (bitIndex === 8) {
-                    bitIndex = 0;
-                    byteIndex++;
+        for(let i = payloadStartIndex; i < data.length && bytesRead < headerByteLength; i++) {
+            if (i % 4 === 3) continue;
+            headerBits += (data[i] & 1);
+            if (headerBits.length === 8) {
+                bytesRead++;
+                if(bytesRead < headerByteLength) {
+                    headerBits += " "; // for splitting later
                 }
-                const currentByte = data[Math.floor((byteIndex * 8 + bitIndex) / 3) * 4 + (byteIndex * 8 + bitIndex) % 3];
-                bits.push(currentByte & 1);
-                bitIndex++;
             }
-             // This logic was flawed. It needs to read LSBs sequentially.
-             // The logic below is a corrected, more robust way.
-             return "";
-        };
+        }
+        
+        const headerBytesStr = headerBits.split(' ');
+        const nameLength = parseInt(headerBytesStr.slice(0, 4).join(""), 2);
+        const typeLength = parseInt(headerBytesStr.slice(4, 8).join(""), 2);
+        
+        const totalPayloadSize = headerByteLength + nameLength + typeLength;
 
-        const readNextBits = (count, currentPixelIndex, currentChannelIndex) => {
-            const bits = [];
-            let pixelIdx = currentPixelIndex;
-            let channelIdx = currentChannelIndex;
-
-            while (bits.length < count) {
-                if (channelIdx > 2) {
-                    channelIdx = 0;
-                    pixelIdx += 4;
-                }
-                 if (pixelIdx >= data.length) {
-                    throw new Error("Unexpected end of image data while reading header.");
-                }
-
-                bits.push(data[pixelIdx + channelIdx] & 1);
-                channelIdx++;
-            }
-            const nextPixelIndex = pixelIdx + Math.floor((channelIdx) / 3);
-            const nextChannelIndex = (channelIdx) % 3;
+        // At this point we have the size of the total payload, but we need to read the whole thing
+        // to get the secret file.
+        
+        const payloadBits = [];
+        let byteIndex = 0;
+        
+        for (let i = payloadStartIndex; i < data.length && byteIndex < totalPayloadSize; i++) {
+            if (i % 4 === 3) continue; // Skip alpha channel
             
-            return { bits: bits.join(''), nextPixelIndex: pixelIdx, nextChannelIndex: channelIdx };
-        };
-        
-        let startPixel = Math.floor((byteIndex * 8 + bitIndex) / 3) * 4;
-        let startChannel = (byteIndex * 8 + bitIndex) % 3;
+            payloadBits.push(data[i] & 1);
 
-        // Read name length (32 bits)
-        let result = readNextBits(32, startPixel, startChannel);
-        nameLength = parseInt(result.bits, 2);
-
-        // Read type length (32 bits)
-        result = readNextBits(32, result.nextPixelIndex, result.nextChannelIndex);
-        typeLength = parseInt(result.bits, 2);
-
-        // Read file size (32 bits)
-        result = readNextBits(32, result.nextPixelIndex, result.nextChannelIndex);
-        secretFileSize = parseInt(result.bits, 2);
-        
-        // Read file name
-        result = readNextBits(nameLength * 8, result.nextPixelIndex, result.nextChannelIndex);
-        secretFileName = binaryToText(result.bits);
-
-        // Read file type
-        result = readNextBits(typeLength * 8, result.nextPixelIndex, result.nextChannelIndex);
-        secretFileType = binaryToText(result.bits);
-        
-        const payloadBytes = new Uint8Array(secretFileSize);
-        let bytesExtracted = 0;
-        
-        let currentByte = 0;
-        let bitsInCurrentByte = 0;
-
-        let pixelIdx = result.nextPixelIndex;
-        let channelIdx = result.nextChannelIndex;
-
-        while(bytesExtracted < secretFileSize) {
-             if (pixelIdx >= data.length) {
-                throw new Error("Image data ended unexpectedly while extracting file.");
+            if (payloadBits.length % 8 === 0) {
+                 byteIndex++;
             }
-            if (channelIdx > 2) {
-                channelIdx = 0;
-                pixelIdx += 4;
-            }
-
-            const lsb = data[pixelIdx + channelIdx] & 1;
-            currentByte = (currentByte << 1) | lsb;
-            bitsInCurrentByte++;
-            
-            if (bitsInCurrentByte === 8) {
-                payloadBytes[bytesExtracted] = currentByte;
-                bytesExtracted++;
-                currentByte = 0;
-                bitsInCurrentByte = 0;
-            }
-            channelIdx++;
+        }
+        
+        if (byteIndex < totalPayloadSize) {
+             throw new Error("Incomplete file data found in image.");
+        }
+        
+        const payloadBytes = new Uint8Array(totalPayloadSize);
+        for (let i = 0; i < totalPayloadSize; i++) {
+            const byteBits = payloadBits.slice(i * 8, (i + 1) * 8).join('');
+            payloadBytes[i] = parseInt(byteBits, 2);
         }
 
-        self.postMessage({
-            secretFileBuffer: payloadBytes.buffer,
-            secretFileName,
-            secretFileType
-        }, [payloadBytes.buffer]);
+        const textDecoder = new TextDecoder();
+        let offset = 0;
 
-    } catch (e) {
-        self.postMessage({ error: e.message });
+        // Skip header length bytes
+        offset += 8;
+
+        const secretFileName = textDecoder.decode(payloadBytes.slice(offset, offset + nameLength));
+        offset += nameLength;
+
+        const secretFileType = textDecoder.decode(payloadBytes.slice(offset, offset + typeLength));
+        offset += typeLength;
+
+        const secretFileBuffer = payloadBytes.slice(offset).buffer;
+
+        self.postMessage({ secretFileBuffer, secretFileName, secretFileType }, [secretFileBuffer]);
+
+    } catch (error) {
+        self.postMessage({ error: error.message });
     }
 };
