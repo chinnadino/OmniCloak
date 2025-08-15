@@ -79,6 +79,10 @@ export default function DualLayerCloak() {
     loading: isDecoding,
     reset: resetDecodeWorker,
   } = useWorker('/dual-layer-decode-worker.js');
+  const [decodedDecoyMessage, setDecodedDecoyMessage] = useState<string | null>(null);
+  const [decodedSecretMessage, setDecodedSecretMessage] = useState<string | null>(null);
+  const [decodingLevel, setDecodingLevel] = useState<'decoy' | 'secret' | null>(null);
+
   const [hasCopiedDecoy, setHasCopiedDecoy] = useState(false);
   const [hasCopiedSecret, setHasCopiedSecret] = useState(false);
 
@@ -98,6 +102,9 @@ export default function DualLayerCloak() {
     // Decode
     setDecodeDecoyPassword("");
     setDecodeSecretPassword("");
+    setDecodedDecoyMessage(null);
+    setDecodedSecretMessage(null);
+    setDecodingLevel(null);
     resetDecodeWorker();
   };
 
@@ -219,6 +226,11 @@ export default function DualLayerCloak() {
         toast({ variant: 'destructive', title: 'Password Required', description: 'The secret password is required to decode the secret message.'});
         return;
     }
+    
+    setDecodingLevel(level);
+    if(level === 'decoy') setDecodedDecoyMessage(null);
+    if(level === 'secret') setDecodedSecretMessage(null);
+
 
     const img = document.createElement('img');
     img.onload = () => {
@@ -239,6 +251,20 @@ export default function DualLayerCloak() {
   }
 
   useEffect(() => {
+    if (decodeResult) {
+      if (decodeResult.decoyMessage) {
+        setDecodedDecoyMessage(decodeResult.decoyMessage);
+      }
+      if (decodeResult.secretMessage) {
+        setDecodedSecretMessage(decodeResult.secretMessage);
+      }
+      resetDecodeWorker();
+      setDecodingLevel(null);
+    }
+  }, [decodeResult, resetDecodeWorker]);
+
+
+  useEffect(() => {
     if (decodeError) {
        toast({
         variant: "destructive",
@@ -246,6 +272,7 @@ export default function DualLayerCloak() {
         description: (decodeError as Error)?.message || "An unexpected error occurred."
       });
       resetDecodeWorker();
+      setDecodingLevel(null);
     }
   }, [decodeError, resetDecodeWorker, toast]);
 
@@ -479,20 +506,20 @@ export default function DualLayerCloak() {
                                 </button>
                             </div>
                             <Button variant="secondary" onClick={() => handleDecode('decoy')} disabled={!imageFile || isProcessing}>
-                                {isDecoding ? <Loader2 className="animate-spin"/> : 'Decode Decoy'}
+                                {isDecoding && decodingLevel === 'decoy' ? <Loader2 className="animate-spin"/> : 'Decode Decoy'}
                             </Button>
                         </div>
-                        {decodeResult?.decoyMessage && (
+                        {decodedDecoyMessage && (
                             <div className="space-y-2 animate-fade-in">
                                 <Label>Extracted Decoy Message</Label>
                                 <div className="relative">
                                     <Textarea
-                                        value={decodeResult.decoyMessage}
+                                        value={decodedDecoyMessage}
                                         readOnly
                                         rows={2}
-                                        className="font-code pr-10"
+                                        className="font-code"
                                     />
-                                    <Button variant="ghost" size="icon" className="absolute top-2 right-2 h-7 w-7" onClick={() => handleCopy(decodeResult.decoyMessage, 'decoy')}>
+                                    <Button variant="ghost" size="icon" className="absolute top-2 right-2 h-7 w-7" onClick={() => handleCopy(decodedDecoyMessage, 'decoy')}>
                                         {hasCopiedDecoy ? <CopyCheck className="h-4 w-4"/> : <Copy className="h-4 w-4"/>}
                                     </Button>
                                 </div>
@@ -524,26 +551,26 @@ export default function DualLayerCloak() {
                                 </button>
                             </div>
                             <Button onClick={() => handleDecode('secret')} disabled={!imageFile || !decodeSecretPassword || isProcessing}>
-                                 {isDecoding ? <Loader2 className="animate-spin"/> : 'Decode Secret'}
+                                 {isDecoding && decodingLevel === 'secret' ? <Loader2 className="animate-spin"/> : 'Decode Secret'}
                             </Button>
                         </div>
-                         {decodeResult?.secretMessage && (
+                         {decodedSecretMessage && (
                             <div className="space-y-2 animate-fade-in">
                                 <Label>Extracted Secret Message</Label>
                                  <div className="relative">
                                     <Textarea
-                                        value={decodeResult.secretMessage}
+                                        value={decodedSecretMessage}
                                         readOnly
                                         rows={2}
-                                        className="font-code pr-10"
+                                        className="font-code"
                                     />
-                                    <Button variant="ghost" size="icon" className="absolute top-2 right-2 h-7 w-7" onClick={() => handleCopy(decodeResult.secretMessage, 'secret')}>
+                                    <Button variant="ghost" size="icon" className="absolute top-2 right-2 h-7 w-7" onClick={() => handleCopy(decodedSecretMessage, 'secret')}>
                                         {hasCopiedSecret ? <CopyCheck className="h-4 w-4"/> : <Copy className="h-4 w-4"/>}
                                     </Button>
                                 </div>
                             </div>
                         )}
-                         {!decodeResult?.decoyMessage && !decodeResult?.secretMessage && !isDecoding && (
+                         {!decodedDecoyMessage && !decodedSecretMessage && !isDecoding && (
                             <Alert variant="default" className="bg-muted/50 mt-4">
                                 <FileQuestion className="h-4 w-4" />
                                 <AlertTitle>Ready to Decode</AlertTitle>
