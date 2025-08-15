@@ -173,12 +173,12 @@ export default function DualLayerCloak() {
         if (!ctx) return;
         ctx.drawImage(img, 0, 0);
         const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-        postEncode({ 
-          imageData, 
+        postEncode({
+          imageData,
           decoyMessage,
           secretMessage,
           decoyPassword,
-          secretPassword 
+          secretPassword
         }, [imageData.data.buffer]);
       };
       img.src = dataUrl;
@@ -221,12 +221,12 @@ export default function DualLayerCloak() {
   // --- DECODING ---
   const handleDecode = (level: 'decoy' | 'secret') => {
     if (!imagePreview) return;
-    
+
     if (level === 'secret' && !decodeSecretPassword) {
         toast({ variant: 'destructive', title: 'Password Required', description: 'The secret password is required to decode the secret message.'});
         return;
     }
-    
+
     setDecodingLevel(level);
     if(level === 'decoy') setDecodedDecoyMessage(null);
     if(level === 'secret') setDecodedSecretMessage(null);
@@ -252,11 +252,11 @@ export default function DualLayerCloak() {
 
   useEffect(() => {
     if (decodeResult) {
-      if (decodeResult.decoyMessage) {
-        setDecodedDecoyMessage(decodeResult.decoyMessage);
+      if (decodeResult.level === 'decoy' && typeof decodeResult.message === 'string') {
+        setDecodedDecoyMessage(decodeResult.message);
       }
-      if (decodeResult.secretMessage) {
-        setDecodedSecretMessage(decodeResult.secretMessage);
+      if (decodeResult.level === 'secret' && typeof decodeResult.message === 'string') {
+        setDecodedSecretMessage(decodeResult.message);
       }
       resetDecodeWorker();
       setDecodingLevel(null);
