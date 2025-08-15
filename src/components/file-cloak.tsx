@@ -17,7 +17,6 @@ import { useToast } from "@/hooks/use-toast";
 import { useWorker } from "@/hooks/use-worker";
 import { cn } from "@/lib/utils";
 import { generateAudio } from "@/ai/flows/audio-generation";
-import { generateVideo } from "@/ai/flows/video-generation";
 import {
   File as FileIcon,
   FileCheck,
@@ -52,7 +51,7 @@ const FILE_TYPE_CONFIG = {
     prompt: "Drag & drop your video here, or click to browse.",
     encodeWorker: "/video-encode-worker.js",
     decodeWorker: "/video-decode-worker.js",
-    generationFlow: generateVideo,
+    generationFlow: null,
   },
   audio: {
     accept: "audio/*",
