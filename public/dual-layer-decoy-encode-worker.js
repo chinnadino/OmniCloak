@@ -1,46 +1,56 @@
 
-/**
- * @fileoverview Encodes a simple, unencrypted message into the LSBs of an image.
- * It embeds the message with a [DECOY_MSG] marker.
- */
+// A simple steganography worker for hiding a decoy (unencrypted) message.
 
-// Helper to convert text to a binary string
+// Converts a string to its binary representation
 function textToBinary(text) {
-    return text.split('').map(char => char.charCodeAt(0).toString(2).padStart(8, '0')).join('');
+    return text.split('').map(char => {
+        return char.charCodeAt(0).toString(2).padStart(8, '0');
+    }).join('');
 }
 
-self.onmessage = function (e) {
-    const { imageData, message } = e.data;
-    const { data } = imageData; // data is a Uint8ClampedArray
-
-    const DECOY_MARKER = '[DECOY_MSG]';
-    const END_MARKER = '[END]';
-    const fullMessage = DECOY_MARKER + message + END_MARKER;
-    const binaryMessage = textToBinary(fullMessage);
-
-    if (binaryMessage.length > data.length * 3 / 4) {
-        self.postMessage({ error: 'Decoy message is too long for this image.' });
-        return;
-    }
-
-    let bitIndex = 0;
-    for (let i = 0; i < data.length; i += 4) { // Iterate through pixels (RGBA)
-        for (let j = 0; j < 3; j++) { // Iterate through R, G, B components
-            if (bitIndex < binaryMessage.length) {
-                const bit = parseInt(binaryMessage[bitIndex], 2);
-                data[i + j] = (data[i + j] & 0xFE) | bit; // Set the LSB
-                bitIndex++;
-            } else {
-                // Once message is written, we are done with this pixel component
-                break;
-            }
-        }
-        if (bitIndex >= binaryMessage.length) {
-            // Once message is written, we are done with the whole image
-            break;
-        }
-    }
+// Embeds a message into the image data
+function encodeMessage(imageData, message) {
+    const data = imageData.data;
+    // The marker indicates the start of the hidden message
+    const marker = "[DECOY_MSG]";
+    const binaryMessage = textToBinary(marker + message);
     
-    // The `imageData` object is modified in place, so we can return it.
-    self.postMessage({ imageData }, [imageData.data.buffer]);
+    if (binaryMessage.length > data.length * 3 / 8) {
+        throw new Error("Message too long for this image.");
+    }
+
+    let dataIndex = 0;
+    for (let i = 0; i < binaryMessage.length; i++) {
+        const bit = parseInt(binaryMessage[i], 10);
+
+        // We only use the RGB channels, alpha (A) is skipped
+        if ((dataIndex + 1) % 4 !== 0) {
+            // Modify the least significant bit (LSB) of the color channel
+            data[dataIndex] = (data[dataIndex] & 0xFE) | bit;
+            dataIndex++;
+        } else {
+             // Skip the alpha channel
+            dataIndex++;
+            i--; // Decrement i to re-process the current bit in the next channel
+        }
+    }
+    return imageData;
+}
+
+
+self.onmessage = function (event) {
+    try {
+        const { imageData, message } = event.data;
+        if (!imageData || !message) {
+            throw new Error("Missing imageData or message.");
+        }
+        
+        const encodedImageData = encodeMessage(imageData, message);
+        
+        // Post the modified image data back to the main thread
+        self.postMessage({ imageData: encodedImageData }, [encodedImageData.data.buffer]);
+    } catch (e) {
+        // If an error occurs, post an error message back
+        self.postMessage({ error: e.message });
+    }
 };
