@@ -1,4 +1,3 @@
-
 "use client";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -73,8 +72,18 @@ export default function URLCloak() {
   
   const isLoading = isEncoding || isDecoding;
   
+  // Robustly handle Unicode strings for btoa
+  const utf8_to_b64 = (str: string) => {
+    return window.btoa(unescape(encodeURIComponent(str)));
+  }
+
+  // Robustly handle Unicode strings for atob
+  const b64_to_utf8 = (str: string) => {
+    return decodeURIComponent(escape(window.atob(str)));
+  }
+
   const createHtmlDataUrl = (decoyHtml: string) => {
-    const base64Html = btoa(decoyHtml);
+    const base64Html = utf8_to_b64(decoyHtml);
     return `data:text/html;base64,${base64Html}`;
   }
 
@@ -147,7 +156,7 @@ export default function URLCloak() {
         if (urlToDecode.startsWith('data:text/html;base64,')) {
             const base64Part = urlToDecode.substring('data:text/html;base64,'.length);
             try {
-                textToProcess = atob(base64Part);
+                textToProcess = b64_to_utf8(base64Part);
             } catch (e) {
                 // If Base64 decoding fails, it might be a regular string with invisible chars
                 textToProcess = urlToDecode;
