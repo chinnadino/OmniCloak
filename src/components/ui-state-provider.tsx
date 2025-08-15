@@ -11,7 +11,7 @@ type UIStateContextType = {
 const UIStateContext = createContext<UIStateContextType | undefined>(undefined);
 
 export const UIStateProvider = ({ children }: { children: ReactNode }) => {
-  const [toolName, setToolName] = useState<string | null>("FileCloak");
+  const [toolName, setToolName] = useState<string | null>("OmniCloak");
 
   return (
     <UIStateContext.Provider value={{ toolName, setToolName }}>

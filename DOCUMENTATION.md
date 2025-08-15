@@ -1,26 +1,26 @@
 
-# FileCloak: The Complete Guide
+# OmniCloak: The Complete Guide
 
-## Chapter 1: Introduction to FileCloak
+## Chapter 1: Introduction to OmniCloak
 
-### 1.1 What is FileCloak?
+### 1.1 What is OmniCloak?
 
-FileCloak is a modern, secure, and private web application designed for data concealment. It provides a suite of powerful tools that allow users to hide secret information within various types of files using techniques like steganography, encryption, and AI-powered text generation.
+OmniCloak is a modern, secure, and private web application designed for data concealment. It provides a suite of powerful tools that allow users to hide secret information within various types of files using techniques like steganography, encryption, and AI-powered text generation.
 
-Built for privacy-conscious individuals, journalists, and security professionals, FileCloak ensures that your sensitive data remains hidden in plain sight. All processing is done locally in your browser, and no information about your files or messages is ever stored on our servers.
+Built for privacy-conscious individuals, journalists, and security professionals, OmniCloak ensures that your sensitive data remains hidden in plain sight. All processing is done locally in your browser, and no information about your files or messages is ever stored on our servers.
 
 ### 1.2 Core Principles
 
 - **Privacy First**: We do not log, store, or transmit your files or secret messages. Your activity is your own.
 - **Client-Side Processing**: All encoding and decoding operations are performed directly in your browser using Web Workers. This means your data never leaves your computer, ensuring maximum privacy and performance.
-- **Ease of Use**: Despite the complex technology underneath, FileCloak offers an intuitive, user-friendly interface that makes advanced security accessible to everyone.
+- **Ease of Use**: Despite the complex technology underneath, OmniCloak offers an intuitive, user-friendly interface that makes advanced security accessible to everyone.
 - **Modern Tech Stack**: The application is built with a robust and performant technology stack, including Next.js, React, TypeScript, and Google's Genkit for AI features.
 
 ---
 
 ## Chapter 2: The Cloaking Toolkit - A Detailed Guide
 
-FileCloak offers five distinct tools, each designed for a specific data-hiding scenario.
+OmniCloak offers five distinct tools, each designed for a specific data-hiding scenario.
 
 ### 2.1 Image Cloak
 
@@ -36,7 +36,7 @@ FileCloak offers five distinct tools, each designed for a specific data-hiding s
 - **How it Works**:
     1.  **Decoy Message**: You provide a public message (like a URL, a simple note, etc.). The tool generates a standard QR code from this message.
     2.  **Secret Message**: Your real secret message is then embedded into the pixels of the generated QR code image using LSB steganography.
-- **Result**: The final image is a QR code that works perfectly with any standard scanner, revealing only the decoy message. Only a user with the FileCloak application can upload the image and extract the true, hidden message.
+- **Result**: The final image is a QR code that works perfectly with any standard scanner, revealing only the decoy message. Only a user with the OmniCloak application can upload the image and extract the true, hidden message.
 - **Best For**: Scenarios where a QR code is a natural fit, but you want to embed a layer of hidden information that is not immediately obvious.
 
 ### 2.3 URL Cloak
@@ -130,7 +130,7 @@ FileCloak offers five distinct tools, each designed for a specific data-hiding s
 
 ### 4.1 Data Handling
 
-FileCloak is a **zero-knowledge** application.
+OmniCloak is a **zero-knowledge** application.
 - **No Server-Side Storage**: Your files, secret messages, and passwords are never sent to, processed by, or stored on our servers.
 - **Client-Side Operations**: All processing happens exclusively within your browser.
 

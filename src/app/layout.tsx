@@ -20,7 +20,7 @@ const roboto_mono = Roboto_Mono({
 })
 
 export const metadata: Metadata = {
-  title: 'FileCloak',
+  title: 'OmniCloak',
   description: 'Securely hide your secrets in plain sight.',
 };
 

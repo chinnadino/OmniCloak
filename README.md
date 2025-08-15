@@ -1,7 +1,7 @@
 
-# FileCloak: Secure Steganography and File Encryption Tool
+# OmniCloak: Secure Steganography and File Encryption Tool
 
-**Abstract:** FileCloak is a modern web application designed for securely hiding data. It allows users to embed secret messages within images (steganography), hide an entire file inside another image, or hide secrets invisibly within AI-generated text. Built with a robust tech stack including Next.js, React, and TypeScript, it leverages Web Workers for performant, non-blocking file processing. The application is enhanced with AI-powered features using Google's Genkit and Gemini models to provide users with intelligent suggestions and media generation capabilities. All user authentication activities, such as login and signup attempts, are securely logged to immutable collections in Firebase Firestore, ensuring a tamper-proof audit trail.
+**Abstract:** OmniCloak is a modern web application designed for securely hiding data. It allows users to embed secret messages within images (steganography), hide an entire file inside another image, or hide secrets invisibly within AI-generated text. Built with a robust tech stack including Next.js, React, and TypeScript, it leverages Web Workers for performant, non-blocking file processing. The application is enhanced with AI-powered features using Google's Genkit and Gemini models to provide users with intelligent suggestions and media generation capabilities. All user authentication activities, such as login and signup attempts, are securely logged to immutable collections in Firebase Firestore, ensuring a tamper-proof audit trail.
 
 ---
 
