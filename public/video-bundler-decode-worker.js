@@ -1,85 +1,38 @@
-/**
- * @fileoverview Web worker for decoding a secret file from a video using ffmpeg.
- * This worker extracts a hidden metadata track from the video, finds the payload,
- * and reconstructs the original file.
- */
-
-// This will be replaced by the bundler with the correct path.
-importScripts("./ffmpeg/ffmpeg.js");
-
-let ffmpeg;
-
-function getFFmpeg() {
-  if (!ffmpeg) {
-    ffmpeg = new self.FFmpeg.createFFmpeg({
-      log: false,
-      progress: (p) => {
-        self.postMessage({ type: 'progress', data: p });
-      },
-    });
-  }
-  return ffmpeg;
-}
-
-const START_MARKER = "[METADATA_START]";
-const END_MARKER = "[METADATA_END]";
 
 self.onmessage = async (event) => {
+  const { videoFile } = event.data;
+
   try {
-    const { videoFile } = event.data;
+    const buffer = await videoFile.arrayBuffer();
+    const view = new DataView(buffer);
 
-    if (!self.FFmpeg || !self.FFmpeg.createFFmpeg) {
-      throw new Error("FFmpeg library not loaded correctly.");
-    }
-    
-    const ffmpeg = getFFmpeg();
-    if (ffmpeg.isLoaded()) {
-      // If loaded, no need to load again. Can cause issues.
-    } else {
-        await ffmpeg.load();
+    // Check for the magic number at the end of the file
+    const lastInt = view.getUint32(buffer.byteLength - 4, false);
+    if (lastInt !== 0xDEADBEEF) {
+      throw new Error("Metadata marker not found. This may not be a valid bundled video file.");
     }
 
-    const inputFileName = videoFile.name;
-    const outputMetadataPath = "extracted_metadata.srt";
+    // Read the length of the metadata JSON
+    const metadataLength = view.getUint32(buffer.byteLength - 8, false);
 
-    ffmpeg.fs.writeFile(inputFileName, new Uint8Array(await videoFile.arrayBuffer()));
-    
-    // Command to extract the first subtitle stream (s:s:0) to a file.
-    await ffmpeg.run('-i', inputFileName, '-map', '0:s:0', '-c', 'copy', '-f', 'srt', outputMetadataPath);
-    
-    const metadataFileContent = ffmpeg.fs.readFile(outputMetadataPath);
-    const metadataStr = new TextDecoder().decode(metadataFileContent);
+    // Read the metadata JSON
+    const metadataStart = buffer.byteLength - 8 - metadataLength;
+    const metadataBytes = new Uint8Array(buffer, metadataStart, metadataLength);
+    const metadataString = new TextDecoder().decode(metadataBytes);
+    const metadata = JSON.parse(metadataString);
 
-    // Subtitle files have extra text (like timestamps), so we need to find our markers.
-    const startIndex = metadataStr.indexOf(START_MARKER);
-    const endIndex = metadataStr.indexOf(END_MARKER);
+    const { secretFileName, secretFileType, secretFileSize } = metadata;
 
-    if (startIndex === -1 || endIndex === -1) {
-      throw new Error("Metadata marker not found. Is this a valid bundled video?");
-    }
+    // Extract the secret file
+    const secretFileStart = metadataStart - secretFileSize;
+    const secretFileBuffer = buffer.slice(secretFileStart, secretFileStart + secretFileSize);
 
-    const base64Data = metadataStr.substring(startIndex + START_MARKER.length, endIndex);
-    
-    const binaryStr = atob(base64Data);
-    const dataToHide = new Uint8Array(binaryStr.length).map((_, i) => binaryStr.charCodeAt(i));
-
-    const nullSeparatorIndex = dataToHide.indexOf(0);
-    const metadataBuffer = dataToHide.slice(0, nullSeparatorIndex);
-    const secretFileBuffer = dataToHide.slice(nullSeparatorIndex + 1);
-    
-    const metadata = JSON.parse(new TextDecoder().decode(metadataBuffer));
-    
-    self.postMessage(
-      {
-        secretFileBuffer: secretFileBuffer.buffer,
-        secretFileName: metadata.name,
-        secretFileType: metadata.type,
-      },
-      [secretFileBuffer.buffer]
-    );
-
-  } catch (e) {
-    console.error("Decoding worker error:", e);
-    self.postMessage({ error: e.message || "An unknown error occurred during decoding." });
+    self.postMessage({
+      secretFileBuffer,
+      secretFileName,
+      secretFileType,
+    }, [secretFileBuffer]);
+  } catch (error) {
+    self.postMessage({ error: error.message });
   }
 };

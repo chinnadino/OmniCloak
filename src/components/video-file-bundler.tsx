@@ -53,7 +53,6 @@ export default function VideoFileBundler() {
     loading: isEncoding,
     reset: resetEncode,
   } = useWorker("/video-bundler-encode-worker.js");
-  const [encodingStatus, setEncodingStatus] = useState<string | null>(null);
 
 
   // --- Decode state
@@ -64,7 +63,6 @@ export default function VideoFileBundler() {
     loading: isDecoding,
     reset: resetDecode,
   } = useWorker("/video-bundler-decode-worker.js");
-  const [decodingStatus, setDecodingStatus] = useState<string | null>(null);
   const decodeFileInputRef = useRef<HTMLInputElement>(null);
 
   const isProcessing = isEncoding || isDecoding;
@@ -73,7 +71,6 @@ export default function VideoFileBundler() {
     setCoverVideoFile(null);
     setCoverVideoPreview(null);
     setSecretFile(null);
-    setEncodingStatus(null);
     resetEncode();
   }, [resetEncode]);
 
@@ -81,7 +78,6 @@ export default function VideoFileBundler() {
     setCoverVideoFile(null);
     setCoverVideoPreview(null);
     if (decodeFileInputRef.current) decodeFileInputRef.current.value = "";
-    setDecodingStatus(null);
     resetDecode();
   }, [resetDecode]);
 
@@ -108,7 +104,6 @@ export default function VideoFileBundler() {
     }
 
     try {
-        setEncodingStatus("Reading files...");
         const secretFileBuffer = await secretFile.arrayBuffer();
         
         const payload = {
@@ -118,23 +113,20 @@ export default function VideoFileBundler() {
             secretFileType: secretFile.type,
         };
 
-        // Note: The file itself cannot be transferred, only ArrayBuffers.
-        // The worker will have to read the file.
         postEncode(payload, [secretFileBuffer]);
-        setEncodingStatus("Encoding frames... This may take a while.");
     } catch (err: any) {
         toast({
             variant: "destructive",
             title: "Encoding Error",
             description: err.message || "Could not process files.",
         });
-        setEncodingStatus(null);
     }
   }, [coverVideoFile, secretFile, postEncode, toast]);
 
   useEffect(() => {
     if (encodeResult && coverVideoFile) {
-        handleDownload(encodeResult.encodedBlob, `bundle-${coverVideoFile.name}.mp4`);
+        const extension = coverVideoFile.name.split('.').pop();
+        handleDownload(encodeResult.encodedBlob, `bundle-${coverVideoFile.name.replace(`.${extension}`, '')}.mp4`);
         toast({
             title: "Encoding Successful!",
             description: "Your bundled video is downloading.",
@@ -150,7 +142,6 @@ export default function VideoFileBundler() {
         title: "Encoding Error",
         description: encodeError.message || "An unknown error occurred during encoding.",
       });
-      setEncodingStatus(null);
     }
   }, [encodeError, toast]);
 
@@ -159,7 +150,6 @@ export default function VideoFileBundler() {
     if (!coverVideoFile) return;
 
     try {
-        setDecodingStatus("Decoding video, please wait...");
         postDecode({ videoFile: coverVideoFile });
     } catch(err: any) {
          toast({
@@ -167,7 +157,6 @@ export default function VideoFileBundler() {
             title: "Decoding Error",
             description: err.message || "Could not process video file.",
         });
-        setDecodingStatus(null);
     }
   }, [coverVideoFile, postDecode, toast]);
 
@@ -191,7 +180,6 @@ export default function VideoFileBundler() {
         title: "Decoding Failed",
         description: decodeError.message || "An unknown error occurred.",
       });
-      setDecodingStatus(null);
     }
   }, [decodeError, toast]);
 
@@ -378,7 +366,7 @@ export default function VideoFileBundler() {
                 <CardHeader>
                   <CardTitle>Bundle Files in Video</CardTitle>
                   <CardDescription>
-                    The secret file will be hidden inside the cover video frames. The output is a new MP4 video.
+                    The secret file will be appended to the cover video. The output is a new MP4 video.
                   </CardDescription>
                 </CardHeader>
                 <CardContent>
@@ -411,7 +399,7 @@ export default function VideoFileBundler() {
                    {isEncoding && (
                       <div className="w-full text-center mb-2 animate-fade-in">
                           <Loader2 className="mr-2 h-4 w-4 animate-spin inline-block" />
-                          <p className="text-sm text-muted-foreground inline-block">{encodingStatus}</p>
+                          <p className="text-sm text-muted-foreground inline-block">Appending data...</p>
                       </div>
                     )}
                   <Button
@@ -462,7 +450,7 @@ export default function VideoFileBundler() {
                  {isDecoding && (
                     <div className="w-full text-center mb-2 animate-fade-in">
                         <Loader2 className="mr-2 h-4 w-4 animate-spin inline-block" />
-                        <p className="text-sm text-muted-foreground inline-block">{decodingStatus}</p>
+                        <p className="text-sm text-muted-foreground inline-block">Searching for hidden file...</p>
                     </div>
                  )}
               <Button
@@ -470,7 +458,7 @@ export default function VideoFileBundler() {
                 disabled={!coverVideoFile || isProcessing}
                 className="w-full"
               >
-                {isProcessing ? (
+                {isDecoding ? (
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                 ) : (
                   <Unlock className="mr-2 h-4 w-4" />
