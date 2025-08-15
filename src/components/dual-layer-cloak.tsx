@@ -85,17 +85,13 @@ export default function DualLayerCloak() {
   // --- Encode State ---
   const [decoyMessage, setDecoyMessage] = useState("");
   const [secretMessage, setSecretMessage] = useState("");
-  const [decoyPassword, setDecoyPassword] = useState(""); // Kept for UI consistency, but not used by decoy worker
   const [secretPassword, setSecretPassword] = useState("");
-  const [showDecoyPassword, setShowDecoyPassword] = useState(false);
   const [showSecretPassword, setShowSecretPassword] = useState(false);
   const [isEncoding, setIsEncoding] = useState(false);
   
 
   // --- Decode State ---
-  const [decodeDecoyPassword, setDecodeDecoyPassword] = useState("");
   const [decodeSecretPassword, setDecodeSecretPassword] = useState("");
-  const [showDecodeDecoyPassword, setShowDecodeDecoyPassword] = useState(false);
   const [showDecodeSecretPassword, setShowDecodeSecretPassword] = useState(false);
   const [isDecodingDecoy, setIsDecodingDecoy] = useState(false);
   const [isDecodingSecret, setIsDecodingSecret] = useState(false);
@@ -116,11 +112,9 @@ export default function DualLayerCloak() {
     // Encode
     setDecoyMessage("");
     setSecretMessage("");
-    setDecoyPassword("");
     setSecretPassword("");
     setIsEncoding(false);
     // Decode
-    setDecodeDecoyPassword("");
     setDecodeSecretPassword("");
     setDecodedDecoyMessage(null);
     setDecodedSecretMessage(null);
@@ -172,11 +166,11 @@ export default function DualLayerCloak() {
 
   // --- ENCODING ---
   const handleEncode = async () => {
-     if (!imageFile || !decoyMessage || !secretMessage || !secretPassword) {
+     if (!imageFile || !decoyMessage || !secretMessage) {
       toast({
         variant: 'destructive',
         title: 'Missing Information',
-        description: 'An image, both messages, and a secret password are required.',
+        description: 'An image and both messages are required to encode.',
       });
       return;
     }
@@ -402,7 +396,7 @@ export default function DualLayerCloak() {
                     <CardContent className="space-y-4">
                         {/* Decoy */}
                         <div className="space-y-2">
-                            <Label htmlFor="decoyMessage">Decoy Message (Layer 1)</Label>
+                            <Label htmlFor="decoyMessage">Decoy Message (Layer 1 - Not Encrypted)</Label>
                             <Textarea
                                 id="decoyMessage"
                                 placeholder="The message an attacker is meant to find..."
@@ -411,21 +405,6 @@ export default function DualLayerCloak() {
                                 disabled={!imageFile || isProcessing}
                                 rows={3}
                             />
-                        </div>
-                        <div className="space-y-2">
-                            <Label htmlFor="decoyPassword">Decoy Password (Not Used)</Label>
-                             <div className="relative">
-                                <Key className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
-                                <Input
-                                id="decoyPassword"
-                                type={showDecoyPassword ? "text" : "password"}
-                                placeholder="Decoy is not encrypted"
-                                className="pl-10 pr-10"
-                                value={decoyPassword}
-                                onChange={(e) => setDecoyPassword(e.target.value)}
-                                disabled={true}
-                                />
-                            </div>
                         </div>
                         <Separator className="my-6" />
                          {/* Secret */}
@@ -441,13 +420,13 @@ export default function DualLayerCloak() {
                             />
                         </div>
                         <div className="space-y-2">
-                            <Label htmlFor="secretPassword">Secret Password (Required)</Label>
+                            <Label htmlFor="secretPassword">Secret Password (Optional)</Label>
                              <div className="relative">
                                 <Key className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
                                 <Input
                                 id="secretPassword"
                                 type={showSecretPassword ? "text" : "password"}
-                                placeholder="A strong password for your real secret..."
+                                placeholder="A password makes your secret much safer"
                                 className="pl-10 pr-10"
                                 value={secretPassword}
                                 onChange={(e) => setSecretPassword(e.target.value)}
@@ -468,7 +447,7 @@ export default function DualLayerCloak() {
                     <CardFooter>
                          <Button
                             onClick={handleEncode}
-                            disabled={!imageFile || !decoyMessage || !secretMessage || !secretPassword || isProcessing}
+                            disabled={!imageFile || !decoyMessage || !secretMessage || isProcessing}
                             className="w-full"
                             >
                             {isEncoding ? (
@@ -492,22 +471,10 @@ export default function DualLayerCloak() {
                     <CardContent className="space-y-6">
                         {/* Decode Decoy */}
                         <div className="space-y-2">
-                            <Label htmlFor="decodeDecoyPassword">Decoy Password (Not Needed)</Label>
+                            <Label>Decoy Message (Not Encrypted)</Label>
                             <div className="flex gap-2">
-                                <div className="relative flex-grow">
-                                    <Key className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
-                                    <Input
-                                    id="decodeDecoyPassword"
-                                    type={showDecodeDecoyPassword ? "text" : "password"}
-                                    placeholder="Decoy is not encrypted"
-                                    className="pl-10 pr-10"
-                                    value={decodeDecoyPassword}
-                                    onChange={(e) => setDecodeDecoyPassword(e.target.value)}
-                                    disabled={true}
-                                    />
-                                </div>
-                                <Button variant="secondary" onClick={() => handleDecode('decoy')} disabled={!imageFile || isProcessing}>
-                                    {isDecodingDecoy ? <Loader2 className="animate-spin"/> : 'Decode Decoy'}
+                                <Button variant="secondary" onClick={() => handleDecode('decoy')} disabled={!imageFile || isProcessing} className="w-full">
+                                    {isDecodingDecoy ? <Loader2 className="animate-spin"/> : 'Decode Decoy Message'}
                                 </Button>
                             </div>
                         </div>
@@ -521,7 +488,7 @@ export default function DualLayerCloak() {
                                     <Input
                                     id="decodeSecretPassword"
                                     type={showDecodeSecretPassword ? "text" : "password"}
-                                    placeholder="Password for the REAL secret..."
+                                    placeholder="Password for the secret..."
                                     className="pl-10 pr-10"
                                     value={decodeSecretPassword}
                                     onChange={(e) => setDecodeSecretPassword(e.target.value)}
@@ -536,7 +503,7 @@ export default function DualLayerCloak() {
                                     {showDecodeSecretPassword ? <EyeOff /> : <Eye />}
                                     </button>
                                 </div>
-                                <Button onClick={() => handleDecode('secret')} disabled={!imageFile || !decodeSecretPassword || isProcessing}>
+                                <Button onClick={() => handleDecode('secret')} disabled={!imageFile || isProcessing}>
                                     {isDecodingSecret ? <Loader2 className="animate-spin"/> : 'Decode Secret'}
                                 </Button>
                             </div>
@@ -547,7 +514,7 @@ export default function DualLayerCloak() {
         </Tabs>
 
         {activeTab === 'decode' && (
-          <Card className="animate-fade-in">
+          <Card className="animate-fade-in mt-8">
             <CardHeader>
               <CardTitle className="flex items-center gap-2"><Binary /> Results</CardTitle>
               <CardDescription>Extracted messages will appear below.</CardDescription>
