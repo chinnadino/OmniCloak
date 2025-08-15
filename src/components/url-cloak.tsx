@@ -74,9 +74,7 @@ export default function URLCloak() {
   const isLoading = isEncoding || isDecoding;
   
   const createHtmlDataUrl = (decoyHtml: string) => {
-    // btoa() can't handle unicode characters directly.
-    // We must first encode the string to a URI component format.
-    const base64Html = btoa(encodeURIComponent(decoyHtml));
+    const base64Html = btoa(decoyHtml);
     return `data:text/html;base64,${base64Html}`;
   }
 
@@ -149,10 +147,9 @@ export default function URLCloak() {
         if (urlToDecode.startsWith('data:text/html;base64,')) {
             const base64Part = urlToDecode.substring('data:text/html;base64,'.length);
             try {
-                // Decode the URL component first, then decode from Base64
-                textToProcess = decodeURIComponent(atob(base64Part));
+                textToProcess = atob(base64Part);
             } catch (e) {
-                // If it fails, it might just be a regular string, so we proceed
+                // If Base64 decoding fails, it might be a regular string with invisible chars
                 textToProcess = urlToDecode;
             }
         }
