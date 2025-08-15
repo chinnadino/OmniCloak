@@ -511,14 +511,14 @@ export default function DualLayerCloak() {
                                 </Button>
                             </div>
                             {decodedDecoyMessage && (
-                                <div className="space-y-2 animate-fade-in">
+                                <div className="space-y-2 animate-fade-in pt-2">
                                     <Label>Extracted Decoy Message</Label>
                                     <div className="relative">
                                         <Textarea
                                             value={decodedDecoyMessage}
                                             readOnly
                                             rows={2}
-                                            className="font-code"
+                                            className="font-code bg-muted/50"
                                         />
                                         <Button variant="ghost" size="icon" className="absolute top-2 right-2 h-7 w-7" onClick={() => handleCopy(decodedDecoyMessage, 'decoy')}>
                                             {hasCopiedDecoy ? <CopyCheck className="h-4 w-4"/> : <Copy className="h-4 w-4"/>}
@@ -558,14 +558,14 @@ export default function DualLayerCloak() {
                                 </Button>
                             </div>
                             {decodedSecretMessage && (
-                                <div className="space-y-2 animate-fade-in">
+                                <div className="space-y-2 animate-fade-in pt-2">
                                     <Label>Extracted Secret Message</Label>
                                     <div className="relative">
                                         <Textarea
                                             value={decodedSecretMessage}
                                             readOnly
                                             rows={2}
-                                            className="font-code"
+                                            className="font-code bg-muted/50"
                                         />
                                         <Button variant="ghost" size="icon" className="absolute top-2 right-2 h-7 w-7" onClick={() => handleCopy(decodedSecretMessage, 'secret')}>
                                             {hasCopiedSecret ? <CopyCheck className="h-4 w-4"/> : <Copy className="h-4 w-4"/>}
@@ -593,3 +593,5 @@ export default function DualLayerCloak() {
     </div>
   );
 }
+
+    
