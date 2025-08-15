@@ -1,46 +1,44 @@
-// This worker is a simplified version of the main image-encode-worker,
-// as it doesn't need to handle passwords for this tool's specific use case.
 
-const textToBinary = (text) => {
-  return text
-    .split("")
-    .map((char) => char.charCodeAt(0).toString(2).padStart(8, "0"))
-    .join("");
-};
+const MESSAGE_DELIMITER = "::EOF::";
 
-const embedPayload = (imageData, payloadBinary) => {
-    const data = imageData.data;
-    const requiredPixels = Math.ceil(payloadBinary.length / 3);
+// --- HELPERS ---
+function textToBinary(text) {
+    return text.split('').map(char => {
+        return char.charCodeAt(0).toString(2).padStart(8, '0');
+    }).join('');
+}
 
-    if (requiredPixels > data.length / 4) {
-        throw new Error("Message too long for this image.");
+// --- MAIN WORKER LOGIC ---
+self.onmessage = function (e) {
+    const { imageData, message } = e.data;
+    const { data, width, height } = imageData;
+
+    const binaryMessage = textToBinary(message) + textToBinary(MESSAGE_DELIMITER);
+    const messageLength = binaryMessage.length;
+
+    // Use only RGB channels, so 3 bits per pixel.
+    const capacity = Math.floor((width * height * 3));
+    if (messageLength > capacity) {
+        self.postMessage({ error: `Message too long for this image. Max length: ${capacity} bits.` });
+        return;
     }
 
-    for (let i = 0; i < payloadBinary.length; i++) {
-        const pixelIndex = i * 4;
-        const bit = parseInt(payloadBinary[i], 2);
-        
-        // Embed in the LSB of R, G, or B channels
-        const channel = i % 3; // 0 for R, 1 for G, 2 for B
-        
-        data[pixelIndex + channel] = (data[pixelIndex + channel] & 0b11111110) | bit;
+    let bitIndex = 0;
+    for (let i = 0; i < data.length && bitIndex < messageLength; i += 4) {
+        // R, G, B channels
+        for (let j = 0; j < 3; j++) {
+            if (bitIndex < messageLength) {
+                const bit = parseInt(binaryMessage[bitIndex], 2);
+                // Modify the least significant bit
+                data[i + j] = (data[i + j] & 0xFE) | bit;
+                bitIndex++;
+            }
+        }
+        // Alpha channel (i + 3) is skipped
     }
-    return imageData;
+
+    self.postMessage({ encodedImageData: imageData }, [imageData.data.buffer]);
 };
 
 
-self.onmessage = (event) => {
-    try {
-        const { imageData, message } = event.data;
-        
-        const marker = "::QRCLOAK::";
-        const messageBinary = textToBinary(message);
-        const payloadBinary = textToBinary(marker) + messageBinary;
-
-        const encodedImageData = embedPayload(imageData, payloadBinary);
-        
-        self.postMessage({ encodedImageData }, [encodedImageData.data.buffer]);
-    } catch (e) {
-        self.postMessage({ error: e.message });
-    }
-};
+    

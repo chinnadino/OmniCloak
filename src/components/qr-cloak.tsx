@@ -31,7 +31,6 @@ import {
   useRef,
   useState,
   type ChangeEvent,
-  type DragEvent,
   useEffect,
   useCallback,
 } from "react";
@@ -228,10 +227,18 @@ export default function QRCloak() {
    useEffect(() => {
     if (decodeResult) {
       setDecodedMessage(decodeResult.message);
-      toast({
-        title: "Decoding Successful!",
-        description: "The secret message has been extracted.",
-      });
+      if (decodeResult.message) {
+        toast({
+          title: "Decoding Successful!",
+          description: "The secret message has been extracted.",
+        });
+      } else {
+        toast({
+            variant: "destructive",
+            title: "No Hidden Message",
+            description: "No secret message could be found in this QR code.",
+        });
+      }
     }
   }, [decodeResult, toast]);
   
@@ -442,3 +449,5 @@ export default function QRCloak() {
     </div>
   );
 }
+
+    
