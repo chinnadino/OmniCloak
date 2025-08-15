@@ -2,19 +2,18 @@
 "use client";
 
 import FileCloak from "@/components/file-cloak";
-import FileCryptor from "@/components/file-cryptor";
 import ImageCloak from "@/components/image-cloak";
 import MultimodalCloak from "@/components/multimodal-cloak";
 import TextCloak from "@/components/text-cloak";
 import { useUIState } from "@/components/ui-state-provider";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
-import { ArrowLeft, FileKey, Film, Image as ImageIcon, Music, ShieldQuestion, PenTool, Puzzle } from "lucide-react";
+import { ArrowLeft, Film, Image as ImageIcon, Music, ShieldQuestion, PenTool, Puzzle } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 
 
-type Tool = "image" | "video" | "audio" | "document" | "cryptor" | "text" | "multimodal";
+type Tool = "image" | "video" | "audio" | "document" | "text" | "multimodal";
 
 type ToolInfo = {
     title: string;
@@ -47,11 +46,6 @@ const toolMap: Record<Tool, ToolInfo> = {
       title: "Document Cloak", 
       component: <FileCloak fileType="document" />,
       summary: "Hides your encrypted message at the end of a document file like a PDF."
-    },
-    cryptor: { 
-      title: "File Cryptor", 
-      component: <FileCryptor />,
-      summary: "A standard encryption tool. Encrypts any file with a password to make it unreadable."
     },
     multimodal: { 
       title: "Multimodal Cloak", 
@@ -129,13 +123,6 @@ export default function AppPage() {
           icon={<ShieldQuestion className="w-12 h-12 mb-4 text-primary" />}
           onClick={() => handleToolSelect("document")}
           delay="500"
-        />
-         <ToolCard
-          title="File Cryptor"
-          description="Simply encrypt and decrypt any file with a password."
-          icon={<FileKey className="w-12 h-12 mb-4 text-primary" />}
-          onClick={() => handleToolSelect("cryptor")}
-          delay="600"
         />
          <ToolCard
           title="Multimodal Cloak"
