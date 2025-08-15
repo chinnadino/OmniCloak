@@ -1,90 +1,111 @@
-
-// A robust, self-contained web worker for dual-layer message decoding.
-
+// Helper function to convert text to a binary string
 const textToBinary = (text) => {
   return text
-    .split("")
-    .map((char) => char.charCodeAt(0).toString(2).padStart(8, "0"))
-    .join("");
+    .split('')
+    .map((char) => char.charCodeAt(0).toString(2).padStart(8, '0'))
+    .join('');
 };
 
+// Helper function to convert a binary string to text
 const binaryToText = (binary) => {
-  if (binary.length % 8 !== 0) {
-    console.error("Binary string length is not a multiple of 8");
-    binary = binary.slice(0, Math.floor(binary.length / 8) * 8);
-  }
-  let text = "";
-  for (let i = 0; i < binary.length; i += 8) {
-    const byte = binary.substr(i, 8);
-    text += String.fromCharCode(parseInt(byte, 2));
-  }
-  return text;
+  return binary
+    .match(/.{1,8}/g)
+    .map((byte) => String.fromCharCode(parseInt(byte, 2)))
+    .join('');
 };
 
-// --- Main Decode Logic ---
-function decodeMessage(imageData, marker) {
-  const { data } = imageData;
-  let binaryMessage = "";
-  let markerFound = false;
-  let markerBuffer = "";
+const findMarker = (imageData, markerBinary) => {
+  const data = imageData.data;
+  const markerLength = markerBinary.length;
+  let bitStream = '';
+  let foundIndex = -1;
+
+  for (let i = 0; i < data.length; i++) {
+    if ((i + 1) % 4 === 0) continue; // Skip alpha channel
+    bitStream += (data[i] & 1).toString();
+
+    if (bitStream.length > markerLength) {
+      bitStream = bitStream.slice(1);
+    }
+
+    if (bitStream === markerBinary) {
+      foundIndex = i + 1;
+      break;
+    }
+  }
+  return foundIndex;
+};
+
+const extractBits = (imageData, startIndex, length) => {
+  const data = imageData.data;
+  let bits = '';
+  let currentIndex = startIndex;
+
+  while (bits.length < length) {
+    if (currentIndex >= data.length) {
+      throw new Error('Reached end of image data while extracting bits.');
+    }
+    if ((currentIndex + 1) % 4 !== 0) { // Skip alpha
+      bits += (data[currentIndex] & 1).toString();
+    }
+    currentIndex++;
+  }
+  return { bits, nextIndex: currentIndex };
+};
+
+const decodeMessage = (imageData, level, password) => {
+  const marker = level === 'decoy' ? '[DECOY_MSG]' : '[SECRET_MSG]';
   const markerBinary = textToBinary(marker);
 
-  for (let i = 0; i < data.length; i += 1) {
-    if (i % 4 === 3) continue; // Skip alpha channel
-
-    const bit = data[i] & 1;
-    binaryMessage += bit;
-
-    if (!markerFound) {
-      markerBuffer += bit;
-      if (markerBuffer.length > markerBinary.length) {
-        markerBuffer = markerBuffer.slice(1);
-      }
-      if (markerBuffer === markerBinary) {
-        markerFound = true;
-        binaryMessage = ""; // Reset to capture content after marker
-      }
-    }
+  // 1. Find the marker
+  const markerEndIndex = findMarker(imageData, markerBinary);
+  if (markerEndIndex === -1) {
+    throw new Error(`Could not find the ${marker} marker.`);
   }
 
-  if (!markerFound) {
-    throw new Error(`Could not find the ${marker} marker. This might not be a valid image or the data is corrupted.`);
-  }
-
-  // Once marker is found, the rest of binaryMessage is the content
-  const passwordLengthBinary = binaryMessage.substring(0, 16);
+  // 2. Extract password length and password
+  const { bits: passwordLengthBinary, nextIndex: passwordStartIndex } = extractBits(imageData, markerEndIndex, 16);
   const passwordLength = parseInt(passwordLengthBinary, 2);
-  const passwordBinary = binaryMessage.substring(16, 16 + passwordLength * 8);
-  const password = binaryToText(passwordBinary);
+  const { bits: passwordBinary, nextIndex: messageLengthStartIndex } = extractBits(imageData, passwordStartIndex, passwordLength);
+  const embeddedPassword = binaryToText(passwordBinary);
 
-  const messageLengthBinary = binaryMessage.substring(16 + passwordLength * 8, 16 + passwordLength * 8 + 32);
+  // 3. Compare passwords
+  if (embeddedPassword !== password) {
+    throw new Error('Incorrect password.');
+  }
+
+  // 4. Extract message length and message
+  const { bits: messageLengthBinary, nextIndex: messageStartIndex } = extractBits(imageData, messageLengthStartIndex, 32);
   const messageLength = parseInt(messageLengthBinary, 2);
-  const messageBinary = binaryMessage.substring(16 + passwordLength * 8 + 32, 16 + passwordLength * 8 + 32 + messageLength * 8);
-  const message = binaryToText(messageBinary);
-  
-  return { password, message };
-}
+  const { bits: messageBinary } = extractBits(imageData, messageStartIndex, messageLength);
+  let extractedMessage = binaryToText(messageBinary);
 
-self.onmessage = function (e) {
-  const { imageData, password: inputPassword, level } = e.data;
+  // 5. Decrypt message if a password was used
+  if (password) {
+    try {
+      const decryptedBytes = CryptoJS.AES.decrypt(extractedMessage, password);
+      const decryptedMessage = decryptedBytes.toString(CryptoJS.enc.Utf8);
+      if (!decryptedMessage) {
+        // This can happen if the password is wrong but decryption doesn't throw
+        throw new Error('Decryption failed, likely due to incorrect password.');
+      }
+      extractedMessage = decryptedMessage;
+    } catch (e) {
+      throw new Error('Decryption failed. The password may be incorrect or the data is corrupt.');
+    }
+  }
 
+  return extractedMessage;
+};
+
+// Worker message handler
+self.onmessage = (event) => {
   try {
-    const marker = level === 'decoy' ? '[DECOY_MSG]' : '[SECRET_MSG]';
-    const { password: storedPassword, message } = decodeMessage(imageData, marker);
-
-    // If a password was stored, it must match the input password
-    if (storedPassword && storedPassword !== inputPassword) {
-      throw new Error("Incorrect password.");
-    }
-    
-    // If no password was stored, but one was provided, that's also an error (for decoy logic)
-    if (!storedPassword && inputPassword && level === 'decoy') {
-        // This case is ambiguous. Let's treat it as if the message is just open.
-        // Or throw an error if strictness is required. For now, we allow it.
-    }
-
+    importScripts('https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.2.0/crypto-js.min.js');
+    const { imageData, password, level } = event.data;
+    const message = decodeMessage(imageData, level, password);
     self.postMessage({ level, message });
-  } catch (err) {
-    self.postMessage({ error: err.message });
+  } catch (e) {
+    self.postMessage({ error: e.message });
   }
 };

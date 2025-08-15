@@ -1,81 +1,103 @@
 // Helper function to convert text to a binary string
 const textToBinary = (text) => {
-    return text.split('').map(char => {
-        return char.charCodeAt(0).toString(2).padStart(8, '0');
-    }).join('');
+  return text
+    .split('')
+    .map((char) => char.charCodeAt(0).toString(2).padStart(8, '0'))
+    .join('');
 };
 
-// Helper function to embed the message into image data at a specific offset
-const encodeMessage = (imageData, message, password, level, startBit) => {
-    const marker = level === 'decoy' ? '[DECOY_MSG]' : '[SECRET_MSG]';
-    const dataToHide = `${marker}${password}[-PASSWORD-END-]${message}`;
-    const binaryMessage = textToBinary(dataToHide);
-    
-    let bitIndex = startBit;
+// Main encoding function
+const encodeMessage = (
+  imageData,
+  level,
+  password,
+  message,
+  startOffset
+) => {
+  const marker = level === 'decoy' ? '[DECOY_MSG]' : '[SECRET_MSG]';
+  const markerBinary = textToBinary(marker);
 
-    if (bitIndex + binaryMessage.length > imageData.data.length * 8) {
-        throw new Error('Message is too long for the remaining space in the image.');
+  // Directly use the password, do not hash it for the check
+  const passwordBinary = textToBinary(password);
+  const passwordLengthBinary = passwordBinary.length.toString(2).padStart(16, '0');
+
+  // Encrypt the message with the password IF a password is provided
+  const encryptedMessage = password
+    ? CryptoJS.AES.encrypt(message, password).toString()
+    : message;
+  const messageBinary = textToBinary(encryptedMessage);
+  const messageLengthBinary = messageBinary.length.toString(2).padStart(32, '0');
+
+  const binaryData =
+    markerBinary +
+    passwordLengthBinary +
+    passwordBinary +
+    messageLengthBinary +
+    messageBinary;
+
+  if (binaryData.length > (imageData.data.length - startOffset) * 0.75) {
+    throw new Error('Message and metadata are too large for the image.');
+  }
+
+  const data = imageData.data;
+  let dataIndex = startOffset;
+
+  for (let i = 0; i < binaryData.length; i++) {
+    const bit = parseInt(binaryData[i], 10);
+    // Skip the alpha channel
+    if ((dataIndex + 1) % 4 === 0) {
+      dataIndex++;
     }
+    // Embed the bit
+    data[dataIndex] = (data[dataIndex] & 0xfe) | bit;
+    dataIndex++;
+  }
 
-    for (let i = 0; i < binaryMessage.length; i++) {
-        const pixelIndex = Math.floor(bitIndex / 3);
-        const channelIndex = bitIndex % 3;
-        
-        if (pixelIndex * 4 + channelIndex >= imageData.data.length) {
-             throw new Error('Ran out of image data during encoding.');
-        }
-
-        const pixelComponentIndex = pixelIndex * 4 + channelIndex;
-        let value = imageData.data[pixelComponentIndex];
-        
-        // Modify the least significant bit
-        if (binaryMessage[i] === '1') {
-            value = value | 1;
-        } else {
-            value = value & ~1;
-        }
-        imageData.data[pixelComponentIndex] = value;
-        bitIndex++;
-    }
-
-    // Add a terminator for the message layer
-    const terminator = textToBinary(`[${level.toUpperCase()}_END]`);
-    for (let i = 0; i < terminator.length; i++) {
-        const pixelIndex = Math.floor(bitIndex / 3);
-        const channelIndex = bitIndex % 3;
-
-         if (pixelIndex * 4 + channelIndex >= imageData.data.length) {
-             throw new Error('Ran out of image data for terminator.');
-        }
-        
-        const pixelComponentIndex = pixelIndex * 4 + channelIndex;
-        let value = imageData.data[pixelComponentIndex];
-
-        if (terminator[i] === '1') {
-            value = value | 1;
-        } else {
-            value = value & ~1;
-        }
-        imageData.data[pixelComponentIndex] = value;
-        bitIndex++;
-    }
-    
-    return { encodedImageData: imageData, nextAvailableBit: bitIndex };
+  // Return the new data and the end offset
+  return {
+    encodedImageData: imageData,
+    endOffset: dataIndex,
+  };
 };
 
+// Worker message handler
+self.onmessage = (event) => {
+  try {
+    importScripts('https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.2.0/crypto-js.min.js');
 
-self.onmessage = function (e) {
-    try {
-        const { imageData, decoyMessage, secretMessage, decoyPassword, secretPassword } = e.data;
+    const {
+      imageData,
+      decoyMessage,
+      secretMessage,
+      decoyPassword,
+      secretPassword,
+    } = event.data;
 
-        // 1. Encode the decoy message starting from the beginning.
-        const { encodedImageData: decoyLayerData, nextAvailableBit } = encodeMessage(imageData, decoyMessage, decoyPassword, 'decoy', 0);
+    // 1. Encode the decoy message first
+    const {
+      encodedImageData: decoyLayerData,
+      endOffset: decoyEndOffset,
+    } = encodeMessage(
+      imageData,
+      'decoy',
+      decoyPassword,
+      decoyMessage,
+      0
+    );
 
-        // 2. Encode the secret message starting right after the decoy message ends.
-        const { encodedImageData: finalImageData } = encodeMessage(decoyLayerData, secretMessage, secretPassword, 'secret', nextAvailableBit);
+    // 2. Encode the secret message, starting after the decoy message
+    const {
+      encodedImageData: finalImageData,
+    } = encodeMessage(
+      decoyLayerData,
+      'secret',
+      secretPassword,
+      secretMessage,
+      decoyEndOffset
+    );
 
-        self.postMessage({ encodedImageData: finalImageData }, [finalImageData.data.buffer]);
-    } catch (err) {
-        self.postMessage({ error: err.message });
-    }
+    self.postMessage({ encodedImageData: finalImageData }, [finalImageData.data.buffer]);
+  } catch (e) {
+    self.postMessage({ error: e.message });
+  }
 };
