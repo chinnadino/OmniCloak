@@ -16,8 +16,7 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
-import { useImageDecodeWorker } from "@/hooks/use-image-decode-worker";
-import { useImageEncodeWorker } from "@/hooks/use-image-encode-worker";
+import { useWorker } from "@/hooks/use-worker";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { generateImage } from "@/ai/flows/image-generation";
@@ -48,10 +47,6 @@ import {
 } from "react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "./ui/tooltip";
 import { Progress } from "./ui/progress";
-
-type WorkerError = {
-  message: string;
-};
 
 const MAX_THUMBNAIL_DIMENSION = 512; // 512px
 
@@ -117,7 +112,7 @@ export default function ImageCloak() {
     error: encodeError,
     loading: isEncoding,
     reset: resetEncodeWorker,
-  } = useImageEncodeWorker();
+  } = useWorker('/image-encode-worker.js');
   const [isAiSuggesting, setIsAiSuggesting] = useState(false);
   const [suggestion, setSuggestion] = useState<SuggestIdealLengthOutput | null>(null);
 
@@ -130,7 +125,7 @@ export default function ImageCloak() {
     error: decodeError,
     loading: isDecoding,
     reset: resetDecodeWorker,
-  } = useImageDecodeWorker();
+  } = useWorker('/image-decode-worker.js');
 
   const isLoading =
     isEncoding || isDecoding || isGenerating || isAiSuggesting;
@@ -337,7 +332,7 @@ export default function ImageCloak() {
 
   useEffect(() => {
     if (encodeError) {
-      const errorMessage = (encodeError as WorkerError)?.message || "";
+      const errorMessage = (encodeError as Error)?.message || "";
       let description = "An unexpected error occurred during encoding. Please try again.";
       if (errorMessage.includes("Message too long")) {
         description = "Your message is too long for this image. Try a shorter message or a larger image.";
@@ -381,7 +376,7 @@ export default function ImageCloak() {
   useEffect(() => {
     if (decodeError) {
       let description: string;
-      switch (decodeError) {
+      switch (decodeError.message) {
         case 'Incorrect password':
           description = "Incorrect password. Please try again.";
           break;

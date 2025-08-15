@@ -14,12 +14,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
-import { useAudioEncodeWorker } from "@/hooks/use-audio-encode-worker";
-import { useAudioDecodeWorker } from "@/hooks/use-audio-decode-worker";
-import { useVideoEncodeWorker } from "@/hooks/use-video-encode-worker";
-import { useVideoDecodeWorker } from "@/hooks/use-video-decode-worker";
-import { useDocumentEncodeWorker } from "@/hooks/use-document-encode-worker";
-import { useDocumentDecodeWorker } from "@/hooks/use-document-decode-worker";
+import { useWorker } from "@/hooks/use-worker";
 import { cn } from "@/lib/utils";
 import {
   File as FileIcon,
@@ -38,7 +33,6 @@ import {
   type ChangeEvent,
   type DragEvent,
   useEffect,
-  useMemo,
 } from "react";
 
 
@@ -50,14 +44,20 @@ const FILE_TYPE_CONFIG = {
   video: {
     accept: "video/*",
     prompt: "Drag & drop your video here, or click to browse.",
+    encodeWorker: "/video-encode-worker.js",
+    decodeWorker: "/video-decode-worker.js",
   },
   audio: {
     accept: "audio/*",
     prompt: "Drag & drop your audio file here, or click to browse.",
+    encodeWorker: "/audio-encode-worker.js",
+    decodeWorker: "/audio-decode-worker.js",
   },
   document: {
     accept: ".pdf,.doc,.docx,.txt,.csv",
     prompt: "Drag & drop your document here, or click to browse.",
+    encodeWorker: "/document-encode-worker.js",
+    decodeWorker: "/document-decode-worker.js",
   },
 };
 
@@ -82,40 +82,8 @@ export default function FileCloak({ fileType }: FileCloakProps) {
   const [uncloakedMessage, setUncloakedMessage] = useState<string | null>(null);
 
   // --- Worker Hooks ---
-  const videoEncodeWorker = useVideoEncodeWorker();
-  const videoDecodeWorker = useVideoDecodeWorker();
-  const audioEncodeWorker = useAudioEncodeWorker();
-  const audioDecodeWorker = useAudioDecodeWorker();
-  const documentEncodeWorker = useDocumentEncodeWorker();
-  const documentDecodeWorker = useDocumentDecodeWorker();
-
-  const {
-    postMessage: postEncode,
-    result: encodeResult,
-    error: encodeError,
-    loading: isEncoding,
-    reset: resetEncodeWorker,
-  } = useMemo(() => {
-    switch (fileType) {
-      case 'video': return videoEncodeWorker;
-      case 'audio': return audioEncodeWorker;
-      case 'document': return documentEncodeWorker;
-    }
-  }, [fileType, videoEncodeWorker, audioEncodeWorker, documentEncodeWorker]);
-
-  const {
-    postMessage: postDecode,
-    result: decodeResult,
-    error: decodeError,
-    loading: isDecoding,
-    reset: resetDecodeWorker,
-  } = useMemo(() => {
-    switch (fileType) {
-      case 'video': return videoDecodeWorker;
-      case 'audio': return audioDecodeWorker;
-      case 'document': return documentDecodeWorker;
-    }
-  }, [fileType, videoDecodeWorker, audioDecodeWorker, documentDecodeWorker]);
+  const { postMessage: postEncode, result: encodeResult, error: encodeError, loading: isEncoding, reset: resetEncodeWorker } = useWorker(config.encodeWorker);
+  const { postMessage: postDecode, result: decodeResult, error: decodeError, loading: isDecoding, reset: resetDecodeWorker } = useWorker(config.decodeWorker);
 
   const isLoading = isEncoding || isDecoding;
 
@@ -172,7 +140,7 @@ export default function FileCloak({ fileType }: FileCloakProps) {
   useEffect(() => {
     if (decodeError) {
       let description: string;
-      switch (decodeError) {
+      switch (decodeError.message) {
         case "password is required":
           description = "File is encrypted. Please enter a password.";
           break;

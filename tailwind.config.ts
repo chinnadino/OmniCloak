@@ -10,14 +10,21 @@ export default {
     './src/app/**/*.{js,ts,jsx,tsx,mdx}',
   ],
   theme: {
+    container: {
+      center: true,
+      padding: '2rem',
+      screens: {
+        '2xl': '1400px',
+      },
+    },
     extend: {
       boxShadow: {
         primary: '0 0 35px hsl(var(--primary) / 0.5)',
         'primary-light': '0px 15px 35px -5px rgba(0, 0, 0, 0.25), 0px 8px 10px -6px rgba(0, 0, 0, 0.25)',
       },
       fontFamily: {
-        sans: ['var(--font-inter)', 'Inter', ...fontFamily.sans],
-        mono: ['var(--font-roboto-mono)', "Menlo", "Monaco", "Consolas", "Liberation Mono", "Courier New", "monospace"],
+        sans: ['var(--font-inter)', ...fontFamily.sans],
+        mono: ['var(--font-roboto-mono)', ...fontFamily.mono],
         code: ["Menlo", "Monaco", "Consolas", "Liberation Mono", "Courier New", "monospace"],
       },
       colors: {
