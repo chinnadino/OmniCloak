@@ -1,6 +1,6 @@
 # FileCloak: Secure Steganography and File Encryption Tool
 
-**Abstract:** FileCloak is a modern web application designed for securely hiding and encrypting data. It allows users to embed secret messages within images (steganography) or encrypt any file type with a password. Built with a robust tech stack including Next.js, React, and TypeScript, it leverages Web Workers for performant, non-blocking file processing. The application is enhanced with AI-powered features using Google's Genkit and Gemini models to provide users with intelligent suggestions for optimal message encoding. All user authentication activities, such as login and signup attempts, are securely logged to immutable collections in Firebase Firestore, ensuring a tamper-proof audit trail.
+**Abstract:** FileCloak is a modern web application designed for securely hiding data. It allows users to embed secret messages within images (steganography), append encrypted data to various file types, or hide secrets invisibly within AI-generated text. Built with a robust tech stack including Next.js, React, and TypeScript, it leverages Web Workers for performant, non-blocking file processing. The application is enhanced with AI-powered features using Google's Genkit and Gemini models to provide users with intelligent suggestions for optimal message encoding. All user authentication activities, such as login and signup attempts, are securely logged to immutable collections in Firebase Firestore, ensuring a tamper-proof audit trail.
 
 ---
 
@@ -9,11 +9,12 @@
 - **Secure Login & Signup**: User authentication provides a secure entry point for new and returning users.
 - **Multiple Security Tools**:
   - **Image Cloak**: Embeds a secret message's binary data into the least significant bits (LSBs) of an image's pixels. The output is a new PNG image that looks identical to the original but contains the hidden data.
-  - **File Cloak (Video, Audio, Documents)**: Appends an encrypted message to any file (like a video or PDF). While this may affect file integrity for some media players, it provides a method to bundle a file and a secret message into a single entity.
-  - **File Cryptor**: A straightforward tool to encrypt any file with a password, and later decrypt it.
+  - **Dual-Layer Cloak**: Hides two messages in a single image: a plain-text "decoy" message that is easy to find, and a password-protected secret message that is much harder to find, providing plausible deniability.
+  - **AI Text Cloak**: Hides a secret message within AI-generated cover text using invisible zero-width characters. The output is a block of text that can be copied and pasted anywhere, while secretly carrying the hidden message.
+  - **File Cloak (Video, Audio, Documents)**: Appends an encrypted message to the end of any file (like a video, audio file, or PDF). While this may affect file integrity for some media players, it provides a method to bundle a file and a secret message into a single entity.
+  - **Multimodal Cloak**: Splits a single secret message across an image, an audio file, and a video file, bundling them into a `.zip` archive for maximum security through distribution.
 - **AI-Powered Assistance**:
   - For image steganography, an AI-powered flow analyzes the uploaded image to suggest the maximum number of characters that can be hidden without significantly degrading image quality.
-  - An AI-powered encoding advisor can provide an analysis of the steganography settings used, offering insights for future use.
 - **Privacy First**: We do not store the user's encoding and decoding activities. We do not log or record any information about the files or the content of the messages you work with. Your activity is your own.
 - **Responsive UI**: The interface is designed to be intuitive and responsive, with clear loading states and feedback for all operations.
 - **Performant Background Processing**: Computationally intensive tasks like encoding and decoding are performed in the background using Web Workers. This prevents the user interface from freezing, even when processing large files.
@@ -56,4 +57,4 @@
 - `src/components/`: Contains all React components, including UI components from ShadCN.
 - `src/ai/`: Contains all Genkit-related code for AI features.
 - `src/hooks/`: Contains custom React hooks for managing Web Workers.
-- `public/`: Contains static assets, including the Web Worker scripts (`encode-worker.js`, `decode-worker.js`).
+- `public/`: Contains static assets, including all Web Worker scripts.
