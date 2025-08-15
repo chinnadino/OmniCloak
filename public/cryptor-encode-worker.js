@@ -1,27 +1,50 @@
-// public/cryptor-encode-worker.js
-self.importScripts('https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.2.0/crypto-js.min.js');
 
+// crypto-js is required for this worker
+importScripts('https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.2.0/crypto-js.min.js');
 
-self.onmessage = function (e) {
-  const { fileBuffer, password } = e.data;
+self.onmessage = (event) => {
+    try {
+        const { fileBuffer, password } = event.data;
 
-  try {
-    const dataArray = new Uint8Array(fileBuffer);
-    
-    // We will encrypt the entire file content
-    const wordArray = CryptoJS.lib.WordArray.create(dataArray);
-    const encrypted = CryptoJS.AES.encrypt(wordArray, password).toString();
+        if (!fileBuffer || !password) {
+            throw new Error("File buffer and password are required.");
+        }
 
-    // The original file is not included, only the encrypted data.
-    // For simplicity, we just save the encrypted string.
-    // We add a simple "header" to indicate the file is encrypted.
-    const delimiter = '::ENCRYPTED::';
-    const finalContent = delimiter + encrypted;
+        // Convert ArrayBuffer to WordArray
+        const wordArray = CryptoJS.lib.WordArray.create(fileBuffer);
 
-    const encodedBlob = new Blob([finalContent], { type: 'application/octet-stream' });
-    self.postMessage({ encodedBlob });
+        // Generate a random salt
+        const salt = CryptoJS.lib.WordArray.random(128 / 8);
 
-  } catch(error) {
-    self.postMessage({ error: error.message || "encryption failed" });
-  }
+        // Derive key. 256 bits, 1000 iterations.
+        const key = CryptoJS.PBKDF2(password, salt, {
+            keySize: 256 / 32,
+            iterations: 1000
+        });
+
+        // Generate a random IV
+        const iv = CryptoJS.lib.WordArray.random(128 / 8);
+
+        // Encrypt
+        const encrypted = CryptoJS.AES.encrypt(wordArray, key, {
+            iv: iv,
+            padding: CryptoJS.pad.Pkcs7,
+            mode: CryptoJS.mode.CBC
+        });
+        
+        // Combine salt, iv and ciphertext for storage
+        const encryptedData = {
+            salt: salt.toString(CryptoJS.enc.Base64),
+            iv: iv.toString(CryptoJS.enc.Base64),
+            ciphertext: encrypted.ciphertext.toString(CryptoJS.enc.Base64)
+        };
+        
+        const encryptedJson = JSON.stringify(encryptedData);
+        const encodedBlob = new Blob([encryptedJson], { type: 'application/json' });
+
+        self.postMessage({ encodedBlob });
+
+    } catch (error) {
+        self.postMessage({ error: 'encryption failed: ' + error.message });
+    }
 };

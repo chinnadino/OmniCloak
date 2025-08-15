@@ -1,103 +1,65 @@
-// public/cryptor-decode-worker.js
-self.importScripts('https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.2.0/crypto-js.min.js');
 
+// crypto-js is required for this worker
+importScripts('https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.2.0/crypto-js.min.js');
 
-/**
- * Converts a WordArray object to a Uint8Array.
- * @param {WordArray} wordArray The WordArray object.
- * @returns {Uint8Array} The converted Uint8Array.
- */
-function wordToUint8Array(wordArray) {
-    const l = wordArray.sigBytes;
-    const words = wordArray.words;
-    const result = new Uint8Array(l);
-    var i = 0;
-    while (i < l) {
-        var w = words[i / 4 | 0];
-        result[i] = (w >> (24 - (i % 4) * 8)) & 0xff;
-        i++;
-    }
-    return result;
-}
-
-/**
- * Converts a Uint8Array to a WordArray object.
- * @param {Uint8Array} u8arr The Uint8Array.
- * @returns {WordArray} The converted WordArray.
- */
-function uint8ToWordArray(u8arr) {
-    const l = u8arr.length;
-    const words = [];
-    for (var i = 0; i < l; i++) {
-        words[i >>> 2] |= u8arr[i] << (24 - (i % 4) * 8);
-    }
-    return CryptoJS.lib.WordArray.create(words, l);
-}
-
-
-const MARKER = '::ENCRYPTED_FILE::';
-
-onmessage = function(e) {
-    const { fileBuffer, password } = e.data;
-    const view = new Uint8Array(fileBuffer);
-    const textDecoder = new TextDecoder();
-    
-    // Find marker
-    let markerIndex = -1;
-    for (let i = view.length - 100; i >= 0; i--) {
-        if (textDecoder.decode(view.slice(i, i + MARKER.length)) === MARKER) {
-            markerIndex = i;
-            break;
-        }
-    }
-    
-    if (markerIndex === -1) {
-        postMessage({ error: 'This file does not appear to be encrypted with this tool.' });
-        return;
-    }
-
+self.onmessage = async (event) => {
     try {
-        const metadataJson = textDecoder.decode(view.slice(markerIndex + MARKER.length));
-        const { iv, salt, ciphertext } = JSON.parse(metadataJson);
+        const { fileBuffer, password } = event.data;
+
+        if (!fileBuffer || !password) {
+            throw new Error("File buffer and password are required.");
+        }
         
-        // Convert from Base64
-        const ivWords = CryptoJS.enc.Base64.parse(iv);
-        const saltWords = CryptoJS.enc.Base64.parse(salt);
-        const ciphertextWords = CryptoJS.enc.Base64.parse(ciphertext);
-        
-        // Derive the key
-        const key = CryptoJS.PBKDF2(password, saltWords, { keySize: 256 / 32, iterations: 1000 });
-        
-        // Attempt decryption
-        const decrypted = CryptoJS.AES.decrypt({ ciphertext: ciphertextWords }, key, {
-            iv: ivWords,
-            mode: CryptoJS.mode.CBC,
-            padding: CryptoJS.pad.Pkcs7
-        });
-        
-        // *** CRITICAL CHECK ***
-        // Check if decryption produced valid data before trying to use it.
-        // A wrong password results in sigBytes being 0.
-        if (decrypted.sigBytes <= 0) {
-            postMessage({ error: 'decryption failed' });
-            return;
+        // The file is a JSON string, so we read it as text.
+        const encryptedJson = await (new Blob([fileBuffer])).text();
+        let encryptedData;
+        try {
+            encryptedData = JSON.parse(encryptedJson);
+        } catch(e) {
+            throw new Error("not encrypted: File is not a valid encrypted JSON structure.");
         }
 
-        const decryptedArray = wordToUint8Array(decrypted);
-
-        // Restore original file by concatenating the original part and the decrypted part
-        const originalFilePart = new Uint8Array(fileBuffer, 0, markerIndex);
-        const restoredFile = new Uint8Array(originalFilePart.length + decryptedArray.length);
-        restoredFile.set(originalFilePart);
-        restoredFile.set(decryptedArray, originalFilePart.length);
+        if (!encryptedData.salt || !encryptedData.iv || !encryptedData.ciphertext) {
+            throw new Error("not encrypted: The file is missing required encryption data (salt, iv, or ciphertext).");
+        }
         
-        postMessage({
-            decryptedBlob: new Blob([restoredFile.buffer])
+        const salt = CryptoJS.enc.Base64.parse(encryptedData.salt);
+        const iv = CryptoJS.enc.Base64.parse(encryptedData.iv);
+        
+        // Derive key
+        const key = CryptoJS.PBKDF2(password, salt, {
+            keySize: 256 / 32,
+            iterations: 1000
         });
 
-    } catch (err) {
-        console.error("Decryption worker error:", err);
-        // This will now primarily catch JSON parsing errors or other unexpected issues.
-        postMessage({ error: 'An unexpected error occurred during decryption.' });
+        // Decrypt
+        const decrypted = CryptoJS.AES.decrypt({ 
+            ciphertext: CryptoJS.enc.Base64.parse(encryptedData.ciphertext)
+        }, key, {
+            iv: iv,
+            padding: CryptoJS.pad.Pkcs7,
+            mode: CryptoJS.mode.CBC
+        });
+
+        // Critical Check: If decryption fails, the resulting WordArray has zero sigBytes.
+        if (decrypted.sigBytes <= 0) {
+            throw new Error("decryption failed");
+        }
+
+        // Convert the decrypted WordArray to a Uint8Array
+        const typedArray = new Uint8Array(decrypted.words.length * 4);
+        for (let i = 0; i < decrypted.sigBytes; i++) {
+            typedArray[i] = (decrypted.words[i >>> 2] >>> (24 - (i % 4) * 8)) & 0xff;
+        }
+        
+        // We only want the meaningful part of the buffer
+        const finalBuffer = typedArray.slice(0, decrypted.sigBytes);
+
+        const decryptedBlob = new Blob([finalBuffer]);
+
+        self.postMessage({ decryptedBlob });
+
+    } catch (error) {
+        self.postMessage({ error: error.message });
     }
 };
