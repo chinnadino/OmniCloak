@@ -16,6 +16,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { useWorker } from "@/hooks/use-worker";
 import { cn } from "@/lib/utils";
+import { generateAudio } from "@/ai/flows/audio-generation";
+import { generateVideo } from "@/ai/flows/video-generation";
 import {
   File as FileIcon,
   FileCheck,
@@ -26,6 +28,9 @@ import {
   EyeOff,
   Lock,
   Unlock,
+  Upload,
+  Wand2,
+  Sparkles,
 } from "lucide-react";
 import {
   useRef,
@@ -34,6 +39,7 @@ import {
   type DragEvent,
   useEffect,
 } from "react";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "./ui/tabs";
 
 
 type FileCloakProps = {
@@ -46,18 +52,21 @@ const FILE_TYPE_CONFIG = {
     prompt: "Drag & drop your video here, or click to browse.",
     encodeWorker: "/video-encode-worker.js",
     decodeWorker: "/video-decode-worker.js",
+    generationFlow: generateVideo,
   },
   audio: {
     accept: "audio/*",
     prompt: "Drag & drop your audio file here, or click to browse.",
     encodeWorker: "/audio-encode-worker.js",
     decodeWorker: "/audio-decode-worker.js",
+    generationFlow: generateAudio,
   },
   document: {
     accept: ".pdf,.doc,.docx,.txt,.csv",
     prompt: "Drag & drop your document here, or click to browse.",
     encodeWorker: "/document-encode-worker.js",
     decodeWorker: "/document-decode-worker.js",
+    generationFlow: null,
   },
 };
 
@@ -66,10 +75,18 @@ export default function FileCloak({ fileType }: FileCloakProps) {
   const { toast } = useToast();
   const config = FILE_TYPE_CONFIG[fileType];
 
+  const [sourceTab, setSourceTab] = useState("upload");
+
   // Shared state
   const [file, setFile] = useState<File | null>(null);
+  const [mediaPreview, setMediaPreview] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Generation state
+  const [prompt, setPrompt] = useState("");
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [generationStatus, setGenerationStatus] = useState<string | null>(null);
 
   // Cloak state
   const [message, setMessage] = useState("");
@@ -85,20 +102,12 @@ export default function FileCloak({ fileType }: FileCloakProps) {
   const { postMessage: postEncode, result: encodeResult, error: encodeError, loading: isEncoding, reset: resetEncodeWorker } = useWorker(config.encodeWorker);
   const { postMessage: postDecode, result: decodeResult, error: decodeError, loading: isDecoding, reset: resetDecodeWorker } = useWorker(config.decodeWorker);
 
-  const isLoading = isEncoding || isDecoding;
+  const isLoading = isEncoding || isDecoding || isGenerating;
 
-  // Reset worker states on mount/fileType change
+  // Reset states on mount/fileType change
   useEffect(() => {
-    resetEncodeWorker();
-    resetDecodeWorker();
-    // Also reset all component state when fileType changes
-    setFile(null);
-    if (fileInputRef.current) fileInputRef.current.value = "";
-    setMessage("");
-    setPassword("");
-    setUncloakPassword("");
-    setUncloakedMessage(null);
-  }, [resetEncodeWorker, resetDecodeWorker, fileType]);
+    resetAllStates();
+  }, [fileType]);
 
   // Effect to handle encoding results
   useEffect(() => {
@@ -163,25 +172,30 @@ export default function FileCloak({ fileType }: FileCloakProps) {
     }
   }, [decodeError, toast]);
 
-  const resetState = (keepFile = false) => {
-    if (!keepFile) {
+  const resetAllStates = () => {
       setFile(null);
       if (fileInputRef.current) fileInputRef.current.value = "";
-    }
-    setMessage("");
-    setPassword("");
-    setUncloakPassword("");
-    setUncloakedMessage(null);
-    resetEncodeWorker();
-    resetDecodeWorker();
+      setMessage("");
+      setPassword("");
+      setUncloakPassword("");
+      setUncloakedMessage(null);
+      setMediaPreview(null);
+      setPrompt("");
+      setSourceTab("upload");
+      resetEncodeWorker();
+      resetDecodeWorker();
   };
 
   const handleFileSelect = (selectedFile: File | null) => {
     if (!selectedFile) {
       return;
     }
-    resetState();
+    resetAllStates();
     setFile(selectedFile);
+    
+    const reader = new FileReader();
+    reader.onload = (e) => setMediaPreview(e.target?.result as string);
+    reader.readAsDataURL(selectedFile);
   };
 
   const handleFileUpload = (e: ChangeEvent<HTMLInputElement>) => {
@@ -194,6 +208,38 @@ export default function FileCloak({ fileType }: FileCloakProps) {
     setIsDragging(false);
     handleFileSelect(e.dataTransfer.files?.[0] ?? null);
   };
+
+  const handleGenerate = async () => {
+    if (!config.generationFlow || !prompt) {
+      toast({ variant: 'destructive', title: "Cannot Generate", description: "Please enter a prompt to generate media."});
+      return;
+    }
+    
+    setIsGenerating(true);
+    setGenerationStatus(fileType === 'video' ? 'Generating video... this can take a minute or two.' : 'Generating audio...');
+    resetAllStates();
+
+    try {
+      const result = await config.generationFlow({ prompt });
+      const dataUri = fileType === 'video' ? (result as any).videoDataUri : (result as any).audioDataUri;
+      
+      setMediaPreview(dataUri);
+      
+      // Convert data URI to File object
+      const blob = await (await fetch(dataUri)).blob();
+      const generatedFile = new File([blob], `generated-${fileType}.${blob.type.split('/')[1]}`, { type: blob.type });
+      setFile(generatedFile);
+
+      toast({ title: 'Generation Successful!', description: `Your ${fileType} is ready.` });
+
+    } catch (err: any) {
+      toast({ variant: 'destructive', title: 'Generation Failed', description: err.message || "An unknown error occurred." });
+    } finally {
+      setIsGenerating(false);
+      setGenerationStatus(null);
+    }
+  }
+
 
   const handleCloak = async () => {
     if (!file || !message) {
@@ -242,6 +288,17 @@ export default function FileCloak({ fileType }: FileCloakProps) {
     URL.revokeObjectURL(url);
   };
 
+  const renderMedia = () => {
+    if (!mediaPreview) return null;
+    if (fileType === 'video') {
+      return <video src={mediaPreview} controls className="w-full rounded-lg" />;
+    }
+    if (fileType === 'audio') {
+      return <audio src={mediaPreview} controls className="w-full" />;
+    }
+    return null;
+  }
+
   return (
     <div className="grid grid-cols-1 lg:grid-cols-5 gap-8">
       <Card
@@ -251,60 +308,108 @@ export default function FileCloak({ fileType }: FileCloakProps) {
         <CardHeader>
           <CardTitle>Source File</CardTitle>
           <CardDescription>
-            Select the {fileType} you want to hide a secret message with.
+            {config.generationFlow ? "Upload or generate the file." : `Select the ${fileType} to use.`}
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <div
-            className={cn(
-              "relative border-2 border-dashed rounded-lg p-6 text-center transition-colors duration-300",
-              isDragging
-                ? "border-primary bg-primary/10"
-                : "border-border hover:border-primary/50",
-              isLoading && "cursor-not-allowed opacity-50"
-            )}
-            onDragLeave={() => setIsDragging(false)}
-            onDragOver={(e) => e.preventDefault()}
-            onDrop={isLoading ? undefined : handleDrop}
-          >
-            {file ? (
-              <div className="relative flex flex-col items-center justify-center space-y-4 h-60 animate-fade-in">
-                <FileCheck className="w-16 h-16 text-primary" />
-                <div className="text-center">
-                  <p className="font-semibold">{file.name}</p>
-                  <p className="text-sm text-muted-foreground">
-                    {(file.size / 1024 / 1024).toFixed(2)} MB
-                  </p>
-                </div>
-              </div>
-            ) : (
-              <div className="flex flex-col items-center justify-center space-y-4 h-60">
-                {isLoading ? (
-                  <Loader2 className="h-8 w-8 animate-spin text-primary" />
-                ) : (
-                  <UploadCloud className="w-16 h-16 text-muted-foreground" />
+            <Tabs value={sourceTab} onValueChange={setSourceTab} className="w-full">
+                <TabsList className={cn("grid w-full", config.generationFlow ? "grid-cols-2" : "grid-cols-1")}>
+                    <TabsTrigger value="upload" disabled={isLoading}><Upload className="mr-2 h-4 w-4" /> Upload</TabsTrigger>
+                    {config.generationFlow && <TabsTrigger value="generate" disabled={isLoading}><Wand2 className="mr-2 h-4 w-4"/> Generate</TabsTrigger>}
+                </TabsList>
+                <TabsContent value="upload" className="mt-4">
+                  <div
+                    className={cn(
+                      "relative border-2 border-dashed rounded-lg p-6 text-center transition-colors duration-300",
+                      isDragging
+                        ? "border-primary bg-primary/10"
+                        : "border-border hover:border-primary/50",
+                      isLoading && "cursor-not-allowed opacity-50"
+                    )}
+                    onDragLeave={() => setIsDragging(false)}
+                    onDragOver={(e) => e.preventDefault()}
+                    onDrop={isLoading ? undefined : handleDrop}
+                  >
+                    {file ? (
+                      <div className="relative flex flex-col items-center justify-center space-y-4 h-60 animate-fade-in">
+                        {mediaPreview && (fileType === 'video' || fileType === 'audio') ? (
+                          renderMedia()
+                        ) : (
+                          <FileCheck className="w-16 h-16 text-primary" />
+                        )}
+                        <div className="text-center">
+                          <p className="font-semibold break-all">{file.name}</p>
+                          <p className="text-sm text-muted-foreground">
+                            {(file.size / 1024 / 1024).toFixed(2)} MB
+                          </p>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="flex flex-col items-center justify-center space-y-4 h-60">
+                        {isLoading ? (
+                          <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                        ) : (
+                          <UploadCloud className="w-16 h-16 text-muted-foreground" />
+                        )}
+                        <p className="text-muted-foreground px-4">
+                          {config.prompt}
+                        </p>
+                      </div>
+                    )}
+                    <Input
+                      ref={fileInputRef}
+                      type="file"
+                      accept={config.accept}
+                      className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                      onChange={handleFileUpload}
+                      disabled={isLoading}
+                    />
+                  </div>
+                </TabsContent>
+                {config.generationFlow && (
+                    <TabsContent value="generate" className="mt-4 space-y-4">
+                        <div className="relative border-2 border-dashed rounded-lg p-6 text-center transition-colors duration-300 aspect-video flex items-center justify-center">
+                            {isGenerating ? (
+                                <div className="flex flex-col items-center gap-4 animate-fade-in">
+                                    <Loader2 className="w-12 h-12 text-primary animate-spin" />
+                                    <p className="text-muted-foreground">{generationStatus || 'Generating...'}</p>
+                                </div>
+                            ) : mediaPreview ? (
+                                renderMedia()
+                            ) : (
+                                <div className="flex flex-col items-center justify-center space-y-4">
+                                    <Wand2 className="w-16 h-16 text-muted-foreground" />
+                                    <p className="text-muted-foreground">
+                                        Your generated {fileType} will appear here.
+                                    </p>
+                                </div>
+                            )}
+                        </div>
+                        <div className="space-y-2">
+                            <Label htmlFor="prompt">Generation Prompt</Label>
+                            <Textarea 
+                                id="prompt"
+                                placeholder={fileType === 'video' ? 'e.g., A cinematic shot of a an old car...' : 'e.g., The secret meeting is at dawn.'}
+                                value={prompt}
+                                onChange={(e) => setPrompt(e.target.value)}
+                                disabled={isLoading}
+                                rows={3}
+                            />
+                        </div>
+                        <Button onClick={handleGenerate} disabled={isLoading || !prompt} className="w-full">
+                            {isGenerating ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4" />}
+                            Generate {fileType.charAt(0).toUpperCase() + fileType.slice(1)}
+                        </Button>
+                    </TabsContent>
                 )}
-                <p className="text-muted-foreground px-4">
-                  {config.prompt}
-                </p>
-              </div>
-            )}
-            <Input
-              ref={fileInputRef}
-              type="file"
-              accept={config.accept}
-              className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-              onChange={handleFileUpload}
-              disabled={isLoading}
-            />
-          </div>
+            </Tabs>
         </CardContent>
         {file && (
           <CardFooter>
             <Button
               variant="outline"
               className="w-full"
-              onClick={() => resetState()}
+              onClick={() => resetAllStates()}
               disabled={isLoading}
             >
               <FileIcon className="mr-2 h-4 w-4" />
