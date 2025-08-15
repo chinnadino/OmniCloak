@@ -24,6 +24,8 @@ import {
   ScanLine,
   Upload,
   Unlock,
+  Wand2,
+  Sparkles,
 } from "lucide-react";
 import Image from "next/image";
 import QRCode from "qrcode";
@@ -36,6 +38,8 @@ import {
 } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "./ui/tabs";
 import { Alert, AlertDescription, AlertTitle } from "./ui/alert";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "./ui/collapsible";
+import { generateDecoyText } from "@/ai/flows/decoy-text-generation";
 
 
 export default function QRCloak() {
@@ -46,6 +50,8 @@ export default function QRCloak() {
   const [decoyMessage, setDecoyMessage] = useState("");
   const [secretMessage, setSecretMessage] = useState("");
   const [qrCodeDataUrl, setQrCodeDataUrl] = useState<string | null>(null);
+  const [decoyPrompt, setDecoyPrompt] = useState("");
+  const [isGenerating, setIsGenerating] = useState(false);
 
   const {
     postMessage: postEncode,
@@ -69,14 +75,16 @@ export default function QRCloak() {
   } = useWorker("/qr-decode-worker.js");
 
 
-  const isProcessing = isEncoding || isDecoding;
+  const isProcessing = isEncoding || isDecoding || isGenerating;
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const resetAll = () => {
+  const resetAll = useCallback(() => {
     // Encode
     setDecoyMessage("");
     setSecretMessage("");
     setQrCodeDataUrl(null);
+    setDecoyPrompt("");
+    setIsGenerating(false);
     resetEncode();
     // Decode
     setDecodeImageFile(null);
@@ -84,7 +92,7 @@ export default function QRCloak() {
     setDecodedMessage(null);
     if(fileInputRef.current) fileInputRef.current.value = "";
     resetDecode();
-  };
+  }, [resetEncode, resetDecode]);
 
   const handleDownload = useCallback((blob: Blob, filename: string) => {
     const url = URL.createObjectURL(blob);
@@ -186,6 +194,20 @@ export default function QRCloak() {
     }
   }, [encodeError, toast]);
   
+  const handleGenerateDecoy = useCallback(async () => {
+    if (!decoyPrompt) return;
+    setIsGenerating(true);
+    try {
+        const result = await generateDecoyText({ prompt: decoyPrompt });
+        setDecoyMessage(result.decoyText);
+        toast({ title: 'Decoy message generated!'});
+    } catch(err: any) {
+        toast({ variant: 'destructive', title: 'Generation Failed', description: err.message || 'An unknown error occurred.'});
+    } finally {
+        setIsGenerating(false);
+    }
+  }, [decoyPrompt, toast]);
+
 
   // --- DECODING ---
    const handleFileSelect = (file: File | null) => {
@@ -247,7 +269,7 @@ export default function QRCloak() {
       toast({
         variant: "destructive",
         title: "Decoding Error",
-        description: decodeError.message
+        description: decodeError.message || "An unknown error occurred."
       });
     }
   }, [decodeError, toast]);
@@ -318,17 +340,42 @@ export default function QRCloak() {
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="decoyMessage">Decoy Message (Public)</Label>
-                    <Textarea
-                      id="decoyMessage"
-                      placeholder="The message everyone will see when they scan the QR code..."
-                      value={decoyMessage}
-                      onChange={(e) => setDecoyMessage(e.target.value)}
-                      disabled={isProcessing}
-                      rows={3}
-                    />
-                  </div>
+                  <Collapsible>
+                    <div className="space-y-2">
+                      <div className="flex justify-between items-center">
+                         <Label htmlFor="decoyMessage">Decoy Message (Public)</Label>
+                         <CollapsibleTrigger asChild>
+                            <Button variant="ghost" size="sm" disabled={isProcessing}>
+                                <Wand2 className="mr-2 h-4 w-4" />
+                                Generate with AI
+                            </Button>
+                        </CollapsibleTrigger>
+                      </div>
+                      <Textarea
+                        id="decoyMessage"
+                        placeholder="The message everyone will see when they scan the QR code..."
+                        value={decoyMessage}
+                        onChange={(e) => setDecoyMessage(e.target.value)}
+                        disabled={isProcessing}
+                        rows={3}
+                      />
+                    </div>
+                     <CollapsibleContent className="space-y-2 pt-4">
+                        <Label htmlFor="decoy-prompt">AI Prompt</Label>
+                        <div className="flex gap-2">
+                            <Input 
+                                id="decoy-prompt"
+                                placeholder="e.g., a link to a funny cat video"
+                                value={decoyPrompt}
+                                onChange={(e) => setDecoyPrompt(e.target.value)}
+                                disabled={isProcessing}
+                            />
+                            <Button onClick={handleGenerateDecoy} disabled={!decoyPrompt || isProcessing}>
+                                {isGenerating ? <Loader2 className="animate-spin" /> : <Sparkles />}
+                            </Button>
+                        </div>
+                    </CollapsibleContent>
+                  </Collapsible>
                    <div className="space-y-2">
                     <Label htmlFor="secretMessage">Secret Message (Hidden)</Label>
                     <Textarea
@@ -404,11 +451,13 @@ export default function QRCloak() {
                 />
               </div>
 
-               {isDecoding ? (
+               {isDecoding && (
                   <div className="flex justify-center items-center p-8">
                     <Loader2 className="h-8 w-8 animate-spin text-primary" />
                   </div>
-                ) : decodedMessage ? (
+                )}
+               
+                {decodedMessage && (
                   <div className="space-y-2 animate-fade-in">
                     <Label htmlFor="decodedMessageOutput">Extracted Secret Message</Label>
                     <Textarea
@@ -419,7 +468,9 @@ export default function QRCloak() {
                       className="font-code bg-muted/50"
                     />
                   </div>
-                ) : (
+                )}
+
+                {!isDecoding && !decodedMessage && (
                   <Alert variant="default" className="bg-muted/50">
                       <ScanLine className="h-4 w-4" />
                       <AlertTitle>Ready to Decode</AlertTitle>
@@ -429,7 +480,7 @@ export default function QRCloak() {
                   </Alert>
                 )}
             </CardContent>
-            <CardFooter>
+            <CardFooter className="flex-col gap-4">
               <Button
                 onClick={handleDecode}
                 disabled={!decodeImageFile || isProcessing}
@@ -442,6 +493,9 @@ export default function QRCloak() {
                 )}
                 Decode Image
               </Button>
+               <Button variant="outline" className="w-full" onClick={resetAll} disabled={isProcessing}>
+                  Reset
+                </Button>
             </CardFooter>
           </Card>
         </TabsContent>
@@ -449,5 +503,3 @@ export default function QRCloak() {
     </div>
   );
 }
-
-    
