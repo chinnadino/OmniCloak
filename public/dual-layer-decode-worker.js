@@ -1,81 +1,92 @@
-// DECODER for SECRET message
+// A dedicated worker for decoding the SECRET, ENCRYPTED message from an image.
 
-// This helper function converts a binary string (e.g., "0110100001101001") to a text string.
-function binaryToText(binary) {
-    let text = '';
-    for (let i = 0; i < binary.length; i += 8) {
-        const byte = binary.substr(i, 8);
-        text += String.fromCharCode(parseInt(byte, 2));
-    }
-    return text;
-}
+// Helper function to convert a binary string back to a text string
+const binaryToText = (binary) => {
+    if (!binary) return "";
+    return binary.split(' ').map(bin => String.fromCharCode(parseInt(bin, 2))).join('');
+};
 
-// This helper function converts a text string to a binary string.
-function textToBinary(text) {
-  return text.split('').map(char => {
-    return char.charCodeAt(0).toString(2).padStart(8, '0');
-  }).join('');
-}
+// Helper function to convert a text string to a binary string
+const textToBinary = (text) => {
+    return text.split('').map(char => {
+        return char.charCodeAt(0).toString(2).padStart(8, '0');
+    }).join('');
+};
 
 
-// This helper function extracts the hidden message from the image data.
-function decodeMessage(imageData, password) {
-  const data = imageData.data;
-  const passwordBinary = password ? textToBinary(password) : '';
-  const marker = textToBinary(`[SECRET_MSG:${passwordBinary}]`);
-  
-  let binaryMessage = '';
-  let markerIndex = 0;
-  let messageStarted = false;
-  let bitCount = 0;
-  
-  for (let i = 0; i < data.length; i += 4) {
-    for (let j = 0; j < 3; j++) {
-      const lsb = data[i + j] & 1;
+// Main decode function
+const decodeMessage = (imageData, password) => {
+    const data = imageData.data;
+    const passwordBinary = password ? textToBinary(password) : "";
+    const endOfMessageMarker = "0011110000111101"; // LSB of '[EOM]'
 
-      if (messageStarted) {
-          binaryMessage += lsb;
-          bitCount++;
-          if (bitCount >= 32) { // Assuming the first 32 bits store the length
-              const messageLength = parseInt(binaryMessage.substring(0, 32), 2);
-              if (binaryMessage.length === 32 + messageLength) {
-                  const finalMessage = binaryMessage.substring(32);
-                   if (password) {
-                      try {
-                          // Placeholder for actual decryption
-                           // For now, just check if password seems right by assumption
-                           return finalMessage;
-                      } catch (e) {
-                          throw new Error("Decryption failed. Incorrect password?");
-                      }
-                  }
-                  return finalMessage;
-              }
-          }
-      } else {
-        if (lsb === parseInt(marker[markerIndex], 2)) {
-          markerIndex++;
-          if (markerIndex === marker.length) {
-            messageStarted = true;
-          }
-        } else {
-          markerIndex = 0;
+    let binaryMessage = "";
+    let i = 0;
+
+    // If there's a password, find the start of the message using the password as a key
+    if (passwordBinary) {
+        let passwordIndex = 0;
+        while (i < data.length) {
+            const lsb = data[i] & 1;
+            if (lsb === parseInt(passwordBinary[passwordIndex], 2)) {
+                passwordIndex++;
+                if (passwordIndex === passwordBinary.length) {
+                    i++; // Move past the password bits
+                    break;
+                }
+            } else {
+                passwordIndex = 0;
+            }
+            i++;
         }
-      }
+        if (passwordIndex !== passwordBinary.length) {
+            throw new Error("Encrypted message start not found. The password may be incorrect.");
+        }
     }
-  }
-  
-  throw new Error("Secret message marker not found.");
-}
 
 
-self.onmessage = function (e) {
+    while (i < data.length) {
+        // Extract the LSB from each color channel (R, G, B)
+        for (let j = 0; j < 3; j++) {
+            const pixelIndex = i + j;
+            if (pixelIndex < data.length) {
+                binaryMessage += data[pixelIndex] & 1;
+
+                // Check for the End of Message marker
+                if (binaryMessage.endsWith(endOfMessageMarker)) {
+                    // Remove the marker from the binary string
+                    binaryMessage = binaryMessage.slice(0, -endOfMessageMarker.length);
+                    
+                    // The actual message is stored in 8-bit chunks (bytes)
+                    let messageBytes = [];
+                    for (let k = 0; k < binaryMessage.length; k += 8) {
+                        messageBytes.push(binaryMessage.slice(k, k + 8));
+                    }
+                    
+                    // We only need the full bytes, discard any partial byte at the end
+                    if (messageBytes[messageBytes.length -1].length !== 8) {
+                        messageBytes.pop();
+                    }
+
+                    const finalMessage = messageBytes.map(byte => String.fromCharCode(parseInt(byte, 2))).join('');
+                    
+                    return finalMessage;
+                }
+            }
+        }
+        i += 4; // Move to the next pixel (RGBA)
+    }
+
+    throw new Error("No secret message found.");
+};
+
+
+self.onmessage = (event) => {
+    const { imageData, password } = event.data;
     try {
-        const { imageData, password } = e.data;
-        const binaryMessage = decodeMessage(imageData, password);
-        const message = binaryToText(binaryMessage);
-        postMessage({ message });
+        const message = decodeMessage(imageData, password);
+        self.postMessage({ message });
     } catch (error) {
-        postMessage({ error: error.message });
+        self.postMessage({ error: error.message });
     }
 };
