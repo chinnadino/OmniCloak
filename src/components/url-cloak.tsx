@@ -28,7 +28,6 @@ import {
   useEffect,
 } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "./ui/tabs";
-import { Input } from "./ui/input";
 
 
 // This function wraps the Web Worker logic in a Promise, making it awaitable.
@@ -61,7 +60,7 @@ export default function URLCloak() {
   const [activeTab, setActiveTab] = useState("encode");
 
   // Encode state
-  const [decoyUrl, setDecoyUrl] = useState("");
+  const [decoyMessage, setDecoyMessage] = useState("");
   const [secretMessage, setSecretMessage] = useState("");
   const [cloakedUrl, setCloakedUrl] = useState<string | null>(null);
   const [isEncoding, setIsEncoding] = useState(false);
@@ -73,39 +72,55 @@ export default function URLCloak() {
   const [isDecoding, setIsDecoding] = useState(false);
   
   const isLoading = isEncoding || isDecoding;
+  
+  const createHtmlDataUrl = (decoyHtml: string) => {
+    const base64Html = btoa(decoyHtml);
+    return `data:text/html;base64,${base64Html}`;
+  }
 
   const handleEncode = async () => {
-    if (!secretMessage || !decoyUrl) {
+    if (!secretMessage || !decoyMessage) {
       toast({
         variant: "destructive",
         title: "Missing Information",
-        description: "Please provide a decoy URL and a secret message.",
+        description: "Please provide a decoy message and a secret message.",
       });
       return;
-    }
-
-    // Basic URL validation
-    try {
-        new URL(decoyUrl);
-    } catch (_) {
-        toast({
-            variant: "destructive",
-            title: "Invalid URL",
-            description: "Please enter a valid decoy URL (e.g., https://example.com).",
-        });
-        return;
     }
 
     setIsEncoding(true);
     setCloakedUrl(null);
 
     try {
-        const { result: finalCloakedUrl } = await runWorker('/zerowidth-encode-worker.js', {
-            text: decoyUrl,
+        const decoyHtmlTemplate = `
+            <!DOCTYPE html>
+            <html lang="en">
+            <head>
+                <meta charset="UTF-8">
+                <meta name="viewport" content="width=device-width, initial-scale=1.0">
+                <title>Message</title>
+                <style>
+                    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; background-color: #f0f2f5; color: #1c1e21; }
+                    .container { text-align: center; background-color: #ffffff; padding: 40px; border-radius: 12px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1); max-width: 500px; margin: 20px; }
+                    p { font-size: 1.2rem; line-height: 1.6; }
+                </style>
+            </head>
+            <body>
+                <div class="container">
+                    <p>${decoyMessage.replace(/</g, "&lt;").replace(/>/g, "&gt;")}</p>
+                </div>
+            </body>
+            </html>
+        `;
+
+        const { result: finalCloakedHtml } = await runWorker('/zerowidth-encode-worker.js', {
+            text: decoyHtmlTemplate,
             secret: secretMessage,
         });
 
-        setCloakedUrl(finalCloakedUrl);
+        const finalUrl = createHtmlDataUrl(finalCloakedHtml);
+        setCloakedUrl(finalUrl);
+
         toast({
             title: "URL Cloaked!",
             description: "Your secret message has been invisibly hidden in the URL below.",
@@ -128,11 +143,23 @@ export default function URLCloak() {
      setDecodedMessage(null);
      
      try {
-        const { result } = await runWorker('/zerowidth-decode-worker.js', { text: urlToDecode });
+        let textToProcess = urlToDecode;
+        if (urlToDecode.startsWith('data:text/html;base64,')) {
+            const base64Part = urlToDecode.substring('data:text/html;base64,'.length);
+            try {
+                textToProcess = atob(base64Part);
+            } catch (e) {
+                // If it fails, it might just be a regular string, so we proceed
+                textToProcess = urlToDecode;
+            }
+        }
+        
+        const { result } = await runWorker('/zerowidth-decode-worker.js', { text: textToProcess });
+
         if (result) {
             setDecodedMessage(result);
         } else {
-            setDecodedMessage(null); // Explicitly set to null if no message found
+            setDecodedMessage(null);
              toast({
                 title: "No Message Found",
                 description: "No invisible secret message was found in the provided URL.",
@@ -180,30 +207,30 @@ export default function URLCloak() {
             <CardHeader>
                 <CardTitle className="flex items-center gap-2"><LinkIcon className="text-primary"/> Cloak: Hide a Message in a URL</CardTitle>
                 <CardDescription>
-                Provide a decoy URL and a secret message. The tool will embed your message invisibly into the URL.
+                This tool generates a special URL. When opened in a browser, it shows your decoy message. When pasted back here, it reveals your secret.
                 </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
                  <div className="space-y-2">
-                    <Label htmlFor="decoyUrl">Decoy URL</Label>
-                    <Input
-                        id="decoyUrl"
-                        placeholder="https://example.com"
-                        value={decoyUrl}
-                        onChange={(e) => setDecoyUrl(e.target.value)}
+                    <Label htmlFor="decoyMessage">Decoy Message</Label>
+                    <Textarea
+                        id="decoyMessage"
+                        placeholder="The public message everyone will see."
+                        value={decoyMessage}
+                        onChange={(e) => setDecoyMessage(e.target.value)}
                         disabled={isLoading}
-                        type="url"
+                        rows={3}
                     />
                 </div>
                 <div className="space-y-2">
                     <Label htmlFor="secretMessage">Secret Message</Label>
                     <Textarea
                         id="secretMessage"
-                        placeholder="e.g., meet at midnight"
+                        placeholder="The real message you want to hide."
                         value={secretMessage}
                         onChange={(e) => setSecretMessage(e.target.value)}
                         disabled={isLoading}
-                        rows={4}
+                        rows={3}
                     />
                 </div>
                
@@ -235,7 +262,7 @@ export default function URLCloak() {
                             <LinkIcon className="h-4 w-4" />
                             <AlertTitle>Success!</AlertTitle>
                             <AlertDescription>
-                                Your secret message is now invisibly stored in the URL above. Copy and paste it anywhere.
+                                Your secret message is now invisibly stored in the URL above. Paste it in a browser to see the decoy, or back here to decode.
                             </AlertDescription>
                         </Alert>
                     </div>
@@ -244,7 +271,7 @@ export default function URLCloak() {
              <CardFooter>
                  <Button
                     onClick={handleEncode}
-                    disabled={isLoading || !secretMessage || !decoyUrl}
+                    disabled={isLoading || !secretMessage || !decoyMessage}
                     className="w-full"
                 >
                     {isEncoding ? (
