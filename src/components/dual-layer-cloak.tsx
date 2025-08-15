@@ -49,8 +49,15 @@ const runWorker = (workerPath: string, payload: any, transfer?: Transferable[]):
 
         worker.onmessage = (event) => {
             if (event.data.error) {
-                console.error("Worker Error:", event.data.error);
-                reject(new Error(event.data.error));
+                // Don't log expected user errors to the console, just reject the promise.
+                // The calling function can then decide how to display it (e.g., toast).
+                if (event.data.error === "Incorrect password" || event.data.error.includes("marker not found")) {
+                    reject(new Error(event.data.error));
+                } else {
+                    // Log any other unexpected worker errors.
+                    console.error("Worker Error:", event.data.error);
+                    reject(new Error(event.data.error));
+                }
             } else {
                 resolve(event.data);
             }
@@ -279,14 +286,7 @@ export default function DualLayerCloak() {
 
     } catch (err: any) {
         const errorMessage = (err as Error).message || "An unexpected error occurred";
-        // Show a toast for common, expected errors without polluting the console.
-        if (errorMessage === "Incorrect password" || errorMessage.includes("marker not found")) {
-             toast({ variant: 'destructive', title: `Decoding ${level} failed`, description: errorMessage });
-        } else {
-            // Log unexpected errors to the console for debugging.
-            console.error(`Unexpected decoding error (${level}):`, err);
-            toast({ variant: 'destructive', title: `Decoding ${level} failed`, description: "An unexpected error occurred." });
-        }
+        toast({ variant: 'destructive', title: `Decoding ${level} failed`, description: errorMessage });
     } finally {
         setLoading(false);
     }
