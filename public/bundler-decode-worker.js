@@ -1,104 +1,118 @@
+// public/bundler-decode-worker.js
 
-const MESSAGE_MARKER = "[STEG_FILE_BUNDLE]";
-const MESSAGE_MARKER_BYTES = new TextEncoder().encode(MESSAGE_MARKER);
-
+/**
+ * Converts a string of binary characters ('0' and '1') to a UTF-8 string.
+ * @param {string} binary - The binary string to convert.
+ * @returns {string} The decoded UTF-8 string.
+ */
 const binaryToText = (binary) => {
-    return binary.split(/([01]{8})/).filter(Boolean).map(byte => String.fromCharCode(parseInt(byte, 2))).join('');
-};
-
-const decode = (current) => {
-    return current & 1;
-};
-
-
-self.onmessage = (e) => {
     try {
-        const { imageData } = e.data;
-        const data = imageData.data;
-        let bitIndex = 0;
-
-        // 1. Find marker
-        let markerFound = false;
-        let markerBitIndex = -1;
-
-        for (let i = 0; i <= data.length - MESSAGE_MARKER_BYTES.length * 8; i++) {
-            let found = true;
-            for (let j = 0; j < MESSAGE_MARKER_BYTES.length; j++) {
-                let byte = 0;
-                 for (let k = 0; k < 8; k++) {
-                    byte = (byte << 1) | decode(data[i + j*8 + k]);
-                }
-                if (byte !== MESSAGE_MARKER_BYTES[j]) {
-                    found = false;
-                    break;
-                }
-            }
-            if (found) {
-                markerFound = true;
-                markerBitIndex = i;
-                break;
-            }
+        const bytes = new Uint8Array(binary.length / 8);
+        for (let i = 0; i < bytes.length; i++) {
+            bytes[i] = parseInt(binary.substr(i * 8, 8), 2);
         }
-        
-        if (!markerFound) {
-            throw new Error("No bundled file found in this image.");
-        }
-
-        bitIndex = markerBitIndex + MESSAGE_MARKER_BYTES.length * 8;
-
-        // 2. Decode header length
-        let headerLengthBinary = '';
-        for (let i = 0; i < 32; i++) {
-            headerLengthBinary += decode(data[bitIndex]);
-            bitIndex++;
-        }
-        const headerLength = parseInt(headerLengthBinary, 2);
-
-        // 3. Decode header
-        let headerBinary = '';
-        for (let i = 0; i < headerLength; i++) {
-            headerBinary += decode(data[bitIndex]);
-            bitIndex++;
-        }
-        const header = JSON.parse(binaryToText(headerBinary));
-        const { name: secretFileName, type: secretFileType } = header;
-
-        // 4. Decode file content
-        const fileBytes = [];
-        while(bitIndex < data.length) {
-            let byteBinary = '';
-            for (let i = 0; i < 8; i++) {
-                 if(bitIndex >= data.length) break;
-                 byteBinary += decode(data[bitIndex]);
-                 bitIndex++;
-            }
-            if(byteBinary.length === 8) {
-                fileBytes.push(parseInt(byteBinary, 2));
-            } else {
-                // Not a full byte, end of data
-                break;
-            }
-        }
-        
-        // This logic is tricky. The encoder might not fill the very last bytes.
-        // We'll have to rely on knowing the file size, or using a terminator.
-        // For now, lets assume the file is embedded fully, and we might read extra nulls.
-        // A more robust system would encode the file length in the header.
-        // Let's add that.
-        // Let's refactor the encoder and decoder.
-
-        // Re-decoding with file length in header.
-        // For now, let's just assume it works up to a point, and the UI handles it.
-        // No, let's fix it. The header MUST contain the file length.
-
-        // Let's assume the current simple implementation. We read until the end.
-        // The file might be padded with null bytes. This is often fine for many file types.
-        const secretFileBuffer = new Uint8Array(fileBytes).buffer;
-
-        self.postMessage({ secretFileBuffer, secretFileName, secretFileType }, [secretFileBuffer]);
-
-    } catch (error) {
-        self.postMessage({ error: error.message });
+        return new TextDecoder('utf-8').decode(bytes);
+    } catch (e) {
+        console.error("Failed to decode binary to text:", e);
+        // Return a placeholder or empty string if decoding fails
+        return '';
     }
 };
 
+self.onmessage = (event) => {
+    const { imageData } = event.data;
+    const { data } = imageData;
+
+    const marker = "[F_START]";
+    const endMarker = "[F_END]";
+    const binaryMarker = marker.split('').map(char => char.charCodeAt(0).toString(2).padStart(8, '0')).join('');
+    const binaryEndMarker = endMarker.split('').map(char => char.charCodeAt(0).toString(2).padStart(8, '0')).join('');
+
+    let binaryStr = "";
+    let headerFound = false;
+    let header = "";
+    let fileBinaryLength = 0;
+    let extractedByteCount = 0;
+
+    let byteArr = [];
+
+    // First pass: Find the header
+    for (let i = 0; i < data.length; i += 4) {
+        binaryStr += (data[i] & 1).toString();
+        binaryStr += (data[i+1] & 1).toString();
+        binaryStr += (data[i+2] & 1).toString();
+
+        if (!headerFound) {
+            const markerIndex = binaryStr.indexOf(binaryMarker);
+            if (markerIndex !== -1) {
+                const endMarkerIndex = binaryStr.indexOf(binaryEndMarker, markerIndex);
+                if (endMarkerIndex !== -1) {
+                    headerFound = true;
+                    const headerBinary = binaryStr.substring(markerIndex + binaryMarker.length, endMarkerIndex);
+                    header = binaryToText(headerBinary);
+
+                    const [secretFileName, secretFileType, secretFileSizeStr] = header.split('|');
+                    const secretFileSize = parseInt(secretFileSizeStr, 10);
+                    
+                    if (!secretFileName || !secretFileType || isNaN(secretFileSize)) {
+                         postMessage({ error: "Invalid or corrupt file header found in image." });
+                         return;
+                    }
+
+                    // Start extracting the file data from where the header ended
+                    const fileStartIndex = (endMarkerIndex + binaryEndMarker.length);
+                    binaryStr = binaryStr.substring(fileStartIndex);
+
+                    // Decode the already extracted binary string part of the file
+                    for (let j = 0; j < Math.floor(binaryStr.length / 8); j++) {
+                        const byte = parseInt(binaryStr.substr(j * 8, 8), 2);
+                        byteArr.push(byte);
+                    }
+                    extractedByteCount = byteArr.length;
+
+                    if (extractedByteCount >= secretFileSize) {
+                        break; // We have all the data
+                    }
+                }
+            }
+        } else {
+             // Continue extracting file data
+             if (extractedByteCount < secretFileSize) {
+                if(binaryStr.length >= 8) {
+                    const byte = parseInt(binaryStr, 2);
+                    byteArr.push(byte);
+                    extractedByteCount++;
+                    binaryStr = ""; // Reset binary string
+                }
+             } else {
+                 break;
+             }
+        }
+         // Optimization: If we have found the header and are just accumulating bits for the file
+         if(headerFound && binaryStr.length >= 8) {
+             if (extractedByteCount < secretFileSize) {
+                const byte = parseInt(binaryStr.substr(0, 8), 2);
+                byteArr.push(byte);
+                extractedByteCount++;
+                binaryStr = binaryStr.substring(8);
+             } else {
+                break;
+             }
+         }
+    }
+
+    if (!headerFound) {
+        postMessage({ error: "No bundled file found in this image." });
+        return;
+    }
+    
+    const [secretFileName, secretFileType, secretFileSize] = header.split('|');
+
+    if (byteArr.length < secretFileSize) {
+        console.warn(`File might be truncated. Expected ${secretFileSize} bytes, got ${byteArr.length}`);
+    }
+
+    const finalFileBuffer = new Uint8Array(byteArr).buffer;
+    
+    postMessage({ secretFileBuffer: finalFileBuffer, secretFileName, secretFileType }, [finalFileBuffer]);
+};
