@@ -1,56 +1,57 @@
-// public/zerowidth-decode-worker.js
 
-// --- Zero-Width Character Steganography ---
-const ZERO_WIDTH_JOINER = '\u200D';
-const ZERO_WIDTH_NON_JOINER = '\u200C';
-const ZERO_WIDTH_SPACE = '\u200B';
+// A web worker to extract a secret message hidden with zero-width characters from a string.
 
-// Binary to text
-function binaryToText(binary) {
-  return binary
-    .split(' ')
-    .map((bin) => String.fromCharCode(parseInt(bin, 2)))
-    .join('');
-}
-
-// Zero-width to binary
-function zeroWidthToBinary(str) {
-    // This regex looks for any of the three zero-width characters.
-    const binary = str.split('').map(char => {
-        if (char === ZERO_WIDTH_JOINER) {
-            return '1';
-        } else if (char === ZERO_WIDTH_NON_JOINER) {
-            return '0';
-        } else if (char === ZERO_WIDTH_SPACE) {
-            return ' '; // Word separator
-        }
-        return ''; // Ignore other characters
-    }).join('');
-
-    return binary;
-}
+// Converts a binary string back to a regular string
+const binaryToString = (binary) => {
+  const chars = [];
+  for (let i = 0; i < binary.length; i += 16) {
+    const chunk = binary.substring(i, i + 16);
+    chars.push(String.fromCharCode(parseInt(chunk, 2)));
+  }
+  return chars.join('');
+};
 
 
-self.onmessage = (event) => {
-    try {
-        const { text } = event.data;
-        if (!text) {
-            throw new Error("No text provided for decoding.");
-        }
+// Extracts the secret message from zero-width characters
+const extract = ({ text }) => {
+  const zero = '\u200B'; // Zero-width space
+  const one = '\u200C';  // Zero-width non-joiner
 
-        const binaryMessage = zeroWidthToBinary(text);
-        
-        if (!binaryMessage || binaryMessage.trim() === '') {
-             // It's not an error to find no message, just means there isn't one.
-            self.postMessage({ result: null });
-            return;
-        }
-
-        const decodedMessage = binaryToText(binaryMessage);
-
-        self.postMessage({ result: decodedMessage });
-
-    } catch (e) {
-        self.postMessage({ error: e.message });
+  let binarySecret = '';
+  for (let i = 0; i < text.length; i++) {
+    const char = text.charAt(i);
+    if (char === zero) {
+      binarySecret += '0';
+    } else if (char === one) {
+      binarySecret += '1';
     }
+  }
+
+  // Ensure we have a complete binary string (multiple of 16 bits)
+  const remainder = binarySecret.length % 16;
+  if (remainder !== 0) {
+      // This indicates a potentially corrupt or incomplete message
+      binarySecret = binarySecret.substring(0, binarySecret.length - remainder);
+  }
+
+  if (binarySecret.length === 0) {
+    return null; // No message found
+  }
+  
+  return binaryToString(binarySecret);
+};
+
+self.onmessage = (e) => {
+  const { text } = e.data;
+  if (!text) {
+    self.postMessage({ error: 'Text to decode is required.' });
+    return;
+  }
+
+  try {
+    const result = extract({ text });
+    self.postMessage({ result });
+  } catch (err) {
+    self.postMessage({ error: err.message || 'An unknown error occurred during decoding.' });
+  }
 };
