@@ -15,6 +15,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import {
+  AlertTriangle,
   Clipboard,
   ClipboardCheck,
   FileQuestion,
@@ -174,6 +175,13 @@ export default function URLCloak() {
 
   return (
     <div className="animate-fade-in">
+       <Alert variant="destructive" className="mb-4">
+        <AlertTriangle className="h-4 w-4" />
+        <AlertTitle>Mobile Compatibility Notice</AlertTitle>
+        <AlertDescription>
+          The URL Cloak tool may not function as expected on all mobile devices. Copying and pasting the full, unmodified URL can be difficult on some mobile browsers and applications, which may prevent successful decoding. For best results, use a desktop browser.
+        </AlertDescription>
+      </Alert>
       <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
         <TabsList className="grid w-full grid-cols-2">
             <TabsTrigger value="encode" disabled={isLoading}>
@@ -236,7 +244,7 @@ export default function URLCloak() {
                             value={cloakedUrl}
                             readOnly
                             rows={3}
-                            className="text-sm font-code"
+                            className="text-sm font-code break-all"
                         />
                          <Alert>
                             <LinkIcon className="h-4 w-4" />
@@ -282,6 +290,7 @@ export default function URLCloak() {
                             onChange={(e) => setUrlToDecode(e.target.value)}
                             disabled={isLoading}
                             rows={5}
+                            className="break-all"
                         />
                     </div>
                     {isDecoding ? (
