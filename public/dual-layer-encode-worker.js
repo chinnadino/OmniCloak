@@ -1,54 +1,42 @@
+// This worker encodes the secret, encrypted message into the red and green LSBs.
+importScripts('https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.1.1/crypto-js.min.js');
 
-importScripts('https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.2.0/crypto-js.min.js');
+// Function to convert a text string to a binary string
+function textToBinary(text) {
+  return text.split('').map(char => {
+    return char.charCodeAt(0).toString(2).padStart(8, '0');
+  }).join('');
+}
 
-// --- HELPERS ---
-const textToBinary = (text) => {
-    return text.split('').map(char => {
-        return char.charCodeAt(0).toString(2).padStart(8, '0');
-    }).join('');
-};
+self.onmessage = function (e) {
+  let { imageData, message, password } = e.data;
+  const pixels = imageData.data;
 
-const encodeMessage = (imageData, message, password) => {
-    const data = imageData.data;
-    
-    const encryptedMessage = CryptoJS.AES.encrypt(message, password).toString();
-    const binaryMessage = textToBinary(encryptedMessage);
-    
-    const marker = textToBinary('[SECRET_MSG]');
-    const messageLength = textToBinary(String(binaryMessage.length).padStart(16, '0'));
-    const fullMessage = marker + messageLength + binaryMessage;
+  // Encrypt the message if a password is provided
+  if (password) {
+    message = CryptoJS.AES.encrypt(message, password).toString();
+  }
 
-    if (fullMessage.length > (data.length / 4) * 3) {
-        throw new Error("Message too long for image");
-    }
+  const binaryMessage = textToBinary(message);
 
-    let bitIndex = 0;
+  // The marker includes the password (or is empty) to ensure uniqueness
+  const marker = `[SECRET_MSG:${password || ''}]`;
+  const markerBinary = textToBinary(marker);
 
-    for (let i = 0; i < data.length; i += 4) {
-        for (let j = 0; j < 3; j++) { // R, G, B channels
-            if (bitIndex < fullMessage.length) {
-                let pixelValue = data[i + j];
-                data[i + j] = (pixelValue & 0xFE) | parseInt(fullMessage[bitIndex], 2);
-                bitIndex++;
-            } else {
-                break;
-            }
-        }
-        if (bitIndex >= fullMessage.length) break;
-    }
-    return imageData;
-};
+  const lengthBinary = binaryMessage.length.toString(2).padStart(32, '0');
+  const fullBinary = markerBinary + lengthBinary + binaryMessage;
 
-// --- MAIN WORKER ---
-self.onmessage = (event) => {
-    try {
-        const { imageData, message, password } = event.data;
-        if (!password) {
-             throw new Error("A password is required for the secret message.");
-        }
-        const modifiedImageData = encodeMessage(imageData, message, password);
-        self.postMessage({ imageData: modifiedImageData }, [modifiedImageData.data.buffer]);
-    } catch (e) {
-        self.postMessage({ error: e.message });
-    }
+  // Check if message is too long (we have 2 bits per pixel)
+  if (fullBinary.length > (pixels.length / 4) * 2) {
+    self.postMessage({ error: 'Secret message is too long for this image.' });
+    return;
+  }
+
+  // Embed into red and green channels
+  for (let i = 0; i < fullBinary.length; i++) {
+    const pixelComponentIndex = Math.floor(i / 2) * 4 + (i % 2);
+    pixels[pixelComponentIndex] = (pixels[pixelComponentIndex] & 0xFE) | parseInt(fullBinary[i], 2);
+  }
+
+  self.postMessage({ imageData }, [imageData.data.buffer]);
 };

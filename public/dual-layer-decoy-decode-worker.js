@@ -1,58 +1,76 @@
+// Decodes an unencrypted message from the LSBs of an image's blue channel
+// This worker is intentionally simple and does not handle encryption.
 
-// --- HELPERS ---
-const binaryToText = (binary) => {
-    const chars = [];
+self.onmessage = function (e) {
+  const { imageData } = e.data;
+  const pixels = imageData.data;
+  const marker = '[DECOY_MSG]';
+  const markerBinary = textToBinary(marker);
+  
+  let binaryString = '';
+  let markerFound = false;
+  let markerIndex = 0;
+
+  // Function to convert a binary string to a text string
+  function binaryToText(binary) {
+    let text = '';
     for (let i = 0; i < binary.length; i += 8) {
-        const byte = binary.substring(i, i + 8);
-        if (byte.length === 8) {
-            chars.push(String.fromCharCode(parseInt(byte, 2)));
+      const byte = binary.substr(i, 8);
+      if (byte.length === 8) {
+        text += String.fromCharCode(parseInt(byte, 2));
+      }
+    }
+    return text;
+  }
+
+  // Function to convert a text string to a binary string
+  function textToBinary(text) {
+    return text.split('').map(char => {
+      return char.charCodeAt(0).toString(2).padStart(8, '0');
+    }).join('');
+  }
+
+  // Find the marker in the blue channel (every 4th value starting from index 2)
+  for (let i = 2; i < pixels.length; i += 4) {
+    const bit = pixels[i] & 1;
+    if (!markerFound) {
+      if (bit === parseInt(markerBinary[markerIndex], 2)) {
+        markerIndex++;
+        if (markerIndex === markerBinary.length) {
+          markerFound = true;
         }
-    }
-    return chars.join('');
-};
-
-const decodeMessage = (imageData) => {
-    const data = imageData.data;
-    let binaryString = '';
-
-    for (let i = 0; i < data.length; i += 4) {
-        for (let j = 0; j < 3; j++) {
-            binaryString += (data[i + j] & 1);
+      } else {
+        markerIndex = 0; // Reset if the sequence is broken
+      }
+    } else {
+      binaryString += bit;
+      // The length is embedded in the first 32 bits after the marker
+      if (binaryString.length === 32) {
+        const messageLength = parseInt(binaryString.slice(0, 32), 2);
+        // +32 because we already have the length bits
+        if ((binaryString.length - 32) >= messageLength) {
+          break; 
         }
+      }
     }
-    
-    const marker = textToBinary('[DECOY_MSG]');
-    const markerIndex = binaryString.indexOf(marker);
+  }
 
-    if (markerIndex === -1) {
-        throw new Error("Decoy message marker not found.");
-    }
-    
-    const lengthStartIndex = markerIndex + marker.length;
-    const lengthEndIndex = lengthStartIndex + (16 * 8); // 16 characters for length, 8 bits each
-    const lengthBinary = binaryString.substring(lengthStartIndex, lengthEndIndex);
-    
-    const messageLengthStr = binaryToText(lengthBinary);
-    const messageLength = parseInt(messageLengthStr, 10);
-    
-    if (isNaN(messageLength)) {
-        throw new Error("Could not parse message length.");
-    }
-    
-    const messageStartIndex = lengthEndIndex;
-    const messageEndIndex = messageStartIndex + messageLength;
-    const messageBinary = binaryString.substring(messageStartIndex, messageEndIndex);
-    
-    return binaryToText(messageBinary);
-};
+  if (!markerFound) {
+    self.postMessage({ error: 'Decoy message marker not found.' });
+    return;
+  }
 
-// --- MAIN WORKER ---
-self.onmessage = (event) => {
-    try {
-        const { imageData } = event.data;
-        const message = decodeMessage(imageData);
-        self.postMessage({ message });
-    } catch (e) {
-        self.postMessage({ error: e.message });
-    }
+  // Extract message length (first 32 bits)
+  const messageLength = parseInt(binaryString.slice(0, 32), 2);
+  // Extract message body
+  const messageBinary = binaryString.slice(32, 32 + messageLength);
+
+  if (messageBinary.length < messageLength) {
+    self.postMessage({ error: 'Incomplete decoy message found.' });
+    return;
+  }
+
+  const message = binaryToText(messageBinary);
+
+  self.postMessage({ message });
 };

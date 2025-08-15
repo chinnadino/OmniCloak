@@ -1,84 +1,90 @@
-// public/dual-layer-decode-worker.js
+// This file is intentionally left blank because it has been superseded by the dual-layer-decoy and dual-layer workers
+// This is for the secret, encrypted message, using LSBs of red and green channels.
+importScripts('https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.1.1/crypto-js.min.js');
 
-// This worker is responsible for decoding the SECRET, ENCRYPTED message.
-
-// Helper function to convert a string to its binary representation
-const textToBinary = (str) => {
-    return str.split('').map(char => {
-        return char.charCodeAt(0).toString(2).padStart(8, '0');
+// Function to convert a text string to a binary string
+function textToBinary(text) {
+    return text.split('').map(char => {
+      return char.charCodeAt(0).toString(2).padStart(8, '0');
     }).join('');
-};
+}
 
-// Helper function to convert a binary string back to a text string
-const binaryToText = (binary) => {
-    const chars = [];
-    for (let i = 0; i < binary.length; i += 8) {
-        const byte = binary.substr(i, 8);
-        if (byte.length === 8) {
-            chars.push(String.fromCharCode(parseInt(byte, 2)));
-        }
+// Function to convert a binary string to a text string
+function binaryToText(binary) {
+  let text = '';
+  for (let i = 0; i < binary.length; i += 8) {
+    const byte = binary.substr(i, 8);
+    if (byte.length === 8) {
+      text += String.fromCharCode(parseInt(byte, 2));
     }
-    return chars.join('');
-};
+  }
+  return text;
+}
 
-const SECRET_MSG_MARKER = textToBinary('[SECRET_MSG]');
-const MARKER_END = textToBinary('[END]');
+self.onmessage = function (e) {
+  const { imageData, password } = e.data;
+  const pixels = imageData.data;
 
-onmessage = function(e) {
+  // The marker is now based on the password
+  const marker = `[SECRET_MSG:${password || ''}]`;
+  const markerBinary = textToBinary(marker);
+
+  let binaryString = '';
+  let markerFound = false;
+  let markerIndex = 0;
+  let bitCount = 0;
+  
+  // Use red and green channels for the secret message
+  for (let i = 0; i < pixels.length; i += 4) {
+    // Red channel
+    let bit = pixels[i] & 1;
+    binaryString += bit;
+
+    // Green channel
+    bit = pixels[i + 1] & 1;
+    binaryString += bit;
+  }
+  
+  const markerPosition = binaryString.indexOf(markerBinary);
+
+  if (markerPosition === -1) {
+    // Check if it looks like there's an encrypted message but the password is wrong
+    const potentialMarker = binaryString.indexOf(textToBinary('[SECRET_MSG:'));
+    if (potentialMarker !== -1) {
+        self.postMessage({ error: 'Incorrect password' });
+    } else {
+        self.postMessage({ error: 'No secret message found' });
+    }
+    return;
+  }
+
+  const messageStartIndex = markerPosition + markerBinary.length;
+  const lengthBinary = binaryString.slice(messageStartIndex, messageStartIndex + 32);
+  const messageLength = parseInt(lengthBinary, 2);
+
+  const messageBinary = binaryString.slice(messageStartIndex + 32, messageStartIndex + 32 + messageLength);
+
+  if (messageBinary.length < messageLength) {
+    self.postMessage({ error: 'Incomplete secret message found.' });
+    return;
+  }
+
+  let finalMessage = binaryToText(messageBinary);
+  
+  // Decrypt if password was used
+  if (password) {
     try {
-        const { imageData, password } = e.data;
-        const { data, width, height } = imageData;
-        
-        let binaryStr = '';
-        // The secret message is hidden in the *second* least significant bit (LSB)
-        // of the blue channel.
-        for (let i = 2; i < data.length; i += 4) { // Start at blue channel, skip alpha
-             binaryStr += (data[i] & 2) >> 1; // Extract the second bit
-        }
-
-        const marker = password ? textToBinary(password) : SECRET_MSG_MARKER;
-
-        const msgStartIndex = binaryStr.indexOf(marker);
-        if (msgStartIndex === -1) {
-            postMessage({ error: 'Secret message marker not found.' });
+        const decrypted = CryptoJS.AES.decrypt(finalMessage, password).toString(CryptoJS.enc.Utf8);
+        if (!decrypted) {
+            self.postMessage({ error: 'Incorrect password' });
             return;
         }
-
-        const dataStartIndex = msgStartIndex + marker.length;
-
-        const lengthBinary = binaryStr.substring(dataStartIndex, dataStartIndex + 32);
-        const messageLength = parseInt(lengthBinary, 2);
-
-        const messageStartIndex = dataStartIndex + 32;
-        const messageEndIndex = messageStartIndex + messageLength * 8;
-        const messageBinary = binaryStr.substring(messageStartIndex, messageEndIndex);
-
-        let message = binaryToText(messageBinary);
-        
-        // The presence of a password implies the message was encrypted.
-        // For this worker, we assume if a password is given, we must decrypt.
-        // The UI should prevent calling this without a password if one is expected.
-        if (password) {
-            // Import CryptoJS - it's not available by default in workers
-            importScripts('https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.1.1/crypto-js.min.js');
-            try {
-                const bytes = CryptoJS.AES.decrypt(message, password);
-                const decryptedMessage = bytes.toString(CryptoJS.enc.Utf8);
-                if (!decryptedMessage) {
-                   postMessage({ error: 'Incorrect password' });
-                   return;
-                }
-                message = decryptedMessage;
-            } catch (err) {
-                 postMessage({ error: 'Decryption failed. The password may be incorrect.' });
-                 return;
-            }
-        }
-
-
-        postMessage({ message });
-
-    } catch (error) {
-        postMessage({ error: error.message || 'An unknown error occurred during secret decoding.' });
+        finalMessage = decrypted;
+    } catch(err) {
+        self.postMessage({ error: 'Incorrect password' });
+        return;
     }
+  }
+
+  self.postMessage({ message: finalMessage });
 };

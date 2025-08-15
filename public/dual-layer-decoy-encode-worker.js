@@ -1,48 +1,34 @@
+// Encodes an unencrypted message into the LSBs of an image's blue channel.
+// This is for the "decoy" message which is easy to find.
 
-// --- HELPERS ---
-const textToBinary = (text) => {
+self.onmessage = function (e) {
+  const { imageData, message } = e.data;
+  const pixels = imageData.data;
+  const marker = '[DECOY_MSG]';
+
+  // Function to convert a text string to a binary string
+  function textToBinary(text) {
     return text.split('').map(char => {
-        return char.charCodeAt(0).toString(2).padStart(8, '0');
+      return char.charCodeAt(0).toString(2).padStart(8, '0');
     }).join('');
-};
+  }
+  
+  const binaryMessage = textToBinary(message);
+  const binaryMarker = textToBinary(marker);
+  const lengthBinary = binaryMessage.length.toString(2).padStart(32, '0');
+  const fullBinary = binaryMarker + lengthBinary + binaryMessage;
 
-const encodeMessage = (imageData, message) => {
-    const binaryMessage = textToBinary(message);
-    const data = imageData.data;
-    let bitIndex = 0;
+  // Check if the message is too long for the image
+  if (fullBinary.length > (pixels.length / 4)) {
+    self.postMessage({ error: 'Decoy message is too long for this image.' });
+    return;
+  }
 
-    const marker = textToBinary('[DECOY_MSG]');
-    const messageLength = textToBinary(String(binaryMessage.length).padStart(16, '0'));
-    const fullMessage = marker + messageLength + binaryMessage;
+  // Embed the full binary data into the blue channel (every 4th value starting at index 2)
+  for (let i = 0; i < fullBinary.length; i++) {
+    const pixelIndex = (i * 4) + 2; // Blue channel of the i-th pixel
+    pixels[pixelIndex] = (pixels[pixelIndex] & 0xFE) | parseInt(fullBinary[i], 2);
+  }
 
-    if (fullMessage.length > (data.length / 4) * 3) {
-        throw new Error("Message too long for image");
-    }
-
-    for (let i = 0; i < data.length; i += 4) {
-        for (let j = 0; j < 3; j++) { // R, G, B channels
-            if (bitIndex < fullMessage.length) {
-                let pixelValue = data[i + j];
-                let newPixelValue = (pixelValue & 0xFE) | parseInt(fullMessage[bitIndex], 2);
-                data[i + j] = newPixelValue;
-                bitIndex++;
-            } else {
-                break;
-            }
-        }
-        if (bitIndex >= fullMessage.length) break;
-    }
-    return imageData;
-};
-
-
-// --- MAIN WORKER ---
-self.onmessage = (event) => {
-    try {
-        const { imageData, message } = event.data;
-        const modifiedImageData = encodeMessage(imageData, message);
-        self.postMessage({ imageData: modifiedImageData }, [modifiedImageData.data.buffer]);
-    } catch (e) {
-        self.postMessage({ error: e.message });
-    }
+  self.postMessage({ imageData }, [imageData.data.buffer]);
 };
