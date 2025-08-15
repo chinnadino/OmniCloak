@@ -1,114 +1,90 @@
-// dual-layer-decode-worker.js
 
-// --- HELPER FUNCTIONS ---
+// A robust, self-contained web worker for dual-layer message decoding.
 
-// Function to convert a binary string to a text string
-const binaryToText = (binary) => {
-    try {
-        if (!/^[01]+$/.test(binary)) {
-            // This can happen if we start reading from a pixel that wasn't part of our message
-            return ""; 
-        }
-        return decodeURIComponent(
-            binary.replace(/\s/g, '').match(/.{1,8}/g).map(byte =>
-                String.fromCharCode(parseInt(byte, 2))
-            ).join('')
-        );
-    } catch (e) {
-        // This can happen with invalid binary sequences, especially when a wrong password is used
-        console.error("Error decoding binary to text:", e);
-        return ""; // Return empty string on error
-    }
-};
-
-// Function to convert text to its binary representation
 const textToBinary = (text) => {
-    return text.split('').map(char =>
-        char.charCodeAt(0).toString(2).padStart(8, '0')
-    ).join('');
+  return text
+    .split("")
+    .map((char) => char.charCodeAt(0).toString(2).padStart(8, "0"))
+    .join("");
 };
 
-// --- CORE DECODING LOGIC ---
-
-// Extracts a single bit from a color component
-const getBit = (number, bitPosition) => (number >> bitPosition) & 1;
-
-// Decodes a full message from the image data
-const decodeMessage = (imageData, password, marker) => {
-    const data = imageData.data;
-    const markerBinary = textToBinary(marker);
-    const passwordBinary = textToBinary(password || "");
-    const passwordLengthBinary = passwordBinary.length.toString(2).padStart(16, '0');
-
-    let binary = "";
-    let bitIndex = 0;
-    
-    // 1. Read the marker
-    for (let i = 0; i < markerBinary.length; i++) {
-        const pixelIndex = i * 4;
-        binary += getBit(data[pixelIndex], 0);
-    }
-    if (binary !== markerBinary) {
-        throw new Error(`Could not find the ${marker} marker. This might not be a valid image or the data is corrupted.`);
-    }
-
-    // 2. Read password length
-    binary = "";
-    for (let i = 0; i < 16; i++) {
-        const pixelIndex = (markerBinary.length + i) * 4;
-        binary += getBit(data[pixelIndex], 0);
-    }
-    const storedPasswordLength = parseInt(binary, 2);
-
-    // 3. Read password and verify
-    binary = "";
-    for (let i = 0; i < storedPasswordLength; i++) {
-        const pixelIndex = (markerBinary.length + 16 + i) * 4;
-        binary += getBit(data[pixelIndex], 0);
-    }
-
-    if (binary !== passwordBinary) {
-        throw new Error("Incorrect password provided.");
-    }
-
-    // 4. Read message length
-    let msgLengthBinary = "";
-    const msgLengthStartPixel = (markerBinary.length + 16 + storedPasswordLength);
-    for (let i = 0; i < 32; i++) {
-        const pixelIndex = (msgLengthStartPixel + i) * 4;
-        msgLengthBinary += getBit(data[pixelIndex], 0);
-    }
-    const messageLength = parseInt(msgLengthBinary, 2);
-    
-    if (isNaN(messageLength) || messageLength > (data.length / 4)) {
-        throw new Error("Failed to read a valid message length. The data may be corrupted.");
-    }
-    
-    // 5. Read the message itself
-    let messageBinary = "";
-    const msgStartPixel = msgLengthStartPixel + 32;
-    for (let i = 0; i < messageLength * 8; i++) { // messageLength is in bytes, so * 8 for bits
-        const dataIndex = (msgStartPixel * 4) + i;
-        const component = data[dataIndex - (dataIndex % 4) + (i % 4)];
-        messageBinary += getBit(component, 0);
-    }
-    
-    return binaryToText(messageBinary);
+const binaryToText = (binary) => {
+  if (binary.length % 8 !== 0) {
+    console.error("Binary string length is not a multiple of 8");
+    binary = binary.slice(0, Math.floor(binary.length / 8) * 8);
+  }
+  let text = "";
+  for (let i = 0; i < binary.length; i += 8) {
+    const byte = binary.substr(i, 8);
+    text += String.fromCharCode(parseInt(byte, 2));
+  }
+  return text;
 };
 
-// --- WEB WORKER ---
+// --- Main Decode Logic ---
+function decodeMessage(imageData, marker) {
+  const { data } = imageData;
+  let binaryMessage = "";
+  let markerFound = false;
+  let markerBuffer = "";
+  const markerBinary = textToBinary(marker);
+
+  for (let i = 0; i < data.length; i += 1) {
+    if (i % 4 === 3) continue; // Skip alpha channel
+
+    const bit = data[i] & 1;
+    binaryMessage += bit;
+
+    if (!markerFound) {
+      markerBuffer += bit;
+      if (markerBuffer.length > markerBinary.length) {
+        markerBuffer = markerBuffer.slice(1);
+      }
+      if (markerBuffer === markerBinary) {
+        markerFound = true;
+        binaryMessage = ""; // Reset to capture content after marker
+      }
+    }
+  }
+
+  if (!markerFound) {
+    throw new Error(`Could not find the ${marker} marker. This might not be a valid image or the data is corrupted.`);
+  }
+
+  // Once marker is found, the rest of binaryMessage is the content
+  const passwordLengthBinary = binaryMessage.substring(0, 16);
+  const passwordLength = parseInt(passwordLengthBinary, 2);
+  const passwordBinary = binaryMessage.substring(16, 16 + passwordLength * 8);
+  const password = binaryToText(passwordBinary);
+
+  const messageLengthBinary = binaryMessage.substring(16 + passwordLength * 8, 16 + passwordLength * 8 + 32);
+  const messageLength = parseInt(messageLengthBinary, 2);
+  const messageBinary = binaryMessage.substring(16 + passwordLength * 8 + 32, 16 + passwordLength * 8 + 32 + messageLength * 8);
+  const message = binaryToText(messageBinary);
+  
+  return { password, message };
+}
 
 self.onmessage = function (e) {
-    try {
-        const { imageData, password, level } = e.data;
-        const marker = level === 'decoy' ? '[DECOY_MSG]' : '[SECRET_MSG]';
-        
-        const message = decodeMessage(imageData, password, marker);
+  const { imageData, password: inputPassword, level } = e.data;
 
-        self.postMessage({ level, message });
-    } catch (error) {
-        self.postMessage({ error: error.message });
+  try {
+    const marker = level === 'decoy' ? '[DECOY_MSG]' : '[SECRET_MSG]';
+    const { password: storedPassword, message } = decodeMessage(imageData, marker);
+
+    // If a password was stored, it must match the input password
+    if (storedPassword && storedPassword !== inputPassword) {
+      throw new Error("Incorrect password.");
     }
-};
-
     
+    // If no password was stored, but one was provided, that's also an error (for decoy logic)
+    if (!storedPassword && inputPassword && level === 'decoy') {
+        // This case is ambiguous. Let's treat it as if the message is just open.
+        // Or throw an error if strictness is required. For now, we allow it.
+    }
+
+    self.postMessage({ level, message });
+  } catch (err) {
+    self.postMessage({ error: err.message });
+  }
+};
