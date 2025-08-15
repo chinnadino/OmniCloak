@@ -187,10 +187,9 @@ export default function DualLayerCloak() {
         const originalImageData = await getImageData(imageFile);
 
         // Step 1: Encode the decoy message
-        const { imageData: decoyLayerData } = await runWorker('/decoy-encode-worker.js', {
+        const { imageData: decoyLayerData } = await runWorker('/dual-layer-decoy-encode-worker.js', {
             imageData: originalImageData,
             message: decoyMessage,
-            // password is not used for decoy, but we could pass it if we wanted
         }, [originalImageData.data.buffer]);
 
         // Step 2: Encode the secret message into the result of the first step
@@ -261,7 +260,7 @@ export default function DualLayerCloak() {
     
     if (level === 'decoy') {
         setLoading = setIsDecodingDecoy;
-        workerPath = '/decoy-decode-worker.js';
+        workerPath = '/dual-layer-decoy-decode-worker.js';
         payload = {}; // No password needed for decoy
         setDecodedDecoyMessage(null);
     } else { // secret
