@@ -319,32 +319,36 @@ export default function FileCloak({ fileType }: FileCloakProps) {
                 <TabsContent value="upload" className="mt-4">
                   <div
                     className={cn(
-                      "relative border-2 border-dashed rounded-lg p-6 text-center transition-colors duration-300",
+                      "relative flex items-center justify-center border-2 border-dashed rounded-lg p-6 text-center transition-colors duration-300",
+                      "min-h-48",
                       isDragging
                         ? "border-primary bg-primary/10"
                         : "border-border hover:border-primary/50",
-                      isLoading && "cursor-not-allowed opacity-50"
+                      isLoading && "cursor-not-allowed opacity-50",
+                      file && (fileType === 'video' || fileType === 'audio') && 'p-0 aspect-video'
                     )}
                     onDragLeave={() => setIsDragging(false)}
                     onDragOver={(e) => e.preventDefault()}
                     onDrop={isLoading ? undefined : handleDrop}
                   >
                     {file ? (
-                      <div className="relative flex flex-col items-center justify-center space-y-4 h-60 animate-fade-in">
+                      <div className="relative flex flex-col items-center justify-center w-full h-full space-y-4 animate-fade-in">
                         {mediaPreview && (fileType === 'video' || fileType === 'audio') ? (
                           renderMedia()
                         ) : (
                           <FileCheck className="w-16 h-16 text-primary" />
                         )}
-                        <div className="text-center">
-                          <p className="font-semibold break-all">{file.name}</p>
-                          <p className="text-sm text-muted-foreground">
-                            {(file.size / 1024 / 1024).toFixed(2)} MB
-                          </p>
+                         <div className={cn("text-center", mediaPreview && (fileType === 'video' || fileType === 'audio') ? "absolute bottom-2 bg-background/80 px-2 rounded" : "")}>
+                          <p className="font-semibold break-all text-sm">{file.name}</p>
+                           {!(mediaPreview && (fileType === 'video' || fileType === 'audio')) && (
+                             <p className="text-xs text-muted-foreground">
+                                {(file.size / 1024 / 1024).toFixed(2)} MB
+                              </p>
+                           )}
                         </div>
                       </div>
                     ) : (
-                      <div className="flex flex-col items-center justify-center space-y-4 h-60">
+                      <div className="flex flex-col items-center justify-center space-y-4">
                         {isLoading ? (
                           <Loader2 className="h-8 w-8 animate-spin text-primary" />
                         ) : (
