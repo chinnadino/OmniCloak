@@ -179,7 +179,7 @@ export default function URLCloak() {
         <AlertTriangle className="h-4 w-4" />
         <AlertTitle>Mobile Use Warning</AlertTitle>
         <AlertDescription>
-          This tool may not work correctly on mobile. Some apps can break the hidden message when copying the URL. Use a desktop for best results.
+          This tool may not work correctly on mobile. Use a desktop for best results.
         </AlertDescription>
       </Alert>
       <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
