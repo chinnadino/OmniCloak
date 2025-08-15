@@ -289,8 +289,9 @@ export default function QRCloak() {
                         disabled={!qrCodeDataUrl || isProcessing}
                         className="w-full"
                         onClick={() => {
+                            if (!qrCodeDataUrl) return;
                             const link = document.createElement('a');
-                            link.href = qrCodeDataUrl!;
+                            link.href = qrCodeDataUrl;
                             link.download = 'qr-cloak.png';
                             link.click();
                         }}
@@ -396,26 +397,30 @@ export default function QRCloak() {
                 />
               </div>
 
-               {decodedMessage ? (
-                <div className="space-y-2 animate-fade-in">
-                  <Label htmlFor="decodedMessageOutput">Extracted Secret Message</Label>
-                  <Textarea
-                    id="decodedMessageOutput"
-                    value={decodedMessage}
-                    readOnly
-                    rows={4}
-                    className="font-code bg-muted/50"
-                  />
-                </div>
-              ) : !isDecoding && (
-                <Alert variant="default" className="bg-muted/50">
-                    <ScanLine className="h-4 w-4" />
-                    <AlertTitle>Ready to Decode</AlertTitle>
-                    <AlertDescription>
-                     Upload a QR Cloak image and the hidden message will appear here.
-                    </AlertDescription>
-                </Alert>
-              )}
+               {isDecoding ? (
+                  <div className="flex justify-center items-center p-8">
+                    <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                  </div>
+                ) : decodedMessage ? (
+                  <div className="space-y-2 animate-fade-in">
+                    <Label htmlFor="decodedMessageOutput">Extracted Secret Message</Label>
+                    <Textarea
+                      id="decodedMessageOutput"
+                      value={decodedMessage}
+                      readOnly
+                      rows={4}
+                      className="font-code bg-muted/50"
+                    />
+                  </div>
+                ) : (
+                  <Alert variant="default" className="bg-muted/50">
+                      <ScanLine className="h-4 w-4" />
+                      <AlertTitle>Ready to Decode</AlertTitle>
+                      <AlertDescription>
+                       Upload a QR Cloak image and the hidden message will appear here.
+                      </AlertDescription>
+                  </Alert>
+                )}
             </CardContent>
             <CardFooter>
               <Button
