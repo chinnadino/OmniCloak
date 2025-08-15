@@ -31,6 +31,7 @@ import {
   Unlock,
   Copy,
   CopyCheck,
+  Binary,
 } from "lucide-react";
 import Image from "next/image";
 import {
@@ -231,7 +232,6 @@ export default function DualLayerCloak() {
     if(level === 'decoy') setDecodedDecoyMessage(null);
     if(level === 'secret') setDecodedSecretMessage(null);
 
-
     const img = document.createElement('img');
     img.onload = () => {
         const canvas = document.createElement('canvas');
@@ -277,6 +277,7 @@ export default function DualLayerCloak() {
   }, [decodeError, resetDecodeWorker, toast]);
 
   const handleCopy = (text: string, type: 'decoy' | 'secret') => {
+    if(!text) return;
     navigator.clipboard.writeText(text).then(() => {
         if (type === 'decoy') setHasCopiedDecoy(true);
         else setHasCopiedSecret(true);
@@ -365,7 +366,7 @@ export default function DualLayerCloak() {
         )}
       </Card>
 
-      <div className="lg:col-span-3">
+      <div className="lg:col-span-3 space-y-8">
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
             <TabsList className="grid w-full grid-cols-2">
                 <TabsTrigger value="encode" disabled={isProcessing}>
@@ -481,7 +482,7 @@ export default function DualLayerCloak() {
                             Extract one or both messages from a dual-layer image.
                         </CardDescription>
                     </CardHeader>
-                    <CardContent className="space-y-4">
+                    <CardContent className="space-y-6">
                         {/* Decode Decoy */}
                         <div className="space-y-2">
                             <Label htmlFor="decodeDecoyPassword">Decoy Password</Label>
@@ -510,25 +511,8 @@ export default function DualLayerCloak() {
                                     {isDecoding && decodingLevel === 'decoy' ? <Loader2 className="animate-spin"/> : 'Decode Decoy'}
                                 </Button>
                             </div>
-                            {decodedDecoyMessage && (
-                                <div className="space-y-2 animate-fade-in pt-2">
-                                    <Label>Extracted Decoy Message</Label>
-                                    <div className="relative">
-                                        <Textarea
-                                            value={decodedDecoyMessage}
-                                            readOnly
-                                            rows={2}
-                                            className="font-code bg-muted/50"
-                                        />
-                                        <Button variant="ghost" size="icon" className="absolute top-2 right-2 h-7 w-7" onClick={() => handleCopy(decodedDecoyMessage, 'decoy')}>
-                                            {hasCopiedDecoy ? <CopyCheck className="h-4 w-4"/> : <Copy className="h-4 w-4"/>}
-                                        </Button>
-                                    </div>
-                                </div>
-                            )}
                         </div>
-                        <Separator className="my-6" />
-
+                       
                         {/* Decode Secret */}
                          <div className="space-y-2">
                             <Label htmlFor="decodeSecretPassword">Secret Password</Label>
@@ -557,41 +541,56 @@ export default function DualLayerCloak() {
                                     {isDecoding && decodingLevel === 'secret' ? <Loader2 className="animate-spin"/> : 'Decode Secret'}
                                 </Button>
                             </div>
-                            {decodedSecretMessage && (
-                                <div className="space-y-2 animate-fade-in pt-2">
-                                    <Label>Extracted Secret Message</Label>
-                                    <div className="relative">
-                                        <Textarea
-                                            value={decodedSecretMessage}
-                                            readOnly
-                                            rows={2}
-                                            className="font-code bg-muted/50"
-                                        />
-                                        <Button variant="ghost" size="icon" className="absolute top-2 right-2 h-7 w-7" onClick={() => handleCopy(decodedSecretMessage, 'secret')}>
-                                            {hasCopiedSecret ? <CopyCheck className="h-4 w-4"/> : <Copy className="h-4 w-4"/>}
-                                        </Button>
-                                    </div>
-                                </div>
-                            )}
                         </div>
-
-                         {!decodedDecoyMessage && !decodedSecretMessage && !isDecoding && (
-                            <Alert variant="default" className="bg-muted/50 mt-4">
-                                <FileQuestion className="h-4 w-4" />
-                                <AlertTitle>Ready to Decode</AlertTitle>
-                                <AlertDescription>
-                                Results from decoding will appear here.
-                                </AlertDescription>
-                            </Alert>
-                         )}
-
                     </CardContent>
                 </Card>
             </TabsContent>
         </Tabs>
+
+        {activeTab === 'decode' && (
+          <Card className="animate-fade-in">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2"><Binary /> Results</CardTitle>
+              <CardDescription>Extracted messages will appear below.</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+                {/* Decoy Output */}
+                <div className="space-y-2">
+                    <div className="flex justify-between items-center">
+                        <Label htmlFor="decoyOutput">Decoded Decoy Message</Label>
+                        <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => handleCopy(decodedDecoyMessage!, 'decoy')} disabled={!decodedDecoyMessage}>
+                            {hasCopiedDecoy ? <CopyCheck className="h-4 w-4"/> : <Copy className="h-4 w-4"/>}
+                        </Button>
+                    </div>
+                     <Textarea
+                        id="decoyOutput"
+                        value={decodedDecoyMessage || "Decoded message will appear here..."}
+                        readOnly
+                        rows={2}
+                        className="font-code bg-muted/50"
+                    />
+                </div>
+                 <Separator />
+                {/* Secret Output */}
+                <div className="space-y-2">
+                     <div className="flex justify-between items-center">
+                        <Label htmlFor="secretOutput">Decoded Secret Message</Label>
+                         <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => handleCopy(decodedSecretMessage!, 'secret')} disabled={!decodedSecretMessage}>
+                            {hasCopiedSecret ? <CopyCheck className="h-4 w-4"/> : <Copy className="h-4 w-4"/>}
+                        </Button>
+                    </div>
+                     <Textarea
+                        id="secretOutput"
+                        value={decodedSecretMessage || "Decoded message will appear here..."}
+                        readOnly
+                        rows={2}
+                        className="font-code bg-muted/50"
+                    />
+                </div>
+            </CardContent>
+          </Card>
+        )}
       </div>
     </div>
   );
 }
-
-    
