@@ -12,7 +12,7 @@ const alertVariants = cva(
         destructive:
           "border-destructive/50 text-destructive dark:border-destructive [&>svg]:text-destructive",
         warning:
-          "border-amber-500/50 text-amber-700 dark:border-amber-500/50 dark:text-amber-500 [&>svg]:text-amber-700 dark:[&>svg]:text-amber-500",
+          "border-orange-600/50 text-orange-700 dark:border-amber-500/50 dark:text-amber-500 [&>svg]:text-orange-700 dark:[&>svg]:text-amber-500",
       },
     },
     defaultVariants: {
