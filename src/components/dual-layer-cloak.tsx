@@ -278,7 +278,15 @@ export default function DualLayerCloak() {
         toast({title: "Decoding Successful", description: `The ${level} message has been extracted.`})
 
     } catch (err: any) {
-        toast({ variant: 'destructive', title: `Decoding ${level} failed`, description: err.message || "An unexpected error occurred" });
+        const errorMessage = (err as Error).message || "An unexpected error occurred";
+        // Show a toast for common, expected errors without polluting the console.
+        if (errorMessage === "Incorrect password" || errorMessage.includes("marker not found")) {
+             toast({ variant: 'destructive', title: `Decoding ${level} failed`, description: errorMessage });
+        } else {
+            // Log unexpected errors to the console for debugging.
+            console.error(`Unexpected decoding error (${level}):`, err);
+            toast({ variant: 'destructive', title: `Decoding ${level} failed`, description: "An unexpected error occurred." });
+        }
     } finally {
         setLoading(false);
     }
