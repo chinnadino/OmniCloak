@@ -1,83 +1,72 @@
-// dual-layer-decode-worker.js
-importScripts("https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.2.0/crypto-js.min.js");
 
-// --- Helper Functions ---
-function binaryToText(binary) {
-    // Ensure the binary string has a length that is a multiple of 8
-    const paddedBinary = binary.padEnd(Math.ceil(binary.length / 8) * 8, '0');
-    let text = '';
-    for (let i = 0; i < paddedBinary.length; i += 8) {
-        const byte = paddedBinary.substr(i, 8);
-        const charCode = parseInt(byte, 2);
-        // Ignore null characters that might result from padding
-        if (charCode !== 0) {
-            text += String.fromCharCode(charCode);
+importScripts('https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.2.0/crypto-js.min.js');
+
+// --- HELPERS ---
+const binaryToText = (binary) => {
+    const chars = [];
+    for (let i = 0; i < binary.length; i += 8) {
+        const byte = binary.substring(i, i + 8);
+        if (byte.length === 8) {
+            chars.push(String.fromCharCode(parseInt(byte, 2)));
         }
     }
-    return text;
-}
+    return chars.join('');
+};
 
-
-function decodeMessage(imageData, providedPassword) {
+const decodeMessage = (imageData, password) => {
     const data = imageData.data;
-    let binaryString = "";
+    let binaryString = '';
 
-    for (let i = 0; i < data.length; i++) {
-        if ((i + 1) % 4 !== 0) { // Skip alpha channel
-            binaryString += (data[i] & 1).toString();
-        }
-    }
-    
-    const textRepresentation = binaryToText(binaryString);
-
-    const passStartMarker = "[PASS]";
-    const passEndMarker = "[END_PASS]";
-    const msgStartMarker = "[SECRET_MSG]";
-    const msgEndMarker = "[END_SECRET_MSG]";
-
-    const passStartIndex = textRepresentation.indexOf(passStartMarker);
-    if (passStartIndex === -1) throw new Error("Password marker not found.");
-    
-    const passEndIndex = textRepresentation.indexOf(passEndMarker, passStartIndex);
-    if (passEndIndex === -1) throw new Error("Password terminator not found.");
-
-    const embeddedPassword = textRepresentation.substring(passStartIndex + passStartMarker.length, passEndIndex);
-    
-    if (embeddedPassword !== providedPassword) {
-        throw new Error("Incorrect password.");
-    }
-    
-    const msgStartIndex = textRepresentation.indexOf(msgStartMarker, passEndIndex);
-    if (msgStartIndex === -1) throw new Error("Secret message marker not found.");
-    
-    const msgEndIndex = textRepresentation.indexOf(msgEndMarker, msgStartIndex);
-    if (msgEndIndex === -1) throw new Error("Secret message terminator not found.");
-    
-    let message = textRepresentation.substring(msgStartIndex + msgStartMarker.length, msgEndIndex);
-    
-    // Decrypt if a password was used
-    if (embeddedPassword) {
-        try {
-            const bytes = CryptoJS.AES.decrypt(message, embeddedPassword);
-            const decryptedMessage = bytes.toString(CryptoJS.enc.Utf8);
-            if (!decryptedMessage) {
-                throw new Error("Decryption failed. The message may be corrupt or the password is wrong.");
-            }
-            message = decryptedMessage;
-        } catch (e) {
-             throw new Error("Decryption failed. The message may be corrupt or the password is wrong.");
+    for (let i = 0; i < data.length; i += 4) {
+        for (let j = 0; j < 3; j++) {
+            binaryString += (data[i + j] & 1);
         }
     }
 
-    return message;
-}
+    const marker = textToBinary('[SECRET_MSG]');
+    const markerIndex = binaryString.indexOf(marker);
 
-self.onmessage = function(e) {
+    if (markerIndex === -1) {
+        throw new Error("Secret message marker not found.");
+    }
+    
+    const lengthStartIndex = markerIndex + marker.length;
+    const lengthEndIndex = lengthStartIndex + (16 * 8); // 16 chars for length
+    const lengthBinary = binaryString.substring(lengthStartIndex, lengthEndIndex);
+    const messageLength = parseInt(binaryToText(lengthBinary), 10);
+    
+    if (isNaN(messageLength)) {
+        throw new Error("Could not parse secret message length.");
+    }
+    
+    const messageStartIndex = lengthEndIndex;
+    const messageEndIndex = messageStartIndex + messageLength;
+    const messageBinary = binaryString.substring(messageStartIndex, messageEndIndex);
+    
+    const encryptedMessage = binaryToText(messageBinary);
+    
     try {
-        const { imageData, password } = e.data;
+        const bytes = CryptoJS.AES.decrypt(encryptedMessage, password);
+        const decryptedMessage = bytes.toString(CryptoJS.enc.Utf8);
+        if (!decryptedMessage) {
+             throw new Error("Incorrect password");
+        }
+        return decryptedMessage;
+    } catch (e) {
+         throw new Error("Incorrect password");
+    }
+};
+
+// --- MAIN WORKER ---
+self.onmessage = (event) => {
+    try {
+        const { imageData, password } = event.data;
+         if (!password) {
+            throw new Error("A password is required to decode the secret message.");
+        }
         const message = decodeMessage(imageData, password);
         self.postMessage({ message });
-    } catch (error) {
-        self.postMessage({ error: error.message });
+    } catch (e) {
+        self.postMessage({ error: e.message });
     }
 };

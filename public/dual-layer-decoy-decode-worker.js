@@ -1,59 +1,58 @@
-// dual-layer-decoy-decode-worker.js
 
-// --- Helper Functions ---
-function binaryToText(binary) {
-    // Ensure the binary string has a length that is a multiple of 8
-    const paddedBinary = binary.padEnd(Math.ceil(binary.length / 8) * 8, '0');
-    let text = '';
-    for (let i = 0; i < paddedBinary.length; i += 8) {
-        const byte = paddedBinary.substr(i, 8);
-        const charCode = parseInt(byte, 2);
-        // Ignore null characters that might result from padding
-        if (charCode !== 0) {
-            text += String.fromCharCode(charCode);
+// --- HELPERS ---
+const binaryToText = (binary) => {
+    const chars = [];
+    for (let i = 0; i < binary.length; i += 8) {
+        const byte = binary.substring(i, i + 8);
+        if (byte.length === 8) {
+            chars.push(String.fromCharCode(parseInt(byte, 2)));
         }
     }
-    return text;
-}
+    return chars.join('');
+};
 
-
-function decodeMessage(imageData) {
+const decodeMessage = (imageData) => {
     const data = imageData.data;
-    let binaryString = "";
+    let binaryString = '';
 
-    for (let i = 0; i < data.length; i++) {
-        if ((i + 1) % 4 !== 0) { // Skip alpha channel
-            binaryString += (data[i] & 1).toString();
+    for (let i = 0; i < data.length; i += 4) {
+        for (let j = 0; j < 3; j++) {
+            binaryString += (data[i + j] & 1);
         }
     }
     
-    const startMarker = "[DECOY_MSG]";
-    const endMarker = "[END_DECOY_MSG]";
+    const marker = textToBinary('[DECOY_MSG]');
+    const markerIndex = binaryString.indexOf(marker);
 
-    const text_representation = binaryToText(binaryString);
-    const startIndex = text_representation.indexOf(startMarker);
-
-    if (startIndex === -1) {
+    if (markerIndex === -1) {
         throw new Error("Decoy message marker not found.");
     }
     
-    const endIndex = text_representation.indexOf(endMarker, startIndex);
-    if (endIndex === -1) {
-        throw new Error("Decoy message terminator not found.");
+    const lengthStartIndex = markerIndex + marker.length;
+    const lengthEndIndex = lengthStartIndex + (16 * 8); // 16 characters for length, 8 bits each
+    const lengthBinary = binaryString.substring(lengthStartIndex, lengthEndIndex);
+    
+    const messageLengthStr = binaryToText(lengthBinary);
+    const messageLength = parseInt(messageLengthStr, 10);
+    
+    if (isNaN(messageLength)) {
+        throw new Error("Could not parse message length.");
     }
+    
+    const messageStartIndex = lengthEndIndex;
+    const messageEndIndex = messageStartIndex + messageLength;
+    const messageBinary = binaryString.substring(messageStartIndex, messageEndIndex);
+    
+    return binaryToText(messageBinary);
+};
 
-    const message = text_representation.substring(startIndex + startMarker.length, endIndex);
-
-    return message;
-}
-
-
-self.onmessage = function(e) {
+// --- MAIN WORKER ---
+self.onmessage = (event) => {
     try {
-        const { imageData } = e.data;
+        const { imageData } = event.data;
         const message = decodeMessage(imageData);
         self.postMessage({ message });
-    } catch (error) {
-        self.postMessage({ error: error.message });
+    } catch (e) {
+        self.postMessage({ error: e.message });
     }
 };
