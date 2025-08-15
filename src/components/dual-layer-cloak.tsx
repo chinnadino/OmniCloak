@@ -18,6 +18,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useWorker } from "@/hooks/use-worker";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
+import { generateDecoyText } from "@/ai/flows/decoy-text-generation";
 import {
   Download,
   Image as ImageIcon,
@@ -31,6 +32,8 @@ import {
   Copy,
   CopyCheck,
   Binary,
+  Wand2,
+  Sparkles,
 } from "lucide-react";
 import Image from "next/image";
 import {
@@ -42,6 +45,7 @@ import {
   useCallback,
 } from "react";
 import { Separator } from "./ui/separator";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "./ui/collapsible";
 
 
 export default function DualLayerCloak() {
@@ -59,6 +63,8 @@ export default function DualLayerCloak() {
   const [secretMessage, setSecretMessage] = useState("");
   const [secretPassword, setSecretPassword] = useState("");
   const [showSecretPassword, setShowSecretPassword] = useState(false);
+  const [decoyPrompt, setDecoyPrompt] = useState("");
+  const [isGenerating, setIsGenerating] = useState(false);
   
   // --- Decode State ---
   const [decodeSecretPassword, setDecodeSecretPassword] = useState("");
@@ -77,9 +83,9 @@ export default function DualLayerCloak() {
   const { postMessage: postSecretDecode, result: secretDecodeResult, error: secretDecodeError, loading: isDecodingSecret, reset: resetSecretDecode } = useWorker('/dual-layer-decode-worker.js');
 
   const isEncoding = isDecoyEncoding || isSecretEncoding;
-  const isProcessing = isEncoding || isDecodingDecoy || isDecodingSecret;
+  const isProcessing = isEncoding || isDecodingDecoy || isDecodingSecret || isGenerating;
 
-  const resetAllStates = () => {
+  const resetAllStates = useCallback(() => {
     // Shared
     setImageFile(null);
     setImagePreview(null);
@@ -88,6 +94,8 @@ export default function DualLayerCloak() {
     setDecoyMessage("");
     setSecretMessage("");
     setSecretPassword("");
+    setDecoyPrompt("");
+    setIsGenerating(false);
     resetDecoyEncode();
     resetSecretEncode();
     // Decode
@@ -96,7 +104,7 @@ export default function DualLayerCloak() {
     setDecodedSecretMessage(null);
     resetDecoyDecode();
     resetSecretDecode();
-  };
+  }, [resetDecoyEncode, resetSecretEncode, resetDecoyDecode, resetSecretDecode]);
 
   const handleFileSelect = (file: File | null) => {
     if (!file) return;
@@ -245,7 +253,10 @@ export default function DualLayerCloak() {
           postSecretDecode({ imageData, password: decodeSecretPassword }, [imageData.data.buffer]);
       }
     } catch(err: any) {
-       toast({ variant: 'destructive', title: `Decoding Error`, description: err.message || 'Could not process image.' });
+        const errorMessage = err.message || 'Could not process image.';
+        if (!errorMessage.includes('marker not found')) {
+            toast({ variant: 'destructive', title: `Decoding Error`, description: errorMessage });
+        }
     }
   }, [imageFile, decodeSecretPassword, postDecoyDecode, postSecretDecode, toast]);
 
@@ -269,6 +280,15 @@ export default function DualLayerCloak() {
       const handleError = (level: 'decoy' | 'secret', error: Error | null) => {
         if (!error) return;
         const errorMessage = error.message || "An unexpected error occurred";
+        if (errorMessage.includes('marker not found')) {
+           toast({ variant: 'destructive', title: `Message Not Found`, description: `No ${level} message could be found in this image.` });
+           return;
+        }
+        if (errorMessage.includes('Incorrect password')) {
+            toast({ variant: 'destructive', title: `Decoding failed`, description: 'The password provided was incorrect.' });
+            return;
+        }
+
         toast({ variant: 'destructive', title: `Decoding ${level} failed`, description: errorMessage });
       }
       handleError('decoy', decoyDecodeError);
@@ -276,7 +296,7 @@ export default function DualLayerCloak() {
    }, [decoyDecodeError, secretDecodeError, toast]);
 
 
-  const handleCopy = useCallback((text: string, type: 'decoy' | 'secret') => {
+  const handleCopy = useCallback((text: string | null, type: 'decoy' | 'secret') => {
     if(!text) return;
     navigator.clipboard.writeText(text).then(() => {
         if (type === 'decoy') setHasCopiedDecoy(true);
@@ -300,6 +320,20 @@ export default function DualLayerCloak() {
     }
     return () => clearTimeout(timer);
   }, [hasCopiedSecret]);
+
+  const handleGenerateDecoy = useCallback(async () => {
+    if (!decoyPrompt) return;
+    setIsGenerating(true);
+    try {
+        const result = await generateDecoyText({ prompt: decoyPrompt });
+        setDecoyMessage(result.decoyText);
+        toast({ title: 'Decoy message generated!'});
+    } catch(err: any) {
+        toast({ variant: 'destructive', title: 'Generation Failed', description: err.message || 'An unknown error occurred.'});
+    } finally {
+        setIsGenerating(false);
+    }
+  }, [decoyPrompt, toast]);
 
 
   return (
@@ -385,18 +419,43 @@ export default function DualLayerCloak() {
                         </CardDescription>
                     </CardHeader>
                     <CardContent className="space-y-4">
-                        {/* Decoy */}
-                        <div className="space-y-2">
-                            <Label htmlFor="decoyMessage">Decoy Message (Layer 1 - Not Encrypted)</Label>
-                            <Textarea
-                                id="decoyMessage"
-                                placeholder="The message an attacker is meant to find..."
-                                value={decoyMessage}
-                                onChange={(e) => setDecoyMessage(e.target.value)}
-                                disabled={!imageFile || isProcessing}
-                                rows={3}
-                            />
-                        </div>
+                        <Collapsible>
+                            <div className="space-y-2">
+                                <div className="flex justify-between items-center">
+                                    <Label htmlFor="decoyMessage">Decoy Message (Layer 1 - Not Encrypted)</Label>
+                                     <CollapsibleTrigger asChild>
+                                        <Button variant="ghost" size="sm" disabled={!imageFile || isProcessing}>
+                                            <Wand2 className="mr-2 h-4 w-4" />
+                                            Generate with AI
+                                        </Button>
+                                    </CollapsibleTrigger>
+                                </div>
+                                <Textarea
+                                    id="decoyMessage"
+                                    placeholder="The message an attacker is meant to find..."
+                                    value={decoyMessage}
+                                    onChange={(e) => setDecoyMessage(e.target.value)}
+                                    disabled={!imageFile || isProcessing}
+                                    rows={3}
+                                />
+                            </div>
+                            <CollapsibleContent className="space-y-2 pt-4">
+                                <Label htmlFor="decoy-prompt">AI Prompt</Label>
+                                <div className="flex gap-2">
+                                    <Input 
+                                        id="decoy-prompt"
+                                        placeholder="e.g., a short, casual meeting reminder"
+                                        value={decoyPrompt}
+                                        onChange={(e) => setDecoyPrompt(e.target.value)}
+                                        disabled={isProcessing}
+                                    />
+                                    <Button onClick={handleGenerateDecoy} disabled={!decoyPrompt || isProcessing}>
+                                        {isGenerating ? <Loader2 className="animate-spin" /> : <Sparkles />}
+                                    </Button>
+                                </div>
+                            </CollapsibleContent>
+                        </Collapsible>
+
                         <Separator className="my-6" />
                          {/* Secret */}
                         <div className="space-y-2">
@@ -515,7 +574,7 @@ export default function DualLayerCloak() {
                 <div className="space-y-2">
                     <div className="flex justify-between items-center">
                         <Label htmlFor="decoyOutput">Decoded Decoy Message</Label>
-                        <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => handleCopy(decodedDecoyMessage!, 'decoy')} disabled={!decodedDecoyMessage}>
+                        <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => handleCopy(decodedDecoyMessage, 'decoy')} disabled={!decodedDecoyMessage}>
                             {hasCopiedDecoy ? <CopyCheck className="h-4 w-4"/> : <Copy className="h-4 w-4"/>}
                         </Button>
                     </div>
@@ -533,7 +592,7 @@ export default function DualLayerCloak() {
                 <div className="space-y-2">
                      <div className="flex justify-between items-center">
                         <Label htmlFor="secretOutput">Decoded Secret Message</Label>
-                         <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => handleCopy(decodedSecretMessage!, 'secret')} disabled={!decodedSecretMessage}>
+                         <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => handleCopy(decodedSecretMessage, 'secret')} disabled={!decodedSecretMessage}>
                             {hasCopiedSecret ? <CopyCheck className="h-4 w-4"/> : <Copy className="h-4 w-4"/>}
                         </Button>
                     </div>
@@ -553,5 +612,3 @@ export default function DualLayerCloak() {
     </div>
   );
 }
-
-    

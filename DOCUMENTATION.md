@@ -35,6 +35,7 @@ FileCloak offers five distinct tools, each designed for a specific data-hiding s
 - **How it Works**: This advanced tool embeds two separate messages into one image:
     1.  **Decoy Message (Layer 1)**: A plain-text message embedded using a simple LSB technique. This message is easy to find and is intended to be discovered by an adversary.
     2.  **Secret Message (Layer 2)**: A password-protected, encrypted message embedded using a more complex LSB technique. This is the true secret.
+- **AI Assistance**: Users can optionally use an AI flow to generate a plausible decoy message from a simple prompt (e.g., "a casual meeting reminder"), making the decoy more convincing.
 - **Best For**: High-stakes scenarios where you might be forced to reveal a hidden message. You can reveal the decoy message while keeping the real secret safe.
 
 ### 2.3 AI Text Cloak
@@ -85,6 +86,7 @@ FileCloak offers five distinct tools, each designed for a specific data-hiding s
 - **Framework**: **Google Genkit**. Genkit is used to define and orchestrate all interactions with the AI models.
 - **AI Model**: **Google Gemini**. The Gemini family of models powers all generative features:
     - **Ideal Length Suggestion (`image-cloak`)**: Gemini analyzes an image's complexity to recommend a safe message size.
+    - **Decoy Message Generation (`dual-layer-cloak`)**: Gemini generates plausible decoy messages from a user prompt.
     - **Cover Text Generation (`text-cloak`)**: Gemini generates plausible cover stories for hiding text.
     - **AI Image & Audio Generation**: The Image Cloak and File Cloak tools allow users to generate source media directly from a text prompt using Gemini.
 
@@ -118,4 +120,4 @@ FileCloak is a **zero-knowledge** application.
 
 - **Use Strong Passwords**: When a password option is available, always use a strong, unique password to protect your secret message.
 - **Transfer Files Securely**: For Image Cloak, the output PNG file must be transferred without modification. Use direct file transfer methods like USB drives, secure email attachments, or dedicated file-sharing services. **Do not use messaging apps or social media**, as their compression will destroy the hidden data.
-- **Understand File Cloak Limitations**: Be aware that appending data to media files (videos, audio) may make them unplayable on some devices. Test accordingly.
+- **Understand File Cloak Limitations**: Be aware that appending data to media files (videos, audio) may make them unreadable on some devices. Test accordingly.
