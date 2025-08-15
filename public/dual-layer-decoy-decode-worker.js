@@ -1,59 +1,91 @@
+// dual-layer-decoy-decode-worker.js
 
-/**
- * @fileoverview Decodes a simple, unencrypted message from the LSBs of an image.
- * This worker specifically looks for the [DECOY_MSG] marker.
- */
+const DECOY_MARKER = '[DECOY_MSG]';
 
-// Helper function to convert a binary string to a text string
-function binaryToText(binary) {
+// Corrected: No spaces, correct chunking
+const binaryToText = (binary) => {
     let text = '';
     for (let i = 0; i < binary.length; i += 8) {
         const byte = binary.substr(i, 8);
-        text += String.fromCharCode(parseInt(byte, 2));
+        if (byte.length === 8) {
+            text += String.fromCharCode(parseInt(byte, 2));
+        }
     }
     return text;
-}
+};
 
-self.onmessage = function (e) {
-    const { imageData } = e.data;
-    const { data } = imageData; // data is a Uint8ClampedArray
-
-    const DECOY_MARKER = '[DECOY_MSG]';
-    const DECOY_MARKER_BINARY = DECOY_MARKER.split('').map(char => char.charCodeAt(0).toString(2).padStart(8, '0')).join('');
-    const END_MARKER = '[END]';
-    const END_MARKER_BINARY = END_MARKER.split('').map(char => char.charCodeAt(0).toString(2).padStart(8, '0')).join('');
-
+const decodeMessageFromImageData = (imageData) => {
+    const data = imageData.data;
     let binaryMessage = '';
-    let bitIndex = 0;
     let foundMarker = false;
+    let markerBinary = '';
 
-    for (let i = 0; i < data.length; i += 4) { // Iterate through pixels (RGBA)
-        for (let j = 0; j < 3; j++) { // Iterate through R, G, B components
-            if (bitIndex >= DECOY_MARKER_BINARY.length && !foundMarker) {
-                 // Check if we've found the marker
-                if (binaryMessage.endsWith(DECOY_MARKER_BINARY)) {
-                    foundMarker = true;
-                    binaryMessage = ''; // Clear the buffer to start fresh for the message
-                    continue; // Skip to next bit
+    // Convert marker to binary string
+    for (let i = 0; i < DECOY_MARKER.length; i++) {
+        markerBinary += DECOY_MARKER[i].charCodeAt(0).toString(2).padStart(8, '0');
+    }
+
+    let markerIndex = 0;
+    let lengthBinary = '';
+    let messageLength = 0;
+
+    for (let i = 0; i < data.length; i += 4) {
+        // Extract LSB from R, G, B channels
+        const r = data[i].toString(2).slice(-1);
+        const g = data[i + 1].toString(2).slice(-1);
+        const b = data[i + 2].toString(2).slice(-1);
+
+        if (!foundMarker) {
+            // Trying to find the marker
+            if (r === markerBinary[markerIndex]) markerIndex++; else markerIndex = 0;
+            if (g === markerBinary[markerIndex]) markerIndex++; else markerIndex = 0;
+            if (b === markerBinary[markerIndex]) markerIndex++; else markerIndex = 0;
+            
+            if (markerIndex === markerBinary.length) {
+                foundMarker = true;
+            }
+        } else if (lengthBinary.length < 32) {
+            // Reading message length (32 bits)
+            lengthBinary += r + g + b;
+        } else {
+            if (messageLength === 0) {
+                 // We have the full length, parse it
+                messageLength = parseInt(lengthBinary.substring(0, 32), 2);
+                if (isNaN(messageLength) || messageLength <= 0) {
+                    throw new Error('Invalid message length detected.');
                 }
             }
-
-            const bit = data[i + j] & 1; // Extract the LSB
-            binaryMessage += bit;
-            bitIndex++;
-
-             if (foundMarker) {
-                // Check for end marker
-                if (binaryMessage.endsWith(END_MARKER_BINARY)) {
-                    // We found the end, post the message and terminate
-                    const finalMessage = binaryToText(binaryMessage.slice(0, -END_MARKER_BINARY.length));
-                    self.postMessage({ message: finalMessage });
-                    return; // Done
-                }
+            
+            if (binaryMessage.length < messageLength) {
+                binaryMessage += r + g + b;
+            } else {
+                // We have the full message, break out
+                break;
             }
         }
     }
 
-    // If we get here, the message or marker was not found
-    self.postMessage({ error: 'No decoy message found in the image.' });
+    if (!foundMarker) {
+        throw new Error('Decoy message marker not found.');
+    }
+    
+    if (binaryMessage.length < messageLength) {
+        throw new Error('Incomplete decoy message found.');
+    }
+
+    // Trim binary message to the exact length
+    binaryMessage = binaryMessage.substring(0, messageLength);
+
+    return binaryToText(binaryMessage);
+};
+
+
+self.onmessage = (event) => {
+    try {
+        const { imageData } = event.data;
+        const message = decodeMessageFromImageData(imageData);
+        self.postMessage({ message });
+    } catch (error) {
+        self.postMessage({ error: error.message });
+    }
 };
