@@ -6,15 +6,16 @@ import FileCloak from "@/components/file-cloak";
 import ImageCloak from "@/components/image-cloak";
 import MultimodalCloak from "@/components/multimodal-cloak";
 import TextCloak from "@/components/text-cloak";
+import SteganographicBundler from "@/components/steganographic-bundler";
 import { useUIState } from "@/components/ui-state-provider";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
-import { ArrowLeft, Film, Image as ImageIcon, Music, ShieldQuestion, PenTool, Puzzle, Layers } from "lucide-react";
+import { ArrowLeft, Film, Image as ImageIcon, Music, ShieldQuestion, PenTool, Puzzle, Layers, Package } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 
 
-type Tool = "image" | "video" | "audio" | "document" | "text" | "multimodal" | "dual-layer";
+type Tool = "image" | "video" | "audio" | "document" | "text" | "multimodal" | "dual-layer" | "bundler";
 
 type ToolInfo = {
     title: string;
@@ -37,6 +38,11 @@ const toolMap: Record<Tool, ToolInfo> = {
       title: "AI Text Cloak", 
       component: <TextCloak />,
       summary: "Hides your message invisibly in AI-generated text using characters you can't see."
+    },
+    bundler: {
+        title: "Steganographic Bundler",
+        component: <SteganographicBundler />,
+        summary: "Hides a secret file (e.g., a PDF) inside a cover image."
     },
     video: { 
       title: "Video Cloak", 
@@ -116,33 +122,40 @@ export default function AppPage() {
           onClick={() => handleToolSelect("text")}
           delay="300"
         />
+        <ToolCard
+          title="Steganographic Bundler"
+          description="Hide a secret file (e.g., a PDF) inside an image."
+          icon={<Package className="w-12 h-12 mb-4 text-primary" />}
+          onClick={() => handleToolSelect("bundler")}
+          delay="400"
+        />
          <ToolCard
           title="Video Cloak"
           description="Append a secret message directly to a video file."
           icon={<Film className="w-12 h-12 mb-4 text-primary" />}
           onClick={() => handleToolSelect("video")}
-          delay="400"
+          delay="500"
         />
         <ToolCard
           title="Audio Cloak"
           description="Append a secret message directly to an audio file."
           icon={<Music className="w-12 h-12 mb-4 text-primary" />}
           onClick={() => handleToolSelect("audio")}
-          delay="500"
+          delay="600"
         />
         <ToolCard
           title="Document Cloak"
           description="Append a secret message directly to a PDF or other document."
           icon={<ShieldQuestion className="w-12 h-12 mb-4 text-primary" />}
           onClick={() => handleToolSelect("document")}
-          delay="600"
+          delay="700"
         />
          <ToolCard
           title="Multimodal Cloak"
           description="Split a message across an image, video, and audio file for max security."
           icon={<Puzzle className="w-12 h-12 mb-4 text-primary" />}
           onClick={() => handleToolSelect("multimodal")}
-          delay="700"
+          delay="800"
         />
       </div>
     </div>

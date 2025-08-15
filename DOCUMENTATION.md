@@ -1,3 +1,4 @@
+
 # FileCloak: The Complete Guide
 
 ## Chapter 1: Introduction to FileCloak
@@ -48,14 +49,20 @@ FileCloak offers five distinct tools, each designed for a specific data-hiding s
     4.  The final text can be copied and pasted anywhere (emails, documents, websites) and will look completely normal, but it secretly carries your hidden data.
 - **Best For**: Hiding secrets in plain sight within text-based communication channels.
 
-### 2.4 File Cloak (Video, Audio, & Documents)
+### 2.4 Steganographic Bundler
+
+- **Purpose**: To hide an entire file (e.g., a PDF, document, or another image) inside a cover image.
+- **How it Works**: This tool embeds the binary data of a secret file into the pixels of a cover image. It creates a special header inside the image data that stores the original filename and file type. When decoding, it reads this header to reconstruct and download the original secret file. The output is a single PNG image that looks normal but contains the hidden file.
+- **Best For**: Covertly transporting files of any type, where the existence of the file itself needs to be concealed.
+
+### 2.5 File Cloak (Video, Audio, & Documents)
 
 - **Purpose**: To attach an encrypted secret message to the end of any file.
 - **How it Works**: This tool takes your secret message, encrypts it with an optional password, and simply appends the resulting data to the end of a source file (like an MP4 video, MP3 audio file, or PDF document).
 - **Best For**: Bundling a file and a secret message together into a single entity.
 - **Limitation**: Appending data may corrupt some files or make them unreadable by strict media players or applications. Use with caution.
 
-### 2.5 Multimodal Cloak
+### 2.6 Multimodal Cloak
 
 - **Purpose**: To achieve maximum security by splitting a single secret message across three different files.
 - **How it Works**:
