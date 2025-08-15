@@ -173,11 +173,11 @@ export default function DualLayerCloak() {
 
   // --- ENCODING ---
   const handleEncode = useCallback(async () => {
-     if (!imageFile || !decoyMessage || !secretMessage) {
+     if (!imageFile || !decoyMessage || !secretMessage || !secretPassword) {
       toast({
         variant: 'destructive',
         title: 'Missing Information',
-        description: 'An image and both messages are required to encode.',
+        description: 'An image, both messages, and a secret password are required to encode.',
       });
       return;
     }
@@ -192,7 +192,7 @@ export default function DualLayerCloak() {
     } catch (err: any) {
         toast({ variant: 'destructive', title: "Encoding Error", description: err.message || "An unexpected error occurred" });
     }
-  }, [imageFile, decoyMessage, secretMessage, postDecoyEncode, toast]);
+  }, [imageFile, decoyMessage, secretMessage, secretPassword, postDecoyEncode, toast]);
 
   // Effect to chain encoding workers
   useEffect(() => {
@@ -470,13 +470,13 @@ export default function DualLayerCloak() {
                             />
                         </div>
                         <div className="space-y-2">
-                            <Label htmlFor="secretPassword">Secret Password (Optional)</Label>
+                            <Label htmlFor="secretPassword">Secret Password (Required)</Label>
                              <div className="relative">
                                 <Key className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
                                 <Input
                                 id="secretPassword"
                                 type={showSecretPassword ? "text" : "password"}
-                                placeholder="A password makes your secret much safer"
+                                placeholder="A strong password is required for the secret"
                                 className="pl-10 pr-10"
                                 value={secretPassword}
                                 onChange={(e) => setSecretPassword(e.target.value)}
@@ -497,7 +497,7 @@ export default function DualLayerCloak() {
                     <CardFooter>
                          <Button
                             onClick={handleEncode}
-                            disabled={!imageFile || !decoyMessage || !secretMessage || isProcessing}
+                            disabled={!imageFile || !decoyMessage || !secretMessage || !secretPassword || isProcessing}
                             className="w-full"
                             >
                             {isEncoding ? (
