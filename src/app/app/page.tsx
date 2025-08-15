@@ -10,13 +10,14 @@ import SteganographicBundler from "@/components/steganographic-bundler";
 import { useUIState } from "@/components/ui-state-provider";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
-import { ArrowLeft, Film, Image as ImageIcon, Music, ShieldQuestion, PenTool, Puzzle, Layers, Package, QrCode } from "lucide-react";
+import { ArrowLeft, Film, Image as ImageIcon, Music, ShieldQuestion, PenTool, Puzzle, Layers, Package, QrCode, Link as LinkIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import QRCloak from "@/components/qr-cloak";
+import URLCloak from "@/components/url-cloak";
 
 
-type Tool = "image" | "video" | "audio" | "document" | "text" | "multimodal" | "dual-layer" | "bundler" | "qr-cloak";
+type Tool = "image" | "video" | "audio" | "document" | "text" | "multimodal" | "dual-layer" | "bundler" | "qr-cloak" | "url-cloak";
 
 type ToolInfo = {
     title: string;
@@ -34,6 +35,11 @@ const toolMap: Record<Tool, ToolInfo> = {
         title: "QR Cloak",
         component: <QRCloak />,
         summary: "Hides a secret message inside a QR code that shows a decoy message when scanned."
+    },
+    "url-cloak": {
+        title: "URL Cloak",
+        component: <URLCloak />,
+        summary: "Hides a secret message inside a decoy URL using invisible characters."
     },
     "dual-layer": {
       title: "Dual-Layer Cloak",
@@ -120,6 +126,13 @@ export default function AppPage() {
           icon={<QrCode className="w-12 h-12 mb-4 text-primary" />}
           onClick={() => handleToolSelect("qr-cloak")}
           delay="150"
+        />
+         <ToolCard
+          title="URL Cloak"
+          description="Hide a secret message inside a decoy URL."
+          icon={<LinkIcon className="w-12 h-12 mb-4 text-primary" />}
+          onClick={() => handleToolSelect("url-cloak")}
+          delay="175"
         />
         <ToolCard
           title="Dual-Layer Cloak"

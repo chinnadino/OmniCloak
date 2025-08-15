@@ -1,67 +1,62 @@
+// public/zerowidth-encode-worker.js
 
-/**
- * Zero-Width Character Steganography - Encoder Worker
- *
- * This worker takes a cover text and a secret message, and embeds the secret
- * into the cover text using zero-width characters.
- */
+// --- Zero-Width Character Steganography ---
+const ZERO_WIDTH_JOINER = '\u200D'; // Represents '1'
+const ZERO_WIDTH_NON_JOINER = '\u200C'; // Represents '0'
+const ZERO_WIDTH_SPACE = '\u200B'; // Represents a space between binary representations of characters
 
-// Define the zero-width characters used for encoding
-const ZERO_WIDTH_JOINER = '\u200D'; // Represents a 1
-const ZERO_WIDTH_NON_JOINER = '\u200C'; // Represents a 0
-
-/**
- * Converts a string to its binary representation.
- * @param {string} str The input string.
- * @returns {string} The binary representation of the string.
- */
-function stringToBinary(str) {
-  return str
+// Text to binary
+function textToBinary(text) {
+  return text
     .split('')
     .map((char) => {
       const binary = char.charCodeAt(0).toString(2);
-      // Pad with leading zeros to make each char 8 bits
-      return '0'.repeat(8 - binary.length) + binary;
+      // Pad with 0s to ensure 8 bits
+      return '00000000'.slice(binary.length) + binary;
+    })
+    .join(' ');
+}
+
+// Binary to zero-width
+function binaryToZeroWidth(binary) {
+  return binary
+    .split('')
+    .map((binaryNum) => {
+      const num = parseInt(binaryNum, 10);
+      if (num === 1) {
+        return ZERO_WIDTH_JOINER;
+      }
+      if (num === 0) {
+        return ZERO_WIDTH_NON_JOINER;
+      }
+      return ZERO_WIDTH_SPACE; // Space character
     })
     .join('');
 }
 
-/**
- * Embeds the secret message into the cover text.
- * @param {string} text The cover text.
- * @param {string} secret The secret message.
- * @returns {string} The cover text with the secret message embedded.
- */
-function embed(text, secret) {
-  const binarySecret = stringToBinary(secret);
-  let result = '';
-  const secretLength = binarySecret.length;
-  const textLength = text.length;
-  
-  if (secretLength > textLength) {
-    throw new Error('Secret message is too long for the cover text.');
-  }
 
-  // Embed the secret characters into the cover text
-  for (let i = 0; i < textLength; i++) {
-    result += text[i];
-    if (i < secretLength) {
-      result += binarySecret[i] === '1' ? ZERO_WIDTH_JOINER : ZERO_WIDTH_NON_JOINER;
+self.onmessage = (event) => {
+    try {
+        const { text, secret } = event.data;
+        if (!text || !secret) {
+            throw new Error("A base text and a secret message are required.");
+        }
+
+        // The maximum number of characters we can hide is roughly (text.length / 8)
+        // We divide by 9 to be safe (8 bits + 1 space per character)
+        if (secret.length > Math.floor(text.length / 9)) {
+            throw new Error("The secret message is too long for the cover text. Please use a shorter secret or a longer text.");
+        }
+
+        const binarySecret = textToBinary(secret);
+        const zeroWidthSecret = binaryToZeroWidth(binarySecret);
+
+        // Embed the secret at the end of the text
+        const result = text + zeroWidthSecret;
+
+        self.postMessage({ result });
+
+    } catch (e) {
+        self.postMessage({ error: e.message });
     }
-  }
-
-  return result;
-}
-
-self.onmessage = function (e) {
-  try {
-    const { text, secret } = e.data;
-    if (!text || !secret) {
-      throw new Error('Missing "text" or "secret" in input data.');
-    }
-    const result = embed(text, secret);
-    self.postMessage({ result });
-  } catch (error) {
-    self.postMessage({ error: error.message });
-  }
 };
