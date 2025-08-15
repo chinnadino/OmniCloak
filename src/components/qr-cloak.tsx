@@ -1,0 +1,439 @@
+
+"use client";
+
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { useToast } from "@/hooks/use-toast";
+import { useWorker } from "@/hooks/use-worker";
+import { cn } from "@/lib/utils";
+import {
+  Download,
+  Loader2,
+  Lock,
+  QrCode,
+  ScanLine,
+  Upload,
+  Unlock,
+} from "lucide-react";
+import Image from "next/image";
+import QRCode from "qrcode";
+import {
+  useRef,
+  useState,
+  type ChangeEvent,
+  type DragEvent,
+  useEffect,
+  useCallback,
+} from "react";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "./ui/tabs";
+import { Alert, AlertDescription, AlertTitle } from "./ui/alert";
+
+
+export default function QRCloak() {
+  const { toast } = useToast();
+  const [activeTab, setActiveTab] = useState("encode");
+
+  // --- Encode State ---
+  const [decoyMessage, setDecoyMessage] = useState("");
+  const [secretMessage, setSecretMessage] = useState("");
+  const [qrCodeDataUrl, setQrCodeDataUrl] = useState<string | null>(null);
+
+  const {
+    postMessage: postEncode,
+    result: encodeResult,
+    error: encodeError,
+    loading: isEncoding,
+    reset: resetEncode,
+  } = useWorker("/qr-encode-worker.js");
+
+  // --- Decode State ---
+  const [decodeImageFile, setDecodeImageFile] = useState<File | null>(null);
+  const [decodeImagePreview, setDecodeImagePreview] = useState<string | null>(null);
+  const [decodedMessage, setDecodedMessage] = useState<string | null>(null);
+  
+  const {
+    postMessage: postDecode,
+    result: decodeResult,
+    error: decodeError,
+    loading: isDecoding,
+    reset: resetDecode,
+  } = useWorker("/qr-decode-worker.js");
+
+
+  const isProcessing = isEncoding || isDecoding;
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const resetAll = () => {
+    // Encode
+    setDecoyMessage("");
+    setSecretMessage("");
+    setQrCodeDataUrl(null);
+    resetEncode();
+    // Decode
+    setDecodeImageFile(null);
+    setDecodeImagePreview(null);
+    setDecodedMessage(null);
+    if(fileInputRef.current) fileInputRef.current.value = "";
+    resetDecode();
+  };
+
+  const handleDownload = useCallback((blob: Blob, filename: string) => {
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  }, []);
+  
+  const getImageData = (dataUrl: string): Promise<ImageData> => {
+    return new Promise((resolve, reject) => {
+        const img = document.createElement('img');
+        img.onload = () => {
+            const canvas = document.createElement('canvas');
+            const size = Math.max(img.width, img.height);
+            canvas.width = size;
+            canvas.height = size;
+            const ctx = canvas.getContext('2d');
+            if (!ctx) return reject(new Error("Could not get canvas context"));
+            // Fill background with white since QR codes can have transparency
+            ctx.fillStyle = 'white';
+            ctx.fillRect(0, 0, size, size);
+            ctx.drawImage(img, 0, 0);
+            resolve(ctx.getImageData(0, 0, size, size));
+        };
+        img.onerror = () => reject(new Error("Could not load image"));
+        img.src = dataUrl;
+    });
+  }
+
+
+  // --- ENCODING ---
+  const handleGenerateAndEncode = useCallback(async () => {
+    if (!decoyMessage || !secretMessage) {
+      toast({
+        variant: "destructive",
+        title: "Missing Information",
+        description: "A decoy and secret message are required.",
+      });
+      return;
+    }
+    
+    try {
+        // Generate QR code from decoy message
+        const qrUrl = await QRCode.toDataURL(decoyMessage, {
+            errorCorrectionLevel: 'H', // High error correction to ensure robustness
+            width: 512,
+            margin: 2
+        });
+        setQrCodeDataUrl(qrUrl);
+        
+        // Get image data and encode
+        const imageData = await getImageData(qrUrl);
+        postEncode({imageData, message: secretMessage}, [imageData.data.buffer]);
+
+    } catch (err: any) {
+        toast({ variant: 'destructive', title: "QR Generation Error", description: err.message || "An unexpected error occurred" });
+    }
+
+  }, [decoyMessage, secretMessage, postEncode, toast]);
+
+  useEffect(() => {
+    if (encodeResult?.encodedImageData) {
+        const { encodedImageData } = encodeResult;
+        
+        const canvas = document.createElement('canvas');
+        canvas.width = encodedImageData.width;
+        canvas.height = encodedImageData.height;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+            toast({ variant: 'destructive', title: 'Canvas Error', description: 'Failed to create canvas for final image.' });
+            return;
+        }
+        ctx.putImageData(encodedImageData, 0, 0);
+
+        // Update the preview to show the final (subtly modified) QR code
+        setQrCodeDataUrl(canvas.toDataURL('image/png'));
+        
+        toast({
+            title: "Encoding Successful!",
+            description: "Your QR code is ready to download.",
+        });
+        resetEncode();
+    }
+  }, [encodeResult, resetEncode, toast]);
+
+  useEffect(() => {
+    if (encodeError) {
+      toast({
+        variant: "destructive",
+        title: "Encoding Error",
+        description:
+          encodeError.message ||
+          "An unknown error occurred during encoding.",
+      });
+    }
+  }, [encodeError, toast]);
+  
+
+  // --- DECODING ---
+   const handleFileSelect = (file: File | null) => {
+    if (!file) return;
+
+    if (!file.type.startsWith("image/")) {
+      toast({
+        variant: "destructive",
+        title: "Invalid File Type",
+        description: "Please upload an image file (e.g., PNG).",
+      });
+      return;
+    }
+
+    setDecodedMessage(null);
+    setDecodeImageFile(file);
+
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      setDecodeImagePreview(e.target?.result as string);
+    };
+    reader.readAsDataURL(file);
+  };
+  
+  const handleDecode = useCallback(async () => {
+    if (!decodeImagePreview) {
+        toast({ variant: 'destructive', title: 'No Image', description: 'Please upload an image to decode.'})
+        return;
+    };
+    
+    try {
+        const imageData = await getImageData(decodeImagePreview);
+        postDecode({ imageData }, [imageData.data.buffer]);
+    } catch (err: any) {
+        toast({ variant: 'destructive', title: 'Decode Error', description: err.message || 'Could not process image.'})
+    }
+  }, [decodeImagePreview, postDecode, toast])
+  
+   useEffect(() => {
+    if (decodeResult) {
+      setDecodedMessage(decodeResult.message);
+      toast({
+        title: "Decoding Successful!",
+        description: "The secret message has been extracted.",
+      });
+    }
+  }, [decodeResult, toast]);
+  
+  useEffect(() => {
+    if (decodeError) {
+      toast({
+        variant: "destructive",
+        title: "Decoding Error",
+        description: decodeError.message
+      });
+    }
+  }, [decodeError, toast]);
+  
+  
+  return (
+    <div className="animate-fade-in">
+      <Tabs
+        value={activeTab}
+        onValueChange={setActiveTab}
+        className="w-full"
+      >
+        <TabsList className="grid w-full grid-cols-2">
+          <TabsTrigger value="encode" disabled={isProcessing}>
+            <Lock className="mr-2 h-4 w-4" /> Encode
+          </TabsTrigger>
+          <TabsTrigger value="decode" disabled={isProcessing}>
+            <Unlock className="mr-2 h-4 w-4" /> Decode
+          </TabsTrigger>
+        </TabsList>
+        <TabsContent value="encode">
+          <div className="grid grid-cols-1 lg:grid-cols-5 gap-8">
+            <div className="lg:col-span-2">
+                <Card>
+                   <CardHeader>
+                       <CardTitle>QR Code Preview</CardTitle>
+                       <CardDescription>The generated QR code will appear here.</CardDescription>
+                   </CardHeader>
+                   <CardContent>
+                       <div className="relative aspect-square border rounded-lg flex items-center justify-center bg-muted/20">
+                            {isEncoding && !qrCodeDataUrl && <Loader2 className="w-12 h-12 text-primary animate-spin" />}
+                           {qrCodeDataUrl ? (
+                                <Image
+                                    src={qrCodeDataUrl}
+                                    alt="Generated QR Code"
+                                    fill
+                                    className="object-contain rounded-lg p-2"
+                                />
+                           ) : !isEncoding && (
+                                <QrCode className="w-24 h-24 text-muted-foreground/50" />
+                           )}
+                       </div>
+                   </CardContent>
+                   <CardFooter>
+                       <Button 
+                        disabled={!qrCodeDataUrl || isProcessing}
+                        className="w-full"
+                        onClick={() => {
+                            const link = document.createElement('a');
+                            link.href = qrCodeDataUrl!;
+                            link.download = 'qr-cloak.png';
+                            link.click();
+                        }}
+                       >
+                           <Download className="mr-2 h-4 w-4" />
+                           Download QR Code
+                       </Button>
+                   </CardFooter>
+                </Card>
+            </div>
+            <div className="lg:col-span-3">
+              <Card>
+                <CardHeader>
+                  <CardTitle>QR Cloak Encoder</CardTitle>
+                  <CardDescription>
+                    Create a QR code that shows a decoy message when scanned, but secretly contains your real message.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="decoyMessage">Decoy Message (Public)</Label>
+                    <Textarea
+                      id="decoyMessage"
+                      placeholder="The message everyone will see when they scan the QR code..."
+                      value={decoyMessage}
+                      onChange={(e) => setDecoyMessage(e.target.value)}
+                      disabled={isProcessing}
+                      rows={3}
+                    />
+                  </div>
+                   <div className="space-y-2">
+                    <Label htmlFor="secretMessage">Secret Message (Hidden)</Label>
+                    <Textarea
+                      id="secretMessage"
+                      placeholder="The real message you want to hide inside the QR code..."
+                      value={secretMessage}
+                      onChange={(e) => setSecretMessage(e.target.value)}
+                      disabled={isProcessing}
+                      rows={4}
+                    />
+                  </div>
+                </CardContent>
+                <CardFooter className="flex-col gap-4">
+                  <Button
+                    onClick={handleGenerateAndEncode}
+                    disabled={isProcessing || !decoyMessage || !secretMessage}
+                    className="w-full"
+                  >
+                    {isEncoding ? (
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    ) : (
+                      <Lock className="mr-2 h-4 w-4" />
+                    )}
+                    Generate & Encode
+                  </Button>
+                   <Button variant="outline" className="w-full" onClick={resetAll} disabled={isProcessing}>
+                      Reset
+                    </Button>
+                </CardFooter>
+              </Card>
+            </div>
+          </div>
+        </TabsContent>
+        <TabsContent value="decode">
+          <Card>
+            <CardHeader>
+              <CardTitle>Extract from QR Code</CardTitle>
+              <CardDescription>
+                Upload an image created with the QR Cloak tool to extract the hidden message.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div
+                className={cn(
+                  "relative border-2 border-dashed rounded-lg p-6 text-center transition-colors duration-300 aspect-square flex items-center justify-center max-w-sm mx-auto",
+                  isProcessing && "cursor-not-allowed opacity-50"
+                )}
+              >
+                {decodeImagePreview ? (
+                  <Image
+                    src={decodeImagePreview}
+                    alt="QR Code to decode"
+                    fill
+                    className="rounded-lg object-contain animate-fade-in"
+                  />
+                ) : (
+                  <div className="flex flex-col items-center justify-center space-y-4">
+                    <Upload className="w-16 h-16 text-muted-foreground" />
+                    <p className="text-muted-foreground px-4">
+                      Drag & drop QR image here
+                    </p>
+                  </div>
+                )}
+                <Input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/png,image/jpeg"
+                  className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                  onChange={(e: ChangeEvent<HTMLInputElement>) =>
+                    handleFileSelect(e.target.files?.[0] ?? null)
+                  }
+                  disabled={isProcessing}
+                />
+              </div>
+
+               {decodedMessage && (
+                <div className="space-y-2 animate-fade-in">
+                  <Label>Extracted Secret Message</Label>
+                  <Textarea
+                    value={decodedMessage}
+                    readOnly
+                    rows={4}
+                    className="font-code bg-muted/50"
+                  />
+                </div>
+              )}
+              {!decodedMessage && !isDecoding && (
+                <Alert variant="default" className="bg-muted/50">
+                    <ScanLine className="h-4 w-4" />
+                    <AlertTitle>Ready to Decode</AlertTitle>
+                    <AlertDescription>
+                     Upload a QR Cloak image and the hidden message will appear here.
+                    </AlertDescription>
+                </Alert>
+              )}
+            </CardContent>
+            <CardFooter>
+              <Button
+                onClick={handleDecode}
+                disabled={!decodeImageFile || isProcessing}
+                className="w-full"
+              >
+                {isDecoding ? (
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                ) : (
+                  <Unlock className="mr-2 h-4 w-4" />
+                )}
+                Decode Image
+              </Button>
+            </CardFooter>
+          </Card>
+        </TabsContent>
+      </Tabs>
+    </div>
+  );
+}

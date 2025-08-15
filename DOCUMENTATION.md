@@ -30,7 +30,16 @@ FileCloak offers five distinct tools, each designed for a specific data-hiding s
 - **Best For**: Securely sending messages where the existence of a secret must be deniable.
 - **Limitation**: The encoded PNG file must be transferred exactly as-is. Sending it through messaging apps (like WhatsApp, iMessage, Signal) or social media will compress the image and **destroy the hidden message**.
 
-### 2.2 Dual-Layer Cloak
+### 2.2 QR Cloak
+
+- **Purpose**: To provide plausible deniability by hiding a secret message inside a QR code that displays a different, public-facing message when scanned.
+- **How it Works**:
+    1.  **Decoy Message**: You provide a public message (like a URL, a simple note, etc.). The tool generates a standard QR code from this message.
+    2.  **Secret Message**: Your real secret message is then embedded into the pixels of the generated QR code image using LSB steganography.
+- **Result**: The final image is a QR code that works perfectly with any standard scanner, revealing only the decoy message. Only a user with the FileCloak application can upload the image and extract the true, hidden message.
+- **Best For**: Scenarios where a QR code is a natural fit, but you want to embed a layer of hidden information that is not immediately obvious.
+
+### 2.3 Dual-Layer Cloak
 
 - **Purpose**: To provide plausible deniability by hiding two messages in a single image.
 - **How it Works**: This advanced tool embeds two separate messages into one image:
@@ -39,7 +48,7 @@ FileCloak offers five distinct tools, each designed for a specific data-hiding s
 - **AI Assistance**: Users can optionally use an AI flow to generate a plausible decoy message from a simple prompt (e.g., "a casual meeting reminder"), making the decoy more convincing.
 - **Best For**: High-stakes scenarios where you might be forced to reveal a hidden message. You can reveal the decoy message while keeping the real secret safe.
 
-### 2.3 AI Text Cloak
+### 2.4 AI Text Cloak
 
 - **Purpose**: To hide a secret message inside a block of seemingly normal, AI-generated text.
 - **How it Works**: This tool uses a clever technique involving zero-width characters.
@@ -49,20 +58,20 @@ FileCloak offers five distinct tools, each designed for a specific data-hiding s
     4.  The final text can be copied and pasted anywhere (emails, documents, websites) and will look completely normal, but it secretly carries your hidden data.
 - **Best For**: Hiding secrets in plain sight within text-based communication channels.
 
-### 2.4 Steganographic Bundler
+### 2.5 Steganographic Bundler
 
 - **Purpose**: To hide an entire file (e.g., a PDF, document, or another image) inside a cover image.
 - **How it Works**: This tool embeds the binary data of a secret file into the pixels of a cover image. It creates a special header inside the image data that stores the original filename and file type. When decoding, it reads this header to reconstruct and download the original secret file. The output is a single PNG image that looks normal but contains the hidden file.
 - **Best For**: Covertly transporting files of any type, where the existence of the file itself needs to be concealed.
 
-### 2.5 File Cloak (Video, Audio, & Documents)
+### 2.6 File Cloak (Video, Audio, & Documents)
 
 - **Purpose**: To attach an encrypted secret message to the end of any file.
 - **How it Works**: This tool takes your secret message, encrypts it with an optional password, and simply appends the resulting data to the end of a source file (like an MP4 video, MP3 audio file, or PDF document).
 - **Best For**: Bundling a file and a secret message together into a single entity.
 - **Limitation**: Appending data may corrupt some files or make them unreadable by strict media players or applications. Use with caution.
 
-### 2.6 Multimodal Cloak
+### 2.7 Multimodal Cloak
 
 - **Purpose**: To achieve maximum security by splitting a single secret message across three different files.
 - **How it Works**:

@@ -10,12 +10,13 @@ import SteganographicBundler from "@/components/steganographic-bundler";
 import { useUIState } from "@/components/ui-state-provider";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
-import { ArrowLeft, Film, Image as ImageIcon, Music, ShieldQuestion, PenTool, Puzzle, Layers, Package } from "lucide-react";
+import { ArrowLeft, Film, Image as ImageIcon, Music, ShieldQuestion, PenTool, Puzzle, Layers, Package, QrCode } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
+import QRCloak from "@/components/qr-cloak";
 
 
-type Tool = "image" | "video" | "audio" | "document" | "text" | "multimodal" | "dual-layer" | "bundler";
+type Tool = "image" | "video" | "audio" | "document" | "text" | "multimodal" | "dual-layer" | "bundler" | "qr-cloak";
 
 type ToolInfo = {
     title: string;
@@ -28,6 +29,11 @@ const toolMap: Record<Tool, ToolInfo> = {
       title: "Image Cloak", 
       component: <ImageCloak />,
       summary: "Hides your secret message in an image file. The output is a new PNG that looks the same but contains your data."
+    },
+    "qr-cloak": {
+        title: "QR Cloak",
+        component: <QRCloak />,
+        summary: "Hides a secret message inside a QR code that shows a decoy message when scanned."
     },
     "dual-layer": {
       title: "Dual-Layer Cloak",
@@ -107,6 +113,13 @@ export default function AppPage() {
           icon={<ImageIcon className="w-12 h-12 mb-4 text-primary" />}
           onClick={() => handleToolSelect("image")}
           delay="100"
+        />
+         <ToolCard
+          title="QR Cloak"
+          description="Hide a secret in a QR code that shows a decoy when scanned."
+          icon={<QrCode className="w-12 h-12 mb-4 text-primary" />}
+          onClick={() => handleToolSelect("qr-cloak")}
+          delay="150"
         />
         <ToolCard
           title="Dual-Layer Cloak"
