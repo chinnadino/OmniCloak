@@ -1,92 +1,84 @@
-// A dedicated worker for decoding the SECRET, ENCRYPTED message from an image.
+// public/dual-layer-decode-worker.js
 
-// Helper function to convert a binary string back to a text string
-const binaryToText = (binary) => {
-    if (!binary) return "";
-    return binary.split(' ').map(bin => String.fromCharCode(parseInt(bin, 2))).join('');
-};
+// This worker is responsible for decoding the SECRET, ENCRYPTED message.
 
-// Helper function to convert a text string to a binary string
-const textToBinary = (text) => {
-    return text.split('').map(char => {
+// Helper function to convert a string to its binary representation
+const textToBinary = (str) => {
+    return str.split('').map(char => {
         return char.charCodeAt(0).toString(2).padStart(8, '0');
     }).join('');
 };
 
-
-// Main decode function
-const decodeMessage = (imageData, password) => {
-    const data = imageData.data;
-    const passwordBinary = password ? textToBinary(password) : "";
-    const endOfMessageMarker = "0011110000111101"; // LSB of '[EOM]'
-
-    let binaryMessage = "";
-    let i = 0;
-
-    // If there's a password, find the start of the message using the password as a key
-    if (passwordBinary) {
-        let passwordIndex = 0;
-        while (i < data.length) {
-            const lsb = data[i] & 1;
-            if (lsb === parseInt(passwordBinary[passwordIndex], 2)) {
-                passwordIndex++;
-                if (passwordIndex === passwordBinary.length) {
-                    i++; // Move past the password bits
-                    break;
-                }
-            } else {
-                passwordIndex = 0;
-            }
-            i++;
-        }
-        if (passwordIndex !== passwordBinary.length) {
-            throw new Error("Encrypted message start not found. The password may be incorrect.");
+// Helper function to convert a binary string back to a text string
+const binaryToText = (binary) => {
+    const chars = [];
+    for (let i = 0; i < binary.length; i += 8) {
+        const byte = binary.substr(i, 8);
+        if (byte.length === 8) {
+            chars.push(String.fromCharCode(parseInt(byte, 2)));
         }
     }
-
-
-    while (i < data.length) {
-        // Extract the LSB from each color channel (R, G, B)
-        for (let j = 0; j < 3; j++) {
-            const pixelIndex = i + j;
-            if (pixelIndex < data.length) {
-                binaryMessage += data[pixelIndex] & 1;
-
-                // Check for the End of Message marker
-                if (binaryMessage.endsWith(endOfMessageMarker)) {
-                    // Remove the marker from the binary string
-                    binaryMessage = binaryMessage.slice(0, -endOfMessageMarker.length);
-                    
-                    // The actual message is stored in 8-bit chunks (bytes)
-                    let messageBytes = [];
-                    for (let k = 0; k < binaryMessage.length; k += 8) {
-                        messageBytes.push(binaryMessage.slice(k, k + 8));
-                    }
-                    
-                    // We only need the full bytes, discard any partial byte at the end
-                    if (messageBytes[messageBytes.length -1].length !== 8) {
-                        messageBytes.pop();
-                    }
-
-                    const finalMessage = messageBytes.map(byte => String.fromCharCode(parseInt(byte, 2))).join('');
-                    
-                    return finalMessage;
-                }
-            }
-        }
-        i += 4; // Move to the next pixel (RGBA)
-    }
-
-    throw new Error("No secret message found.");
+    return chars.join('');
 };
 
+const SECRET_MSG_MARKER = textToBinary('[SECRET_MSG]');
+const MARKER_END = textToBinary('[END]');
 
-self.onmessage = (event) => {
-    const { imageData, password } = event.data;
+onmessage = function(e) {
     try {
-        const message = decodeMessage(imageData, password);
-        self.postMessage({ message });
+        const { imageData, password } = e.data;
+        const { data, width, height } = imageData;
+        
+        let binaryStr = '';
+        // The secret message is hidden in the *second* least significant bit (LSB)
+        // of the blue channel.
+        for (let i = 2; i < data.length; i += 4) { // Start at blue channel, skip alpha
+             binaryStr += (data[i] & 2) >> 1; // Extract the second bit
+        }
+
+        const marker = password ? textToBinary(password) : SECRET_MSG_MARKER;
+
+        const msgStartIndex = binaryStr.indexOf(marker);
+        if (msgStartIndex === -1) {
+            postMessage({ error: 'Secret message marker not found.' });
+            return;
+        }
+
+        const dataStartIndex = msgStartIndex + marker.length;
+
+        const lengthBinary = binaryStr.substring(dataStartIndex, dataStartIndex + 32);
+        const messageLength = parseInt(lengthBinary, 2);
+
+        const messageStartIndex = dataStartIndex + 32;
+        const messageEndIndex = messageStartIndex + messageLength * 8;
+        const messageBinary = binaryStr.substring(messageStartIndex, messageEndIndex);
+
+        let message = binaryToText(messageBinary);
+        
+        // The presence of a password implies the message was encrypted.
+        // For this worker, we assume if a password is given, we must decrypt.
+        // The UI should prevent calling this without a password if one is expected.
+        if (password) {
+            // Import CryptoJS - it's not available by default in workers
+            importScripts('https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.1.1/crypto-js.min.js');
+            try {
+                const bytes = CryptoJS.AES.decrypt(message, password);
+                const decryptedMessage = bytes.toString(CryptoJS.enc.Utf8);
+                if (!decryptedMessage) {
+                   postMessage({ error: 'Incorrect password' });
+                   return;
+                }
+                message = decryptedMessage;
+            } catch (err) {
+                 postMessage({ error: 'Decryption failed. The password may be incorrect.' });
+                 return;
+            }
+        }
+
+
+        postMessage({ message });
+
     } catch (error) {
-        self.postMessage({ error: error.message });
+        postMessage({ error: error.message || 'An unknown error occurred during secret decoding.' });
     }
 };
