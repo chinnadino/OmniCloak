@@ -110,6 +110,9 @@ FileCloak is a **zero-knowledge** application.
 
 - **Firebase Authentication**: User signup and login are managed by Firebase.
 - **Security Auditing**: For security purposes only, user authentication events (successful logins, failed logins, signups) are logged to a secure, immutable collection in Firebase Firestore. This audit trail does **not** contain any information about your cloaking activities.
+  - **Database**: **Firebase Firestore**
+  - **Collections Used**: `login_success_events`, `login_failure_events`, `signup_events`.
+  - **Security**: Access to these collections is restricted by Firestore Security Rules to prevent tampering or unauthorized access.
 
 ### 4.3 Best Practices for Users
 
