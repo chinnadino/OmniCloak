@@ -26,12 +26,12 @@ const toolMap: Record<Tool, ToolInfo> = {
     image: { 
       title: "Image Cloak", 
       component: <ImageCloak />,
-      summary: "Hides a secret message directly inside an image's pixel data. The output is a new PNG file."
+      summary: "Hides your secret message in an image file. The output is a new PNG that looks the same but contains your data."
     },
     text: { 
       title: "AI Text Cloak", 
       component: <TextCloak />,
-      summary: "Hides your message invisibly in AI-generated text using zero-width characters."
+      summary: "Hides your message invisibly in AI-generated text using characters you can't see."
     },
     video: { 
       title: "Video Cloak", 
