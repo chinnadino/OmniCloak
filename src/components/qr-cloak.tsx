@@ -396,18 +396,18 @@ export default function QRCloak() {
                 />
               </div>
 
-               {decodedMessage && (
+               {decodedMessage ? (
                 <div className="space-y-2 animate-fade-in">
-                  <Label>Extracted Secret Message</Label>
+                  <Label htmlFor="decodedMessageOutput">Extracted Secret Message</Label>
                   <Textarea
+                    id="decodedMessageOutput"
                     value={decodedMessage}
                     readOnly
                     rows={4}
                     className="font-code bg-muted/50"
                   />
                 </div>
-              )}
-              {!decodedMessage && !isDecoding && (
+              ) : !isDecoding && (
                 <Alert variant="default" className="bg-muted/50">
                     <ScanLine className="h-4 w-4" />
                     <AlertTitle>Ready to Decode</AlertTitle>
