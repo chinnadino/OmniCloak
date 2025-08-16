@@ -16,6 +16,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { textCloak } from "@/ai/flows/text-cloak";
 import {
+  AlertTriangle,
   Clipboard,
   ClipboardCheck,
   FileQuestion,
@@ -177,6 +178,13 @@ export default function TextCloak() {
 
   return (
     <div className="animate-fade-in">
+       <Alert variant="warning" className="mb-4">
+        <AlertTriangle className="h-4 w-4" />
+        <AlertTitle>Mobile Use Warning</AlertTitle>
+        <AlertDescription>
+          This tool may not work correctly on mobile. Use a desktop for best results.
+        </AlertDescription>
+      </Alert>
       <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
         <TabsList className="grid w-full grid-cols-2">
             <TabsTrigger value="encode" disabled={isLoading}>
