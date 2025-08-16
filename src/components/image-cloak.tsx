@@ -376,7 +376,8 @@ export default function ImageCloak() {
   useEffect(() => {
     if (decodeError) {
       let description: string;
-      switch (decodeError.message) {
+      const errorMessage = (decodeError as Error).message;
+      switch (errorMessage) {
         case 'Incorrect password':
           description = "Incorrect password. Please try again.";
           break;
