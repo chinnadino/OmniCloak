@@ -19,10 +19,6 @@ const nextConfig: NextConfig = {
       },
     ],
   },
-  serverActions: {
-    // This is to allow for longer-running actions like video generation.
-    bodySizeLimit: '10mb',
-  },
 };
 
 export default nextConfig;
