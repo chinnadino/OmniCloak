@@ -375,26 +375,30 @@ export default function ImageCloak() {
 
   useEffect(() => {
     if (decodeError) {
-      let description: string;
       const errorMessage = (decodeError as Error).message;
+      let title = "Decoding Error";
+      let description: string;
+
       switch (errorMessage) {
         case 'Incorrect password':
-          description = "Incorrect password. Please try again.";
+          description = "The password provided was incorrect. Please try again.";
           break;
         case 'password is required':
+          title = "Password Required";
           description = "This message is encrypted. Please provide a password to decode it.";
           break;
         case 'No message found':
+          title = "Message Not Found";
           description = "No hidden message could be found in this image.";
           break;
         default:
-          description = "An unexpected error occurred during decoding. Please try again.";
+          description = "An unexpected error occurred during decoding. The image may not contain a message or is corrupted.";
           break;
       }
       
       toast({
         variant: "destructive",
-        title: "Decoding Error",
+        title: title,
         description,
       });
       resetDecodeWorker();
