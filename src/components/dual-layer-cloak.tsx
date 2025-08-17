@@ -279,17 +279,23 @@ export default function DualLayerCloak() {
    useEffect(() => {
       const handleError = (level: 'decoy' | 'secret', error: Error | null) => {
         if (!error) return;
+        
         const errorMessage = error.message || "An unexpected error occurred";
+        let title = `Decoding ${level} failed`;
+        let description = errorMessage;
+
         if (errorMessage.includes('marker not found')) {
-           toast({ variant: 'destructive', title: `Message Not Found`, description: `No ${level} message could be found in this image.` });
-           return;
-        }
-        if (errorMessage.includes('Incorrect password')) {
-            toast({ variant: 'destructive', title: `Decoding failed`, description: 'The password provided was incorrect.' });
-            return;
+           title = `Message Not Found`;
+           description = `No ${level} message could be found in this image.`;
+        } else if (errorMessage.includes('Incorrect password')) {
+            title = 'Decoding Failed';
+            description = 'The password provided was incorrect.';
+        } else if (errorMessage.includes('password is required')) {
+            title = 'Password Required';
+            description = `A password is required to decode the ${level} message.`;
         }
 
-        toast({ variant: 'destructive', title: `Decoding ${level} failed`, description: errorMessage });
+        toast({ variant: 'destructive', title, description });
       }
       handleError('decoy', decoyDecodeError);
       handleError('secret', secretDecodeError);

@@ -91,6 +91,7 @@ export default function QRCloak() {
     setDecodeImagePreview(null);
     setDecodedMessage(null);
     if(fileInputRef.current) fileInputRef.current.value = "";
+    resetEncode();
     resetDecode();
   }, [resetEncode, resetDecode]);
 
@@ -184,12 +185,15 @@ export default function QRCloak() {
 
   useEffect(() => {
     if (encodeError) {
+      const errorMessage = (encodeError as Error)?.message || "";
+      let description = "An unexpected error occurred during encoding.";
+      if (errorMessage.includes("Message too long")) {
+        description = "Your message is too long for this image. Try a shorter message or a larger image.";
+      }
       toast({
         variant: "destructive",
         title: "Encoding Error",
-        description:
-          encodeError.message ||
-          "An unknown error occurred during encoding.",
+        description: description,
       });
     }
   }, [encodeError, toast]);

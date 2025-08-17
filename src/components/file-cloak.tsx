@@ -148,8 +148,11 @@ export default function FileCloak({ fileType }: FileCloakProps) {
 
   useEffect(() => {
     if (decodeError) {
+      let title = "Uncloaking Error";
       let description: string;
-      switch (decodeError.message) {
+      const errorMessage = (decodeError as Error).message;
+
+      switch (errorMessage) {
         case "password is required":
           description = "File is encrypted. Please enter a password.";
           break;
@@ -166,7 +169,7 @@ export default function FileCloak({ fileType }: FileCloakProps) {
       
       toast({
         variant: "destructive",
-        title: "Uncloaking Error",
+        title: title,
         description,
       });
     }
