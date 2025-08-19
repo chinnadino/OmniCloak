@@ -85,7 +85,7 @@ OmniCloak offers five distinct tools, each designed for a specific data-hiding s
 
 - **Purpose**: To attach an encrypted secret message to the end of any file.
 - **How it Works**: This tool takes your secret message, encrypts it with an optional password, and simply appends the resulting data to the end of a source file (like an MP4 video, MP3 audio file, or PDF document).
-- **AI Assistance**: For the Audio and Video cloak tools, users can generate the source media directly from a text prompt using AI.
+- **AI Assistance**: For the Audio cloak tool, users can generate the source media directly from a text prompt using AI.
 - **Best For**: Bundling a file and a secret message together into a single entity.
 - **Limitation**: Appending data may corrupt some files or make them unreadable by strict media players or applications. Use with caution.
 
@@ -122,7 +122,7 @@ OmniCloak offers five distinct tools, each designed for a specific data-hiding s
     - **Ideal Length Suggestion (`image-cloak`)**: Gemini analyzes an image's complexity to recommend a safe message size.
     - **Decoy Message Generation (`dual-layer-cloak`)**: Gemini generates plausible decoy messages from a user prompt.
     - **Cover Text Generation (`text-cloak`)**: Gemini generates plausible cover stories for hiding text.
-    - **AI Image, Audio & Video Generation**: The Image Cloak, Audio Cloak, and Video Cloak tools allow users to generate source media directly from a text prompt using Gemini and Veo models.
+    - **AI Image & Audio Generation**: The Image Cloak and Audio Cloak tools allow users to generate source media directly from a text prompt using Gemini models.
 
 ### 3.4 Project Structure
 
