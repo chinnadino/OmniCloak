@@ -22,7 +22,7 @@
   - **Ideal Length Suggestion**: For Image Cloak, an AI flow analyzes the uploaded image to suggest an ideal message length that balances capacity and discretion.
   - **Decoy Message Generation**: For the Dual-Layer Cloak, an AI model can generate a plausible decoy message from a simple prompt.
   - **Cover Text Generation**: For the AI Text Cloak, an AI model generates plausible cover stories in various styles.
-  - **Media Generation**: Users can generate source images and audio for the Image Cloak and File Cloak tools directly from a text prompt.
+  - **Media Generation**: Users can generate source images, audio, and video for the various cloaking tools directly from a text prompt.
 - **Privacy First**: We do not store the user's encoding and decoding activities. We do not log or record any information about the files or the content of the messages you work with. Your activity is your own.
 - **Responsive UI**: The interface is designed to be intuitive and responsive, with clear loading states and feedback for all operations.
 - **Performant Background Processing**: Computationally intensive tasks like encoding and decoding are performed in the background using Web Workers. This prevents the user interface from freezing, even when processing large files.

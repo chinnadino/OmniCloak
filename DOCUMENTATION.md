@@ -26,7 +26,7 @@ OmniCloak offers five distinct tools, each designed for a specific data-hiding s
 
 - **Purpose**: To hide a secret message within the pixels of an image.
 - **How it Works**: This tool uses a classic steganography technique called Least Significant Bit (LSB) encoding. It converts your secret message into binary and embeds it into the least significant bits of the color data (red, green, and blue channels) of each pixel in a source image. The resulting output is a new PNG image that appears visually identical to the original but secretly carries your message.
-- **AI Assistance**: An AI-powered flow analyzes the source image to suggest an ideal message length, balancing data capacity with the need to remain undetectable.
+- **AI Assistance**: An AI-powered flow analyzes the source image to suggest an ideal message length, balancing data capacity with the need to remain undetectable. Users can also generate a source image from a text prompt.
 - **Best For**: Securely sending messages where the existence of a secret must be deniable.
 - **Limitation**: The encoded PNG file must be transferred exactly as-is. Sending it through messaging apps (like WhatsApp, iMessage, Signal) or social media will compress the image and **destroy the hidden message**.
 
@@ -36,7 +36,7 @@ OmniCloak offers five distinct tools, each designed for a specific data-hiding s
 - **How it Works**:
     1.  **Decoy Message**: You provide a public message (like a URL, a simple note, etc.). The tool generates a standard QR code from this message.
     2.  **Secret Message**: Your real secret message is then embedded into the pixels of the generated QR code image using LSB steganography.
-- **Result**: The final image is a QR code that works perfectly with any standard scanner, revealing only the decoy message. Only a user with the OmniCloak application can upload the image and extract the true, hidden message.
+- **Result**: The final image is a QR code that works perfectly with any standard QR scanner, revealing only the decoy message. Only a user with the OmniCloak application can upload the image and extract the true, hidden message.
 - **Best For**: Scenarios where a QR code is a natural fit, but you want to embed a layer of hidden information that is not immediately obvious.
 
 ### 2.3 URL Cloak
@@ -85,6 +85,7 @@ OmniCloak offers five distinct tools, each designed for a specific data-hiding s
 
 - **Purpose**: To attach an encrypted secret message to the end of any file.
 - **How it Works**: This tool takes your secret message, encrypts it with an optional password, and simply appends the resulting data to the end of a source file (like an MP4 video, MP3 audio file, or PDF document).
+- **AI Assistance**: For the Audio and Video cloak tools, users can generate the source media directly from a text prompt using AI.
 - **Best For**: Bundling a file and a secret message together into a single entity.
 - **Limitation**: Appending data may corrupt some files or make them unreadable by strict media players or applications. Use with caution.
 
@@ -121,7 +122,7 @@ OmniCloak offers five distinct tools, each designed for a specific data-hiding s
     - **Ideal Length Suggestion (`image-cloak`)**: Gemini analyzes an image's complexity to recommend a safe message size.
     - **Decoy Message Generation (`dual-layer-cloak`)**: Gemini generates plausible decoy messages from a user prompt.
     - **Cover Text Generation (`text-cloak`)**: Gemini generates plausible cover stories for hiding text.
-    - **AI Image & Audio Generation**: The Image Cloak and File Cloak tools allow users to generate source media directly from a text prompt using Gemini.
+    - **AI Image, Audio & Video Generation**: The Image Cloak, Audio Cloak, and Video Cloak tools allow users to generate source media directly from a text prompt using Gemini and Veo models.
 
 ### 3.4 Project Structure
 
