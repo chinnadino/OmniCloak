@@ -32,9 +32,11 @@ export async function createSecret(
   const secretId = uuidv4();
   secretStore.set(secretId, input.secret);
 
-  // Set a timeout to automatically delete the secret after 1 hour
+  // Set a timeout to automatically delete the secret after 1 hour if not viewed
   setTimeout(() => {
-    secretStore.delete(secretId);
+    if (secretStore.has(secretId)) {
+        secretStore.delete(secretId);
+    }
   }, 3600 * 1000);
 
   return { secretId };

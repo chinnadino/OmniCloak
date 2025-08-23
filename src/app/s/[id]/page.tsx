@@ -25,13 +25,13 @@ export default function ViewSecretPage({ params }: { params: { id: string } }) {
   const fetchInitiated = useRef(false);
 
   useEffect(() => {
+    // This guard prevents the effect from running twice in development's Strict Mode
+    if (fetchInitiated.current) {
+      return;
+    }
+    fetchInitiated.current = true;
+    
     const fetchSecret = async () => {
-      // This guard prevents the effect from running twice in development's Strict Mode
-      if (fetchInitiated.current) {
-        return;
-      }
-      fetchInitiated.current = true;
-      
       try {
         const result = await revealSecret({ secretId: params.id });
         if (result.secret) {
@@ -41,6 +41,7 @@ export default function ViewSecretPage({ params }: { params: { id: string } }) {
           setError(true);
         }
       } catch (e) {
+        console.error(e);
         setError(true);
       } finally {
         setIsLoading(false);
