@@ -26,7 +26,7 @@ export default function ViewSecretPage({ params }: { params: { id: string } }) {
 
   useEffect(() => {
     const fetchSecret = async () => {
-      // Guard to prevent the effect from running twice in development
+      // This guard prevents the effect from running twice in development's Strict Mode
       if (fetchInitiated.current) {
         return;
       }
@@ -37,6 +37,7 @@ export default function ViewSecretPage({ params }: { params: { id: string } }) {
         if (result.secret) {
           setSecret(result.secret);
         } else {
+          // This handles the case where the secret is not found (already viewed or invalid)
           setError(true);
         }
       } catch (e) {
