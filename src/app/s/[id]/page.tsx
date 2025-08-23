@@ -16,15 +16,22 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Loader2, ServerCrash, Share2, Trash2 } from 'lucide-react';
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 export default function ViewSecretPage({ params }: { params: { id: string } }) {
   const [secret, setSecret] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(false);
+  const fetchInitiated = useRef(false);
 
   useEffect(() => {
     const fetchSecret = async () => {
+      // Guard to prevent the effect from running twice in development
+      if (fetchInitiated.current) {
+        return;
+      }
+      fetchInitiated.current = true;
+      
       try {
         const result = await revealSecret({ secretId: params.id });
         if (result.secret) {
