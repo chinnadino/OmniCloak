@@ -249,15 +249,31 @@ export default function DualLayerCloak() {
       const worker = new Worker(workerPath);
 
       worker.onmessage = (e) => {
-          const { message } = e.data;
-          if (level === 'decoy') {
+        const { message, error } = e.data;
+        if (error) {
+            let title = `Decoding ${level} failed`;
+            let description = error || "An unexpected error occurred";
+
+            if (error.includes('Incorrect password')) {
+                title = 'Decoding Failed';
+                description = 'The password provided was incorrect.';
+            }
+            
+            toast({ variant: 'destructive', title, description });
+
+        } else if (message) {
+            if (level === 'decoy') {
               setDecodedDecoyMessage(message);
-          } else {
+            } else {
               setDecodedSecretMessage(message);
-          }
-          toast({title: "Decoding Successful", description: `The ${level} message has been extracted.`});
-          worker.terminate();
-          setIsProcessing(false);
+            }
+            toast({title: "Decoding Successful", description: `The ${level} message has been extracted.`});
+        } else {
+            toast({ variant: 'destructive', title: 'Message Not Found', description: `No ${level} message could be found.` });
+        }
+        
+        worker.terminate();
+        setIsProcessing(false);
       }
       
       worker.onerror = (err) => {
@@ -267,12 +283,6 @@ export default function DualLayerCloak() {
         if (err.message.includes('marker not found')) {
            title = `Message Not Found`;
            description = `No ${level} message could be found in this image.`;
-        } else if (err.message.includes('Incorrect password')) {
-            title = 'Decoding Failed';
-            description = 'The password provided was incorrect.';
-        } else if (err.message.includes('password is required')) {
-            title = 'Password Required';
-            description = `A password is required to decode the ${level} message.`;
         }
         
         toast({ variant: 'destructive', title, description });
