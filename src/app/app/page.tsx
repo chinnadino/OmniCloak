@@ -10,15 +10,16 @@ import SteganographicBundler from "@/components/steganographic-bundler";
 import { useUIState } from "@/components/ui-state-provider";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
-import { ArrowLeft, Film, Image as ImageIcon, Music, ShieldQuestion, PenTool, Puzzle, Layers, Package, QrCode, Link as LinkIcon, Video } from "lucide-react";
+import { ArrowLeft, Film, Image as ImageIcon, Music, ShieldQuestion, PenTool, Puzzle, Layers, Package, QrCode, Link as LinkIcon, Video, Share2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import QRCloak from "@/components/qr-cloak";
 import URLCloak from "@/components/url-cloak";
 import VideoFileBundler from "@/components/video-file-bundler";
+import OneTimeLink from "@/components/one-time-link";
 
 
-type Tool = "image" | "video" | "audio" | "document" | "text" | "multimodal" | "dual-layer" | "bundler" | "qr-cloak" | "url-cloak" | "video-bundler";
+type Tool = "image" | "video" | "audio" | "document" | "text" | "multimodal" | "dual-layer" | "bundler" | "qr-cloak" | "url-cloak" | "video-bundler" | "one-time-link";
 
 type ToolInfo = {
     title: string;
@@ -61,6 +62,11 @@ const toolMap: Record<Tool, ToolInfo> = {
         title: "Video File Bundler",
         component: <VideoFileBundler />,
         summary: "Hides a secret file (e.g., a PDF) inside a cover video."
+    },
+     "one-time-link": {
+      title: "One-Time Link",
+      component: <OneTimeLink />,
+      summary: "Creates a secure, self-destructing link to share a secret message."
     },
     video: { 
       title: "Video Cloak", 
@@ -154,6 +160,13 @@ export default function AppPage() {
           onClick={() => handleToolSelect("text")}
           delay="300"
         />
+         <ToolCard
+          title="One-Time Link"
+          description="Create a secure, self-destructing link to share a secret."
+          icon={<Share2 className="w-12 h-12 mb-4 text-primary" />}
+          onClick={() => handleToolSelect("one-time-link")}
+          delay="350"
+        />
         <ToolCard
           title="Image File Bundler"
           description="Hide a secret file (e.g., a PDF) inside an image."
@@ -228,7 +241,7 @@ export default function AppPage() {
 }
 
 
-const ToolCard = ({ title, description, icon, onClick, delay }: { title: string, description: string, icon: React.ReactNode, onClick: () => void, delay: string }) => {
+const ToolCard = ({ title, description, icon, onClick, delay }: { title: string, description:string, icon: React.ReactNode, onClick: () => void, delay: string }) => {
     return (
         <Card
             className="flex animate-fade-in-up cursor-pointer flex-col transition-all duration-300 hover:-translate-y-2 hover:shadow-primary-light dark:hover:shadow-primary dark:hover:border-primary/50"
