@@ -124,13 +124,28 @@ export default function SteganographicBundler() {
 
       const worker = new Worker('/bundler-encode-worker.js');
       worker.onmessage = (e) => {
-          const { encodedBlob } = e.data;
-          if (encodedBlob) {
-              handleDownload(encodedBlob, `bundle-${coverImageFile.name}.png`);
-              toast({
-                title: "Encoding Successful!",
-                description: "Your bundled image is downloading.",
-              });
+          const { encodedImageData } = e.data;
+          if (encodedImageData) {
+              const canvas = document.createElement("canvas");
+              canvas.width = encodedImageData.width;
+              canvas.height = encodedImageData.height;
+              canvas.getContext("2d")!.putImageData(encodedImageData, 0, 0);
+              canvas.toBlob((blob) => {
+                  if (blob) {
+                    handleDownload(blob, `bundle-${coverImageFile.name}.png`);
+                    toast({
+                        title: "Encoding Successful!",
+                        description: "Your bundled image is downloading.",
+                    });
+                  } else {
+                     toast({
+                        variant: "destructive",
+                        title: "Encoding Error",
+                        description: "Failed to create image blob for download.",
+                    });
+                  }
+                   resetEncodeState();
+              }, 'image/png');
           } else {
              toast({
                 variant: "destructive",
@@ -139,7 +154,6 @@ export default function SteganographicBundler() {
               });
           }
           setIsEncoding(false);
-          resetEncodeState();
           worker.terminate();
       };
       worker.onerror = (err) => {
@@ -487,3 +501,5 @@ export default function SteganographicBundler() {
     </div>
   );
 }
+
+    

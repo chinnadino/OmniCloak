@@ -1,86 +1,70 @@
-// public/bundler-encode-worker.js
 
-const MARKER = '::STEGABUNDLE::';
+const MARKER = "@@OMNICLOAK_BUNDLE@@";
 
-const textEncoder = new TextEncoder();
-const markerBytes = textEncoder.encode(MARKER);
+const textToBinary = (str) => {
+    return str.split('').map(char => {
+        return char.charCodeAt(0).toString(2).padStart(8, '0');
+    }).join('');
+};
 
-self.onmessage = (event) => {
+const writeBit = (data, bitOffset, bit) => {
+    const pixelIndex = Math.floor(bitOffset / 3);
+    const bitIndex = bitOffset % 3;
+    
+    const dataIndex = pixelIndex * 4 + bitIndex;
+
+    if (dataIndex >= data.length) {
+        throw new Error("Message too long for image capacity.");
+    }
+    
+    // Clear the LSB and then set it
+    data[dataIndex] = (data[dataIndex] & 0xFE) | parseInt(bit, 2);
+};
+
+self.onmessage = (e) => {
+    const { imageData, secretFileBuffer, secretFileName, secretFileType } = e.data;
+    const { data } = imageData;
+
+    const secretFileBytes = new Uint8Array(secretFileBuffer);
+    
     try {
-        const { imageData, secretFileBuffer, secretFileName, secretFileType } = event.data;
+        const safeFileName = unescape(encodeURIComponent(secretFileName));
+        const markerBin = textToBinary(MARKER);
+        const fileNameBin = textToBinary(safeFileName);
+        const fileTypeBin = textToBinary(secretFileType);
+        const fileSizeBin = secretFileBytes.length.toString(2).padStart(32, '0'); // 32 bits for file size
+        const fileNameLengthBin = safeFileName.length.toString(2).padStart(16, '0'); // 16 bits for name length
+        const fileTypeLengthBin = secretFileType.length.toString(2).padStart(16, '0'); // 16 bits for type length
 
-        // 1. Create headers
-        const fileNameBytes = textEncoder.encode(secretFileName);
-        const fileTypeBytes = textEncoder.encode(secretFileType);
-
-        // Header format:
-        // 4 bytes for file name length
-        // 4 bytes for file type length
-        // 4 bytes for secret file size
-        // N bytes for file name
-        // M bytes for file type
-        const headerSize = 4 + 4 + 4 + fileNameBytes.length + fileTypeBytes.length;
-        const totalPayloadSize = markerBytes.length + headerSize + secretFileBuffer.byteLength;
-
-        const maxCapacity = Math.floor((imageData.width * imageData.height * 3) / 8);
-        if (totalPayloadSize > maxCapacity) {
-            throw new Error(`Secret file is too large for this image. Maximum size: ${((maxCapacity - headerSize) / 1024 / 1024).toFixed(2)} MB.`);
+        let secretFileBin = '';
+        for (let i = 0; i < secretFileBytes.length; i++) {
+            secretFileBin += secretFileBytes[i].toString(2).padStart(8, '0');
         }
 
-        // 2. Create the full payload buffer
-        const payload = new Uint8Array(totalPayloadSize);
-        let offset = 0;
+        const totalBinString = markerBin + fileNameLengthBin + fileNameBin + fileTypeLengthBin + fileTypeBin + fileSizeBin + secretFileBin;
 
-        payload.set(markerBytes, offset);
-        offset += markerBytes.length;
+        if (totalBinString.length > data.length * 3) {
+            throw new Error("Secret file is too large for the cover image.");
+        }
 
-        const dataView = new DataView(payload.buffer);
-        dataView.setUint32(offset, fileNameBytes.length, false);
-        offset += 4;
-        dataView.setUint32(offset, fileTypeBytes.length, false);
-        offset += 4;
-        dataView.setUint32(offset, secretFileBuffer.byteLength, false);
-        offset += 4;
+        let bitOffset = 0;
+        for (let i = 0; i < totalBinString.length; i++) {
+            writeBit(data, bitOffset, totalBinString[i]);
+            bitOffset++;
+        }
 
-        payload.set(fileNameBytes, offset);
-        offset += fileNameBytes.length;
+        // Write a terminator for safety, although length-prefixing makes it optional
+        // This is a simple 8-bit terminator (null character)
+        const terminator = "00000000";
+        for (let i = 0; i < terminator.length; i++) {
+            writeBit(data, bitOffset, terminator[i]);
+            bitOffset++;
+        }
 
-        payload.set(fileTypeBytes, offset);
-        offset += fileTypeBytes.length;
-
-        payload.set(new Uint8Array(secretFileBuffer), offset);
-
-        // 3. Embed the payload into the image data
-        embedPayload(imageData.data, payload);
-
-        self.postMessage({ encodedImageData: imageData }, [imageData.data.buffer]);
-    } catch (e) {
-        self.postMessage({ error: e.message });
+        postMessage({ encodedImageData: imageData }, [imageData.data.buffer]);
+    } catch (error) {
+        postMessage({ error: error.message });
     }
 };
 
-function embedPayload(pixelData, payload) {
-    let bitIndex = 0;
     
-    // Correctly iterate through payload bytes and then bits (MSB to LSB)
-    for (let i = 0; i < payload.length; i++) {
-        const byte = payload[i];
-        for (let j = 7; j >= 0; j--) {
-            if (bitIndex >= pixelData.length * 4) { // Should not happen with size check, but for safety
-                throw new Error("Payload too large for image data buffer.");
-            }
-            
-            const bit = (byte >> j) & 1;
-            
-            // Find the next available color channel (alpha is skipped)
-            let pixelComponent = bitIndex;
-            while ((pixelComponent + 1) % 4 === 0) {
-                 pixelComponent++;
-            }
-
-            // Modify the LSB of the color channel
-            pixelData[pixelComponent] = (pixelData[pixelComponent] & 0xFE) | bit;
-            bitIndex = pixelComponent + 1;
-        }
-    }
-}

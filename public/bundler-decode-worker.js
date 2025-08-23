@@ -1,100 +1,88 @@
-// public/bundler-decode-worker.js
 
-const MARKER = '::STEGABUNDLE::';
-const textEncoder = new TextEncoder();
-const textDecoder = new TextDecoder();
-const markerBytes = textEncoder.encode(MARKER);
+const MARKER = "@@OMNICLOAK_BUNDLE@@";
+
+const textToBinary = (str) => {
+    return str.split('').map(char => {
+        return char.charCodeAt(0).toString(2).padStart(8, '0');
+    }).join('');
+};
+
+const binaryToText = (bin) => {
+    return bin.match(/.{1,8}/g).map(byte => {
+        return String.fromCharCode(parseInt(byte, 2));
+    }).join('');
+};
+
+const readNBits = (data, bitOffset, n) => {
+    let bits = '';
+    for (let i = 0; i < n; i++) {
+        const pixelIndex = Math.floor((bitOffset + i) / 3);
+        const bitIndex = (bitOffset + i) % 3;
+
+        if (pixelIndex * 4 + bitIndex >= data.length) {
+            throw new Error("Unexpected end of image data while reading bits.");
+        }
+        
+        const channelValue = data[pixelIndex * 4 + bitIndex];
+        bits += (channelValue & 1).toString();
+    }
+    return bits;
+};
 
 
-self.onmessage = (event) => {
+self.onmessage = (e) => {
+    const { imageData } = e.data;
+    const { data } = imageData;
+
     try {
-        const { imageData } = event.data;
-        const data = imageData.data;
-        
-        let bitIndex = 0;
-        let currentByte = 0;
-        let bitsRead = 0;
-        let markerFound = false;
-        let extractedBytes = [];
-        let markerIdx = 0;
-        
-        // --- Find the Marker ---
-        for (let i = 0; i < data.length; i++) {
-            if ((i + 1) % 4 === 0) continue; // Skip alpha channel
+        let bitOffset = 0;
 
-            const bit = data[i] & 1;
-            currentByte = (currentByte << 1) | bit;
-            bitsRead++;
-
-            if (bitsRead === 8) {
-                if (currentByte === markerBytes[markerIdx]) {
-                    markerIdx++;
-                    if (markerIdx === markerBytes.length) {
-                        markerFound = true;
-                        bitIndex = i + 1;
-                        break;
-                    }
-                } else {
-                    markerIdx = 0; // Reset if sequence breaks
-                    // Important: Check if the current byte could be the start of a new marker sequence
-                    if (currentByte === markerBytes[0]) {
-                        markerIdx = 1;
-                    }
-                }
-                bitsRead = 0;
-                currentByte = 0;
-            }
+        // 1. Read and verify marker
+        const markerBin = readNBits(data, bitOffset, MARKER.length * 8);
+        bitOffset += MARKER.length * 8;
+        const decodedMarker = binaryToText(markerBin);
+        if (decodedMarker !== MARKER) {
+            throw new Error("This image does not contain a bundled file or is corrupted.");
         }
 
-        if (!markerFound) {
-            throw new Error("No hidden file found in this image.");
-        }
+        // 2. Read file name length
+        const fileNameLengthBin = readNBits(data, bitOffset, 16); // 16 bits for length
+        bitOffset += 16;
+        const fileNameLength = parseInt(fileNameLengthBin, 2);
 
-        // --- Extract Header and File Data ---
-        // Helper to extract a specific number of bytes
-        const extractBytes = (numBytes) => {
-            const bytes = new Uint8Array(numBytes);
-            let byteIndex = 0;
-            let currentByte = 0;
-            let bitsRead = 0;
+        // 3. Read file name
+        const fileNameBin = readNBits(data, bitOffset, fileNameLength * 8);
+        bitOffset += fileNameLength * 8;
+        const secretFileName = decodeURIComponent(escape(binaryToText(fileNameBin)));
 
-            while (byteIndex < numBytes && bitIndex < data.length) {
-                if ((bitIndex + 1) % 4 !== 0) { // Skip alpha
-                    const bit = data[bitIndex] & 1;
-                    currentByte = (currentByte << 1) | bit;
-                    bitsRead++;
-
-                    if (bitsRead === 8) {
-                        bytes[byteIndex] = currentByte;
-                        byteIndex++;
-                        bitsRead = 0;
-                        currentByte = 0;
-                    }
-                }
-                bitIndex++;
-            }
-            if (byteIndex < numBytes) throw new Error("Image ended prematurely while reading data.");
-            return bytes.buffer;
-        };
-
-        const nameLengthBuffer = extractBytes(4);
-        const typeLengthBuffer = extractBytes(4);
-        const fileSizeBuffer = extractBytes(4);
-
-        const dataView = new DataView(nameLengthBuffer);
-        const nameLength = dataView.getUint32(0, false);
-        const typeLength = new DataView(typeLengthBuffer).getUint32(0, false);
-        const secretFileSize = new DataView(fileSizeBuffer).getUint32(0, false);
+        // 4. Read file type length
+        const fileTypeLengthBin = readNBits(data, bitOffset, 16);
+        bitOffset += 16;
+        const fileTypeLength = parseInt(fileTypeLengthBin, 2);
         
-        const secretFileNameBytes = extractBytes(nameLength);
-        const secretFileTypeBytes = extractBytes(typeLength);
-        const secretFileBuffer = extractBytes(secretFileSize);
+        // 5. Read file type
+        const fileTypeBin = readNBits(data, bitOffset, fileTypeLength * 8);
+        bitOffset += fileTypeLength * 8;
+        const secretFileType = binaryToText(fileTypeBin);
 
-        const secretFileName = textDecoder.decode(secretFileNameBytes);
-        const secretFileType = textDecoder.decode(secretFileTypeBytes);
+        // 6. Read file size
+        const fileSizeBin = readNBits(data, bitOffset, 32); // 32 bits for size
+        bitOffset += 32;
+        const secretFileSize = parseInt(fileSizeBin, 2);
 
-        self.postMessage({ secretFileBuffer, secretFileName, secretFileType }, [secretFileBuffer]);
-    } catch (e) {
-        self.postMessage({ error: e.message });
+        // 7. Read file data
+        const secretFileBin = readNBits(data, bitOffset, secretFileSize * 8);
+        const secretFileBytes = new Uint8Array(secretFileBin.match(/.{1,8}/g).map(byte => parseInt(byte, 2)));
+
+        postMessage({
+            secretFileBuffer: secretFileBytes.buffer,
+            secretFileName,
+            secretFileType
+        }, [secretFileBytes.buffer]);
+
+    } catch (error) {
+        postMessage({ error: error.message });
     }
 };
+
+    
