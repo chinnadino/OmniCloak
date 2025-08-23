@@ -1,3 +1,4 @@
+
 'use server';
 /**
  * @fileOverview A Genkit flow for creating and revealing one-time secrets using an in-memory store.
@@ -6,7 +7,6 @@
  * - revealSecret - A function that retrieves a secret from memory and deletes it atomically.
  */
 
-import { ai } from '@/ai/genkit';
 import { z } from 'zod';
 import { v4 as uuidv4 } from 'uuid';
 
