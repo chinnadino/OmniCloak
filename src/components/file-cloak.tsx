@@ -260,6 +260,8 @@ export default function FileCloak({ fileType }: FileCloakProps) {
                     title = "Message Not Found";
                     description = "No secret message could be found in this file.";
                     break;
+                default:
+                   description = e.data.error;
             }
             toast({ variant: "destructive", title, description });
         } else {
@@ -276,7 +278,7 @@ export default function FileCloak({ fileType }: FileCloakProps) {
       toast({
         variant: "destructive",
         title: "Uncloaking Error",
-        description: "An unexpected error occurred during uncloaking.",
+        description: err.message || "An unexpected error occurred during uncloaking.",
       });
       setIsLoading(false);
       worker.terminate();
@@ -299,22 +301,74 @@ export default function FileCloak({ fileType }: FileCloakProps) {
     if (!mediaPreview) return null;
     if (fileType === 'video') {
       return (
-        <div className="w-full" style={aspectRatio ? { aspectRatio: `${aspectRatio}` } : {}}>
-            <video src={mediaPreview} controls className="w-full h-full rounded-lg object-contain" />
+        <div className="w-full rounded-lg overflow-hidden" style={aspectRatio ? { aspectRatio: `${aspectRatio}` } : {}}>
+            <video src={mediaPreview} controls className="w-full h-full object-contain bg-black" />
         </div>
       );
     }
     if (fileType === 'audio') {
       return <audio src={mediaPreview} controls className="w-full" />;
     }
-    return null;
+    return (
+        <div className="flex flex-col items-center justify-center p-4 rounded-lg bg-muted/50 w-full">
+            <FileCheck className="w-12 h-12 text-primary mb-4" />
+            <p className="font-semibold text-foreground">{file?.name}</p>
+        </div>
+    );
   }
+
+  const renderUploadArea = () => (
+     <div
+        className={cn(
+            "relative flex items-center justify-center border-2 border-dashed rounded-lg p-6 text-center transition-colors duration-300",
+            "min-h-48",
+            isDragging
+            ? "border-primary bg-primary/10"
+            : "border-border hover:border-primary/50",
+            isLoading && "cursor-not-allowed opacity-50",
+        )}
+        onDragLeave={() => setIsDragging(false)}
+        onDragOver={(e) => e.preventDefault()}
+        onDrop={isLoading ? undefined : handleDrop}
+    >
+        <div className="flex flex-col items-center justify-center space-y-4">
+            {isLoading ? (
+            <Loader2 className="h-8 w-8 animate-spin text-primary" />
+            ) : (
+            <UploadCloud className="w-16 h-16 text-muted-foreground" />
+            )}
+            <p className="text-muted-foreground px-4">
+            {config.prompt}
+            </p>
+        </div>
+        <Input
+            ref={fileInputRef}
+            type="file"
+            accept={config.accept}
+            className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+            onChange={handleFileUpload}
+            disabled={isLoading}
+        />
+    </div>
+  )
+
+  const renderPreviewArea = () => (
+    <div className="space-y-4 animate-fade-in">
+        {renderMedia()}
+        <div className="text-center bg-muted/30 p-2 rounded-md">
+            <p className="font-semibold break-all text-sm">{file?.name}</p>
+            <p className="text-xs text-muted-foreground">
+            {(file?.size || 0 / 1024 / 1024).toFixed(2)} MB
+            </p>
+        </div>
+    </div>
+  )
+
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-5 gap-8">
       <Card
         className="lg:col-span-2 h-fit"
-        onDragEnter={() => setIsDragging(true)}
       >
         <CardHeader>
           <CardTitle>Source File</CardTitle>
@@ -329,75 +383,29 @@ export default function FileCloak({ fileType }: FileCloakProps) {
                     {config.generationFlow && <TabsTrigger value="generate" disabled={isLoading}><Wand2 className="mr-2 h-4 w-4"/> Generate</TabsTrigger>}
                 </TabsList>
                 <TabsContent value="upload" className="mt-4">
-                  <div
-                    className={cn(
-                      "relative flex items-center justify-center border-2 border-dashed rounded-lg p-6 text-center transition-colors duration-300",
-                      "min-h-48",
-                      isDragging
-                        ? "border-primary bg-primary/10"
-                        : "border-border hover:border-primary/50",
-                      isLoading && "cursor-not-allowed opacity-50",
-                      file && mediaPreview && fileType !== 'video' && 'p-4' // reduce padding if not a video
-                    )}
-                    onDragLeave={() => setIsDragging(false)}
-                    onDragOver={(e) => e.preventDefault()}
-                    onDrop={isLoading ? undefined : handleDrop}
-                  >
-                    {file ? (
-                      <div className="relative flex flex-col items-center justify-center w-full h-full space-y-4 animate-fade-in">
-                        {mediaPreview && (fileType === 'video' || fileType === 'audio') ? (
-                            renderMedia()
-                        ) : (
-                          <FileCheck className="w-16 h-16 text-primary" />
-                        )}
-                         <div className={cn("text-center", mediaPreview ? "mt-4" : "")}>
-                          <p className="font-semibold break-all text-sm">{file.name}</p>
-                           <p className="text-xs text-muted-foreground">
-                            {(file.size / 1024 / 1024).toFixed(2)} MB
-                          </p>
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="flex flex-col items-center justify-center space-y-4">
-                        {isLoading ? (
-                          <Loader2 className="h-8 w-8 animate-spin text-primary" />
-                        ) : (
-                          <UploadCloud className="w-16 h-16 text-muted-foreground" />
-                        )}
-                        <p className="text-muted-foreground px-4">
-                          {config.prompt}
-                        </p>
-                      </div>
-                    )}
-                    <Input
-                      ref={fileInputRef}
-                      type="file"
-                      accept={config.accept}
-                      className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-                      onChange={handleFileUpload}
-                      disabled={isLoading}
-                    />
-                  </div>
+                  {file ? renderPreviewArea() : renderUploadArea()}
                 </TabsContent>
                 {config.generationFlow && (
                     <TabsContent value="generate" className="mt-4 space-y-4">
-                        <div className="relative border-2 border-dashed rounded-lg p-6 text-center transition-colors duration-300 aspect-video flex items-center justify-center">
-                            {isGenerating ? (
+                        {isGenerating ? (
+                             <div className="relative border-2 border-dashed rounded-lg p-6 text-center transition-colors duration-300 aspect-video flex items-center justify-center">
                                 <div className="flex flex-col items-center gap-4 animate-fade-in">
                                     <Loader2 className="w-12 h-12 text-primary animate-spin" />
                                     <p className="text-muted-foreground">{generationStatus || 'Generating...'}</p>
                                 </div>
-                            ) : mediaPreview ? (
-                                renderMedia()
-                            ) : (
+                            </div>
+                        ) : mediaPreview ? (
+                            renderPreviewArea()
+                        ) : (
+                           <div className="relative border-2 border-dashed rounded-lg p-6 text-center transition-colors duration-300 aspect-video flex items-center justify-center">
                                 <div className="flex flex-col items-center justify-center space-y-4">
                                     <Wand2 className="w-16 h-16 text-muted-foreground" />
                                     <p className="text-muted-foreground">
                                         Your generated {fileType} will appear here.
                                     </p>
                                 </div>
-                            )}
-                        </div>
+                            </div>
+                        )}
                         <div className="space-y-2">
                             <Label htmlFor="prompt">Generation Prompt</Label>
                             <Textarea 
