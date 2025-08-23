@@ -1,23 +1,27 @@
 
-importScripts('https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.2.0/crypto-js.min.js');
+importScripts("https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.2.0/crypto-js.min.js");
 
-self.onmessage = (event) => {
-    try {
-        const { payload, key } = event.data;
-
-        if (!payload || !key) {
-            throw new Error("Payload and key are required for decryption.");
-        }
-
-        const decryptedBytes = CryptoJS.AES.decrypt(payload, key);
-        const message = decryptedBytes.toString(CryptoJS.enc.Utf8);
-        
-        if (!message) {
-            throw new Error("Decryption failed. The data may be corrupted or the key is incorrect.");
-        }
-
-        self.postMessage({ message });
-    } catch (e) {
-        self.postMessage({ error: e.message });
+self.onmessage = function (event) {
+  try {
+    const { payload, key } = event.data;
+    
+    if (!payload || !key) {
+        throw new Error("Invalid payload or key.");
     }
+    
+    // 1. Decode the payload from base64
+    const encryptedBase64 = CryptoJS.enc.Base64.parse(payload).toString(CryptoJS.enc.Utf8);
+
+    // 2. Decrypt using the provided key
+    const bytes = CryptoJS.AES.decrypt(encryptedBase64, key);
+    const decryptedMessage = bytes.toString(CryptoJS.enc.Utf8);
+    
+    if (!decryptedMessage) {
+        throw new Error("Decryption failed. The key may be incorrect or the data corrupted.");
+    }
+
+    self.postMessage({ message: decryptedMessage });
+  } catch (e) {
+    self.postMessage({ error: e.message });
+  }
 };
