@@ -1,15 +1,19 @@
 'use server';
 /**
- * @fileOverview A Genkit flow for creating and revealing one-time secrets.
+ * @fileOverview A Genkit flow for creating and revealing one-time secrets using an in-memory store.
  *
- * - createSecret - A function that stores a secret in Firestore and returns a unique ID.
- * - revealSecret - A function that retrieves a secret from Firestore and deletes it atomically.
+ * - createSecret - A function that stores a secret in memory and returns a unique ID.
+ * - revealSecret - A function that retrieves a secret from memory and deletes it atomically.
  */
 
-import { adminDb } from '@/lib/firebase-admin';
 import { ai } from '@/ai/genkit';
-import { z } from 'genkit';
-import { collection, doc, runTransaction } from 'firebase/firestore';
+import { z } from 'zod';
+import { v4 as uuidv4 } from 'uuid';
+
+// In-memory store for secrets.
+// NOTE: This is volatile. Secrets will be lost if the server instance restarts.
+// This is acceptable and even desirable for a one-time secret system.
+const secretStore = new Map<string, string>();
 
 
 const CreateSecretInputSchema = z.object({
@@ -26,14 +30,17 @@ export type CreateSecretOutput = z.infer<typeof CreateSecretOutputSchema>;
 export async function createSecret(
   input: CreateSecretInput
 ): Promise<CreateSecretOutput> {
-  const secretRef = doc(collection(adminDb, 'one_time_secrets'));
+  const secretId = uuidv4();
+  secretStore.set(secretId, input.secret);
+  
+  // Optional: Set a timeout to auto-delete the secret after a certain period
+  setTimeout(() => {
+    if (secretStore.has(secretId)) {
+        secretStore.delete(secretId);
+    }
+  }, 1000 * 60 * 60); // Secret expires after 1 hour
 
-  await secretRef.set({
-    secret: input.secret,
-    createdAt: new Date(),
-  });
-
-  return { secretId: secretRef.id };
+  return { secretId };
 }
 
 
@@ -51,30 +58,12 @@ export type RevealSecretOutput = z.infer<typeof RevealSecretOutputSchema>;
 export async function revealSecret(
   input: RevealSecretInput
 ): Promise<RevealSecretOutput> {
-  if (!input.secretId) {
+  if (!input.secretId || !secretStore.has(input.secretId)) {
     return { secret: null };
   }
-  
-  const secretRef = doc(adminDb, 'one_time_secrets', input.secretId);
 
-  try {
-    const secret = await runTransaction(adminDb, async (transaction) => {
-        const secretDoc = await transaction.get(secretRef);
+  const secret = secretStore.get(input.secretId);
+  secretStore.delete(input.secretId); // Atomically retrieve and delete
 
-        if (!secretDoc.exists()) {
-            return null; // Document doesn't exist, already been burned or never existed.
-        }
-
-        const data = secretDoc.data();
-        // Delete the document within the same transaction to ensure atomicity
-        transaction.delete(secretRef);
-        
-        return data.secret;
-    });
-
-    return { secret: secret || null };
-  } catch (error) {
-    console.error("Transaction failed: ", error);
-    return { secret: null };
-  }
+  return { secret: secret || null };
 }

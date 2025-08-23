@@ -97,7 +97,7 @@ export default function OneTimeLink() {
       <CardHeader>
         <CardTitle className="flex items-center gap-2"><Share2 /> Create a One-Time Secret Link</CardTitle>
         <CardDescription>
-          Store a secret message on the server that can only be viewed once. After the first view, the data is permanently deleted.
+          Store a secret message in volatile server memory that can only be viewed once. After the first view, the data is permanently deleted.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
