@@ -29,7 +29,6 @@ import {
   useState,
   type ChangeEvent,
   type DragEvent,
-  useEffect,
   useCallback,
 } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "./ui/tabs";
@@ -135,7 +134,7 @@ export default function VideoFileBundler() {
         });
         setIsEncoding(false);
     }
-  }, [coverVideoFile, secretFile, postEncode, toast, handleDownload, resetEncodeState]);
+  }, [coverVideoFile, secretFile, toast, handleDownload, resetEncodeState]);
 
 
   // --- DECODING ---
@@ -177,7 +176,7 @@ export default function VideoFileBundler() {
         });
         setIsDecoding(false);
     }
-  }, [coverVideoFile, postDecode, toast, handleDownload, resetDecodeState]);
+  }, [coverVideoFile, toast, handleDownload, resetDecodeState]);
 
 
   const FileUploader = ({
