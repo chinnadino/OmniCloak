@@ -122,13 +122,6 @@ export default function SteganographicBundler() {
         secretFile.arrayBuffer(),
       ]);
 
-      const payload = {
-        imageData,
-        secretFileBuffer,
-        secretFileName: secretFile.name,
-        secretFileType: secretFile.type,
-      };
-
       const worker = new Worker('/bundler-encode-worker.js');
       worker.onmessage = (e) => {
           const { encodedBlob } = e.data;
@@ -158,6 +151,13 @@ export default function SteganographicBundler() {
           setIsEncoding(false);
           worker.terminate();
       }
+      
+      const payload = {
+        imageData,
+        secretFileBuffer,
+        secretFileName: secretFile.name,
+        secretFileType: secretFile.type,
+      };
 
       worker.postMessage(payload, [imageData.data.buffer, secretFileBuffer]);
     } catch (err: any) {
