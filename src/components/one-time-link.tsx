@@ -15,7 +15,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
-import { useWorker } from "@/hooks/use-worker";
+import { createSecret } from "@/ai/flows/one-time-link";
 import {
   Clipboard,
   ClipboardCheck,
@@ -33,19 +33,10 @@ export default function OneTimeLink() {
   const [secretMessage, setSecretMessage] = useState("");
   const [generatedLink, setGeneratedLink] = useState<string | null>(null);
   const [hasCopied, setHasCopied] = useState(false);
-
-  const {
-    postMessage: postEncode,
-    result: encodeResult,
-    error: encodeError,
-    loading: isEncoding,
-    reset: resetEncode,
-  } = useWorker("/one-time-link-encode-worker.js");
-
-  const isLoading = isEncoding;
+  const [isLoading, setIsLoading] = useState(false);
 
   // --- ENCODING ---
-  const handleGenerateLink = useCallback(() => {
+  const handleGenerateLink = useCallback(async () => {
     if (!secretMessage) {
       toast({
         variant: "destructive",
@@ -54,32 +45,28 @@ export default function OneTimeLink() {
       });
       return;
     }
-    // The worker will generate a key
-    postEncode({ message: secretMessage });
-  }, [secretMessage, postEncode, toast]);
+    setIsLoading(true);
+    setGeneratedLink(null);
 
-  useEffect(() => {
-    if (encodeResult) {
-      const baseUrl = window.location.origin + '/s';
-      // The worker returns both the payload and the key
-      setGeneratedLink(`${baseUrl}#${encodeResult.payload}.${encodeResult.key}`);
-      toast({
-        title: "Link Generated!",
-        description: "Your secure one-time link is ready to be copied.",
-      });
-      resetEncode();
+    try {
+        const result = await createSecret({ secret: secretMessage });
+        const baseUrl = window.location.origin;
+        setGeneratedLink(`${baseUrl}/s/${result.secretId}`);
+        toast({
+            title: "Link Generated!",
+            description: "Your secure one-time link is ready to be copied.",
+        });
+    } catch (err: any) {
+        toast({
+            variant: "destructive",
+            title: "Failed to Generate Link",
+            description: err.message || "An unknown error occurred on the server.",
+        });
+    } finally {
+        setIsLoading(false);
     }
-  }, [encodeResult, resetEncode, toast]);
-
-  useEffect(() => {
-    if (encodeError) {
-      toast({
-        variant: "destructive",
-        title: "Failed to Generate Link",
-        description: encodeError.message || "An unknown error occurred.",
-      });
-    }
-  }, [encodeError, toast]);
+    
+  }, [secretMessage, toast]);
   
   const handleCopyToClipboard = useCallback(() => {
     if (!generatedLink) return;
@@ -101,7 +88,7 @@ export default function OneTimeLink() {
     setSecretMessage("");
     setGeneratedLink(null);
     setHasCopied(false);
-    resetEncode();
+    setIsLoading(false);
   }
 
 
@@ -110,7 +97,7 @@ export default function OneTimeLink() {
       <CardHeader>
         <CardTitle className="flex items-center gap-2"><Share2 /> Create a One-Time Secret Link</CardTitle>
         <CardDescription>
-          Encrypt a message that can only be viewed once. The link is self-destructing and the data never touches our servers.
+          Store a secret message on the server that can only be viewed once. After the first view, the data is permanently deleted.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -118,7 +105,7 @@ export default function OneTimeLink() {
           <Label htmlFor="secret-message">Secret Message</Label>
           <Textarea
             id="secret-message"
-            placeholder="Type your secret here. It will be encrypted in your browser."
+            placeholder="Type your secret here. It will be stored securely on the server."
             value={secretMessage}
             onChange={(e) => setSecretMessage(e.target.value)}
             rows={5}
@@ -135,12 +122,12 @@ export default function OneTimeLink() {
                         <span className="ml-2">{hasCopied ? "Copied!" : "Copy"}</span>
                     </Button>
                 </div>
-                <Input id="generated-link" readOnly value={generatedLink} className="font-code text-xs" />
+                <Input id="generated-link" readOnly value={generatedLink} className="font-code text-sm" />
                 <Alert>
                     <LinkIcon className="h-4 w-4" />
                     <AlertTitle>Share Securely!</AlertTitle>
                     <AlertDescription>
-                        Send this link to your recipient. It will only work one time and will expire immediately after being viewed.
+                        Send this link to your recipient. It will only work one time and will be destroyed immediately after being viewed.
                     </AlertDescription>
                 </Alert>
             </div>
@@ -152,7 +139,7 @@ export default function OneTimeLink() {
           disabled={isLoading || !secretMessage}
           className="w-full"
         >
-          {isEncoding ? (
+          {isLoading ? (
             <Loader2 className="mr-2 h-4 w-4 animate-spin" />
           ) : (
             <Lock className="mr-2 h-4 w-4" />
