@@ -23,8 +23,6 @@ import {
   Loader2,
   Lock,
   Share2,
-  Trash2,
-  ServerCrash,
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
@@ -36,12 +34,6 @@ export default function OneTimeLink() {
   const [generatedLink, setGeneratedLink] = useState<string | null>(null);
   const [hasCopied, setHasCopied] = useState(false);
 
-  // View state
-  const [secretPayload, setSecretPayload] = useState<string | null>(null);
-  const [decryptedMessage, setDecryptedMessage] = useState<string | null>(null);
-  const [viewed, setViewed] = useState(false);
-  const [decryptionError, setDecryptionError] = useState(false);
-
   const {
     postMessage: postEncode,
     result: encodeResult,
@@ -49,45 +41,8 @@ export default function OneTimeLink() {
     loading: isEncoding,
     reset: resetEncode,
   } = useWorker("/one-time-link-encode-worker.js");
-  const {
-    postMessage: postDecode,
-    result: decodeResult,
-    error: decodeError,
-    loading: isDecoding,
-    reset: resetDecode,
-  } = useWorker("/one-time-link-decode-worker.js");
 
-  const isLoading = isEncoding || isDecoding;
-  
-  // Effect to check URL for a secret payload on component mount
-  useEffect(() => {
-    const hash = window.location.hash.slice(1);
-    if (hash) {
-      setSecretPayload(hash);
-      // Clear the hash to enforce one-time view
-      window.history.replaceState(null, "", window.location.pathname + window.location.search);
-    }
-  }, []);
-
-  // Effect to automatically decode when a payload is found
-  useEffect(() => {
-    if (secretPayload) {
-      const parts = secretPayload.split('.');
-      if (parts.length !== 2) {
-          setDecryptionError(true);
-          setViewed(true);
-          toast({
-              variant: 'destructive',
-              title: 'Invalid Link',
-              description: 'The secret link is malformed or corrupted.'
-          });
-          return;
-      }
-      const [payload, key] = parts;
-      postDecode({ payload, key });
-    }
-  }, [secretPayload, postDecode, toast]);
-
+  const isLoading = isEncoding;
 
   // --- ENCODING ---
   const handleGenerateLink = useCallback(() => {
@@ -99,13 +54,13 @@ export default function OneTimeLink() {
       });
       return;
     }
-    // No password needed, the worker will generate a key
+    // The worker will generate a key
     postEncode({ message: secretMessage });
   }, [secretMessage, postEncode, toast]);
 
   useEffect(() => {
     if (encodeResult) {
-      const baseUrl = window.location.href.split('#')[0];
+      const baseUrl = window.location.origin + '/s';
       // The worker returns both the payload and the key
       setGeneratedLink(`${baseUrl}#${encodeResult.payload}.${encodeResult.key}`);
       toast({
@@ -126,22 +81,6 @@ export default function OneTimeLink() {
     }
   }, [encodeError, toast]);
   
-  // --- DECODING ---
-  useEffect(() => {
-    if (decodeResult) {
-      setDecryptedMessage(decodeResult.message);
-      setViewed(true); // Mark as viewed
-      resetDecode();
-    }
-  }, [decodeResult, resetDecode]);
-
-  useEffect(() => {
-    if (decodeError) {
-      setDecryptionError(true);
-      setViewed(true);
-    }
-  }, [decodeError]);
-
   const handleCopyToClipboard = useCallback(() => {
     if (!generatedLink) return;
     navigator.clipboard.writeText(generatedLink).then(() => {
@@ -163,61 +102,6 @@ export default function OneTimeLink() {
     setGeneratedLink(null);
     setHasCopied(false);
     resetEncode();
-  }
-
-  // --- RENDER LOGIC ---
-  if (secretPayload) {
-    if (isLoading) {
-       return (
-        <Card className="max-w-2xl mx-auto animate-fade-in">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2"><Loader2 className="animate-spin" /> Decrypting Secret</CardTitle>
-            <CardDescription>
-              Please wait while we securely decrypt the message...
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="flex justify-center items-center h-40">
-            <Loader2 className="w-12 h-12 text-primary animate-spin" />
-          </CardContent>
-        </Card>
-      );
-    }
-
-    if (viewed) {
-        return (
-            <Card className="max-w-2xl mx-auto animate-fade-in">
-                <CardHeader>
-                    <CardTitle className="flex items-center gap-2"><Trash2 /> Link Expired</CardTitle>
-                    <CardDescription>
-                        This secret link has been viewed and is now destroyed.
-                    </CardDescription>
-                </CardHeader>
-                <CardContent>
-                    {decryptedMessage ? (
-                        <div className="space-y-2">
-                            <Label>Decrypted Message</Label>
-                            <Textarea
-                                value={decryptedMessage}
-                                readOnly
-                                rows={6}
-                                className="font-code bg-muted/50"
-                            />
-                        </div>
-                    ) : (
-                        <Alert variant="destructive">
-                        <ServerCrash className="h-4 w-4" />
-                        <AlertTitle>Decryption Failed</AlertTitle>
-                        <AlertDescription>
-                            The secret could not be retrieved. The link may have been corrupted or was invalid.
-                        </AlertDescription>
-                        </Alert>
-                    )}
-                </CardContent>
-            </Card>
-        )
-    }
-    // This state should ideally not be reached if auto-decryption works
-    return null;
   }
 
 
