@@ -19,16 +19,12 @@ import { useWorker } from "@/hooks/use-worker";
 import {
   Clipboard,
   ClipboardCheck,
-  Eye,
-  EyeOff,
-  Key,
   Link as LinkIcon,
   Loader2,
   Lock,
   Share2,
   Trash2,
-  Unlock,
-  ServerCrash
+  ServerCrash,
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
@@ -37,17 +33,14 @@ export default function OneTimeLink() {
 
   // Create state
   const [secretMessage, setSecretMessage] = useState("");
-  const [password, setPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
   const [generatedLink, setGeneratedLink] = useState<string | null>(null);
   const [hasCopied, setHasCopied] = useState(false);
 
   // View state
   const [secretPayload, setSecretPayload] = useState<string | null>(null);
-  const [viewPassword, setViewPassword] = useState("");
-  const [showViewPassword, setShowViewPassword] = useState(false);
   const [decryptedMessage, setDecryptedMessage] = useState<string | null>(null);
   const [viewed, setViewed] = useState(false);
+  const [decryptionError, setDecryptionError] = useState(false);
 
   const {
     postMessage: postEncode,
@@ -76,23 +69,45 @@ export default function OneTimeLink() {
     }
   }, []);
 
+  // Effect to automatically decode when a payload is found
+  useEffect(() => {
+    if (secretPayload) {
+      const parts = secretPayload.split('.');
+      if (parts.length !== 2) {
+          setDecryptionError(true);
+          setViewed(true);
+          toast({
+              variant: 'destructive',
+              title: 'Invalid Link',
+              description: 'The secret link is malformed or corrupted.'
+          });
+          return;
+      }
+      const [payload, key] = parts;
+      postDecode({ payload, key });
+    }
+  }, [secretPayload, postDecode, toast]);
+
+
   // --- ENCODING ---
   const handleGenerateLink = useCallback(() => {
-    if (!secretMessage || !password) {
+    if (!secretMessage) {
       toast({
         variant: "destructive",
         title: "Missing Information",
-        description: "Please provide a secret message and a password.",
+        description: "Please provide a secret message.",
       });
       return;
     }
-    postEncode({ message: secretMessage, password });
-  }, [secretMessage, password, postEncode, toast]);
+    // No password needed, the worker will generate a key
+    postEncode({ message: secretMessage });
+  }, [secretMessage, postEncode, toast]);
 
   useEffect(() => {
     if (encodeResult) {
       const baseUrl = window.location.href.split('#')[0];
-      setGeneratedLink(`${baseUrl}#${encodeResult.payload}`);
+      // The worker returns both the payload and the key
+      setGeneratedLink(`${baseUrl}#${encodeResult.payload}.${encodeResult.key}`);
       toast({
         title: "Link Generated!",
         description: "Your secure one-time link is ready to be copied.",
@@ -112,18 +127,6 @@ export default function OneTimeLink() {
   }, [encodeError, toast]);
   
   // --- DECODING ---
-  const handleViewSecret = useCallback(() => {
-    if (!secretPayload || !viewPassword) {
-      toast({
-        variant: 'destructive',
-        title: 'Missing Information',
-        description: 'A password is required to view the secret.'
-      });
-      return;
-    }
-    postDecode({ payload: secretPayload, password: viewPassword });
-  }, [secretPayload, viewPassword, postDecode, toast]);
-
   useEffect(() => {
     if (decodeResult) {
       setDecryptedMessage(decodeResult.message);
@@ -134,19 +137,10 @@ export default function OneTimeLink() {
 
   useEffect(() => {
     if (decodeError) {
-      let description = "An unknown error occurred.";
-      if (decodeError.message.includes('Malformed UTF-8 data') || decodeError.message.includes('decryption failed')) {
-        description = "Failed to decrypt the secret. The password may be incorrect.";
-      }
-      toast({
-        variant: 'destructive',
-        title: 'Decryption Failed',
-        description: description,
-      });
-      setSecretPayload(null); // Burn the payload on failed attempt
+      setDecryptionError(true);
       setViewed(true);
     }
-  }, [decodeError, toast]);
+  }, [decodeError]);
 
   const handleCopyToClipboard = useCallback(() => {
     if (!generatedLink) return;
@@ -166,97 +160,66 @@ export default function OneTimeLink() {
 
   const resetAll = () => {
     setSecretMessage("");
-    setPassword("");
     setGeneratedLink(null);
     setHasCopied(false);
     resetEncode();
   }
 
   // --- RENDER LOGIC ---
-  if (secretPayload && !viewed) {
-    return (
-      <Card className="max-w-2xl mx-auto animate-fade-in">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2"><Unlock /> View Secret</CardTitle>
-          <CardDescription>
-            A secret message has been shared with you. Enter the password to view it. This can only be done once.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="space-y-2">
-            <Label htmlFor="view-password">Password</Label>
-            <div className="relative">
-              <Key className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
-              <Input
-                id="view-password"
-                type={showViewPassword ? "text" : "password"}
-                placeholder="Enter password to decrypt the message"
-                className="pl-10 pr-10"
-                value={viewPassword}
-                onChange={(e) => setViewPassword(e.target.value)}
-                disabled={isDecoding}
-              />
-              <button
-                type="button"
-                className="absolute right-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground"
-                onClick={() => setShowViewPassword(!showViewPassword)}
-              >
-                {showViewPassword ? <EyeOff /> : <Eye />}
-              </button>
-            </div>
-          </div>
-        </CardContent>
-        <CardFooter>
-          <Button
-            className="w-full"
-            onClick={handleViewSecret}
-            disabled={isLoading || !viewPassword}
-          >
-            {isDecoding ? (
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-            ) : (
-              <Unlock className="mr-2 h-4 w-4" />
-            )}
-            View Secret
-          </Button>
-        </CardFooter>
-      </Card>
-    );
+  if (secretPayload) {
+    if (isLoading) {
+       return (
+        <Card className="max-w-2xl mx-auto animate-fade-in">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2"><Loader2 className="animate-spin" /> Decrypting Secret</CardTitle>
+            <CardDescription>
+              Please wait while we securely decrypt the message...
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex justify-center items-center h-40">
+            <Loader2 className="w-12 h-12 text-primary animate-spin" />
+          </CardContent>
+        </Card>
+      );
+    }
+
+    if (viewed) {
+        return (
+            <Card className="max-w-2xl mx-auto animate-fade-in">
+                <CardHeader>
+                    <CardTitle className="flex items-center gap-2"><Trash2 /> Link Expired</CardTitle>
+                    <CardDescription>
+                        This secret link has been viewed and is now destroyed.
+                    </CardDescription>
+                </CardHeader>
+                <CardContent>
+                    {decryptedMessage ? (
+                        <div className="space-y-2">
+                            <Label>Decrypted Message</Label>
+                            <Textarea
+                                value={decryptedMessage}
+                                readOnly
+                                rows={6}
+                                className="font-code bg-muted/50"
+                            />
+                        </div>
+                    ) : (
+                        <Alert variant="destructive">
+                        <ServerCrash className="h-4 w-4" />
+                        <AlertTitle>Decryption Failed</AlertTitle>
+                        <AlertDescription>
+                            The secret could not be retrieved. The link may have been corrupted or was invalid.
+                        </AlertDescription>
+                        </Alert>
+                    )}
+                </CardContent>
+            </Card>
+        )
+    }
+    // This state should ideally not be reached if auto-decryption works
+    return null;
   }
 
-  if (viewed) {
-     return (
-        <Card className="max-w-2xl mx-auto animate-fade-in">
-             <CardHeader>
-                <CardTitle className="flex items-center gap-2"><Trash2 /> Secret Viewed</CardTitle>
-                <CardDescription>
-                    The secret has been displayed and the link has been destroyed.
-                </CardDescription>
-            </CardHeader>
-            <CardContent>
-                {decryptedMessage ? (
-                     <div className="space-y-2">
-                        <Label>Decrypted Message</Label>
-                        <Textarea
-                            value={decryptedMessage}
-                            readOnly
-                            rows={6}
-                            className="font-code bg-muted/50"
-                        />
-                    </div>
-                ) : (
-                    <Alert variant="destructive">
-                      <ServerCrash className="h-4 w-4" />
-                      <AlertTitle>Decryption Failed</AlertTitle>
-                      <AlertDescription>
-                        The secret could not be retrieved. This may be due to an incorrect password. The link has been destroyed for security.
-                      </AlertDescription>
-                    </Alert>
-                )}
-            </CardContent>
-        </Card>
-     )
-  }
 
   return (
     <Card className="max-w-2xl mx-auto animate-fade-in">
@@ -278,28 +241,7 @@ export default function OneTimeLink() {
             disabled={isLoading}
           />
         </div>
-        <div className="space-y-2">
-          <Label htmlFor="create-password">Password</Label>
-          <div className="relative">
-            <Key className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
-            <Input
-              id="create-password"
-              type={showPassword ? "text" : "password"}
-              placeholder="A strong password is required to secure your secret"
-              className="pl-10 pr-10"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              disabled={isLoading}
-            />
-            <button
-              type="button"
-              className="absolute right-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground"
-              onClick={() => setShowPassword(!showPassword)}
-            >
-              {showPassword ? <EyeOff /> : <Eye />}
-            </button>
-          </div>
-        </div>
+        
         {generatedLink && (
             <div className="space-y-2 pt-4 animate-fade-in">
                  <div className="flex justify-between items-center">
@@ -314,7 +256,7 @@ export default function OneTimeLink() {
                     <LinkIcon className="h-4 w-4" />
                     <AlertTitle>Share Securely!</AlertTitle>
                     <AlertDescription>
-                        Send this link to your recipient. It will only work one time. Remember to share the password separately!
+                        Send this link to your recipient. It will only work one time and will expire immediately after being viewed.
                     </AlertDescription>
                 </Alert>
             </div>
@@ -323,7 +265,7 @@ export default function OneTimeLink() {
       <CardFooter className="flex-col gap-4">
         <Button
           onClick={handleGenerateLink}
-          disabled={isLoading || !secretMessage || !password}
+          disabled={isLoading || !secretMessage}
           className="w-full"
         >
           {isEncoding ? (
@@ -333,9 +275,11 @@ export default function OneTimeLink() {
           )}
           Create Secure Link
         </Button>
-        <Button variant="outline" className="w-full" onClick={resetAll} disabled={isLoading}>
-            Reset
-        </Button>
+        {generatedLink && (
+            <Button variant="outline" className="w-full" onClick={resetAll} disabled={isLoading}>
+                Create Another
+            </Button>
+        )}
       </CardFooter>
     </Card>
   );

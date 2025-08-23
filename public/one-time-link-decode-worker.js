@@ -1,24 +1,23 @@
 
 importScripts('https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.2.0/crypto-js.min.js');
 
-self.onmessage = function(e) {
-    const { payload, password } = e.data;
-
-    if (!payload || !password) {
-        self.postMessage({ error: 'Payload and password are required.' });
-        return;
-    }
-
+self.onmessage = (event) => {
     try {
-        const bytes = CryptoJS.AES.decrypt(payload, password);
-        const decryptedMessage = bytes.toString(CryptoJS.enc.Utf8);
-        
-        if (!decryptedMessage) {
-            throw new Error("Decryption resulted in an empty message. Check password.");
+        const { payload, key } = event.data;
+
+        if (!payload || !key) {
+            throw new Error("Payload and key are required for decryption.");
         }
 
-        self.postMessage({ message: decryptedMessage });
-    } catch (error) {
-        self.postMessage({ error: 'Decryption failed: ' + error.message });
+        const decryptedBytes = CryptoJS.AES.decrypt(payload, key);
+        const message = decryptedBytes.toString(CryptoJS.enc.Utf8);
+        
+        if (!message) {
+            throw new Error("Decryption failed. The data may be corrupted or the key is incorrect.");
+        }
+
+        self.postMessage({ message });
+    } catch (e) {
+        self.postMessage({ error: e.message });
     }
 };
