@@ -14,7 +14,7 @@ export default function SecretLayout({
         enableSystem
         disableTransitionOnChange
     >
-        <main>{children}</main>
+        <main className="bg-background">{children}</main>
         <Toaster />
     </ThemeProvider>
   );

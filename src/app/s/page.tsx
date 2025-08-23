@@ -30,6 +30,7 @@ export default function ViewSecretPage() {
   const [decryptedMessage, setDecryptedMessage] = useState<string | null>(null);
   const [viewed, setViewed] = useState(false);
   const [decryptionError, setDecryptionError] = useState(false);
+  const [hasProcessedHash, setHasProcessedHash] = useState(false);
 
   const {
     postMessage: postDecode,
@@ -39,26 +40,27 @@ export default function ViewSecretPage() {
     reset: resetDecode,
   } = useWorker("/one-time-link-decode-worker.js");
 
-  // Effect to check URL for a secret payload on component mount
+  // Effect 1: Read the hash from the URL and clear it immediately.
   useEffect(() => {
-    // This effect should only run once on the client
-    if (typeof window !== 'undefined') {
+    // This effect should only run once on the client after hydration
+    if (typeof window !== 'undefined' && !hasProcessedHash) {
         const hash = window.location.hash.slice(1);
         if (hash) {
             setSecretPayload(hash);
-            // Clear the hash to enforce one-time view
+            // Clear the hash immediately to enforce one-time view
             window.history.replaceState(null, "", window.location.pathname + window.location.search);
         } else {
-            // If there's no hash, mark as viewed with an error
+            // If there's no hash, we can consider it an error right away
             setDecryptionError(true);
             setViewed(true);
         }
+        setHasProcessedHash(true);
     }
-  }, []);
+  }, [hasProcessedHash]);
 
-  // Effect to automatically decode when a payload is found
+  // Effect 2: Trigger the decryption worker when a payload is captured.
   useEffect(() => {
-    if (secretPayload) {
+    if (secretPayload && hasProcessedHash) {
       const parts = secretPayload.split('.');
       if (parts.length !== 2) {
           setDecryptionError(true);
@@ -73,10 +75,10 @@ export default function ViewSecretPage() {
       const [payload, key] = parts;
       postDecode({ payload, key });
     }
-  }, [secretPayload, postDecode, toast]);
+  }, [secretPayload, hasProcessedHash, postDecode, toast]);
 
   
-  // --- DECODING ---
+  // Effect 3: Handle the result from the worker.
   useEffect(() => {
     if (decodeResult) {
       setDecryptedMessage(decodeResult.message);
@@ -112,8 +114,8 @@ export default function ViewSecretPage() {
   }
 
   return (
-    <div className="flex items-center justify-center h-screen">
-        <Card className="max-w-2xl mx-auto animate-fade-in w-full">
+    <div className="flex items-center justify-center h-screen bg-muted/30">
+        <Card className="max-w-2xl mx-auto animate-fade-in w-full shadow-2xl">
             <CardHeader>
                 <CardTitle className="flex items-center gap-2"><Trash2 /> Link Expired</CardTitle>
                 <CardDescription>
