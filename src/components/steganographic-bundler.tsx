@@ -131,20 +131,20 @@ export default function SteganographicBundler() {
 
       const worker = new Worker('/bundler-encode-worker.js');
       worker.onmessage = (e) => {
-          const { encodedImageData } = e.data;
-          const canvas = document.createElement("canvas");
-          canvas.width = encodedImageData.width;
-          canvas.height = encodedImageData.height;
-          canvas.getContext("2d")!.putImageData(encodedImageData, 0, 0);
-          canvas.toBlob((blob) => {
-            if (blob) {
-              handleDownload(blob, `bundle-${coverImageFile.name}.png`);
+          const { encodedBlob } = e.data;
+          if (encodedBlob) {
+              handleDownload(encodedBlob, `bundle-${coverImageFile.name}.png`);
               toast({
                 title: "Encoding Successful!",
                 description: "Your bundled image is downloading.",
               });
-            }
-          }, "image/png");
+          } else {
+             toast({
+                variant: "destructive",
+                title: "Encoding Error",
+                description: "Worker failed to return a valid image file.",
+              });
+          }
           setIsEncoding(false);
           resetEncodeState();
           worker.terminate();
