@@ -2,7 +2,6 @@
 "use client";
 
 import { Suspense, useEffect, useState } from "react";
-import { useWorker } from "@/hooks/use-worker";
 import { useToast } from "@/hooks/use-toast";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -18,15 +17,12 @@ function ViewSecret() {
   const [errorState, setErrorState] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
 
-  const { postMessage: postDecode } = useWorker(
-    "/one-time-link-decode-worker.js"
-  );
-
   useEffect(() => {
     // This effect runs only once on the client after the component mounts.
     const secretPayload = window.location.hash.slice(1);
 
     // Immediately "burn" the link by clearing the hash from the URL.
+    // This is the most critical step to ensure one-time use.
     window.history.replaceState(
       null,
       "",
@@ -77,7 +73,7 @@ function ViewSecret() {
 
     worker.postMessage({ payload, key });
 
-  }, []); // Empty dependency array ensures this runs only once.
+  }, []); // Empty dependency array ensures this runs only once on mount.
 
 
   if (isLoading) {
@@ -101,7 +97,7 @@ function ViewSecret() {
   }
 
   return (
-    <div className="flex items-center justify-center h-screen bg-muted/30">
+    <div className="flex items-center justify-center min-h-screen bg-muted/30">
       <Card className="max-w-2xl mx-auto animate-fade-in w-full shadow-2xl">
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
