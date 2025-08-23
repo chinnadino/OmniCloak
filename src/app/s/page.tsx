@@ -26,45 +26,38 @@ import { useEffect, useState } from "react";
 export default function ViewSecretPage() {
   const { toast } = useToast();
 
-  const [secretPayload, setSecretPayload] = useState<string | null>(null);
   const [decryptedMessage, setDecryptedMessage] = useState<string | null>(null);
-  const [viewed, setViewed] = useState(false);
-  const [decryptionError, setDecryptionError] = useState(false);
-  const [hasProcessedHash, setHasProcessedHash] = useState(false);
+  const [errorState, setErrorState] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+  const [hasProcessed, setHasProcessed] = useState(false);
 
   const {
     postMessage: postDecode,
     result: decodeResult,
     error: decodeError,
-    loading: isDecoding,
-    reset: resetDecode,
   } = useWorker("/one-time-link-decode-worker.js");
 
-  // Effect 1: Read the hash from the URL and clear it immediately.
+  // This single effect handles reading the hash, clearing it, and starting the decode.
   useEffect(() => {
-    // This effect should only run once on the client after hydration
-    if (typeof window !== 'undefined' && !hasProcessedHash) {
-        const hash = window.location.hash.slice(1);
-        if (hash) {
-            setSecretPayload(hash);
-            // Clear the hash immediately to enforce one-time view
-            window.history.replaceState(null, "", window.location.pathname + window.location.search);
-        } else {
-            // If there's no hash, we can consider it an error right away
-            setDecryptionError(true);
-            setViewed(true);
-        }
-        setHasProcessedHash(true);
-    }
-  }, [hasProcessedHash]);
+    // This effect should only run once on the client after hydration.
+    if (typeof window !== 'undefined' && !hasProcessed) {
+      setHasProcessed(true); // Prevent this from ever running again.
+      
+      const secretPayload = window.location.hash.slice(1);
+      
+      // Clear the hash from the URL immediately to "burn" the link.
+      window.history.replaceState(null, "", window.location.pathname + window.location.search);
 
-  // Effect 2: Trigger the decryption worker when a payload is captured.
-  useEffect(() => {
-    if (secretPayload && hasProcessedHash) {
+      if (!secretPayload) {
+        setErrorState(true);
+        setIsLoading(false);
+        return;
+      }
+      
       const parts = secretPayload.split('.');
       if (parts.length !== 2) {
-          setDecryptionError(true);
-          setViewed(true);
+          setErrorState(true);
+          setIsLoading(false);
           toast({
               variant: 'destructive',
               title: 'Invalid Link',
@@ -72,30 +65,30 @@ export default function ViewSecretPage() {
           });
           return;
       }
+
       const [payload, key] = parts;
       postDecode({ payload, key });
     }
-  }, [secretPayload, hasProcessedHash, postDecode, toast]);
+  }, [hasProcessed, postDecode, toast]);
 
   
-  // Effect 3: Handle the result from the worker.
+  // Effect to handle the result from the worker.
   useEffect(() => {
     if (decodeResult) {
       setDecryptedMessage(decodeResult.message);
-      setViewed(true); // Mark as viewed
-      resetDecode();
+      setIsLoading(false);
     }
-  }, [decodeResult, resetDecode]);
+  }, [decodeResult]);
 
   useEffect(() => {
     if (decodeError) {
-      setDecryptionError(true);
-      setViewed(true);
+      setErrorState(true);
+      setIsLoading(false);
     }
   }, [decodeError]);
 
 
-  if (isDecoding || !viewed) {
+  if (isLoading) {
     return (
      <div className="flex items-center justify-center h-screen">
         <Card className="max-w-2xl mx-auto animate-fade-in w-full">
@@ -119,7 +112,7 @@ export default function ViewSecretPage() {
             <CardHeader>
                 <CardTitle className="flex items-center gap-2"><Trash2 /> Link Expired</CardTitle>
                 <CardDescription>
-                    This secret link has been viewed and is now destroyed.
+                    This secret link has been viewed and is now destroyed. To protect your secret, the content below cannot be viewed again.
                 </CardDescription>
             </CardHeader>
             <CardContent>
@@ -138,7 +131,7 @@ export default function ViewSecretPage() {
                     <ServerCrash className="h-4 w-4" />
                     <AlertTitle>Decryption Failed</AlertTitle>
                     <AlertDescription>
-                        The secret could not be retrieved. The link may have been corrupted, was invalid, or already viewed.
+                        The secret could not be retrieved. The link may have been corrupted, invalid, or was already viewed.
                     </AlertDescription>
                     </Alert>
                 )}
