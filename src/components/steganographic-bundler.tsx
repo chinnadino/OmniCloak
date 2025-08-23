@@ -12,7 +12,6 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
-import { useWorker } from "@/hooks/use-worker";
 import { cn } from "@/lib/utils";
 import {
   Download,
@@ -35,8 +34,6 @@ import {
   useCallback,
 } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "./ui/tabs";
-import { Label } from "./ui/label";
-import { Alert, AlertDescription, AlertTitle } from "./ui/alert";
 
 export default function SteganographicBundler() {
   const { toast } = useToast();
@@ -50,23 +47,10 @@ export default function SteganographicBundler() {
 
   // --- Encode state
   const [secretFile, setSecretFile] = useState<File | null>(null);
-  const {
-    postMessage: postEncode,
-    result: encodeResult,
-    error: encodeError,
-    loading: isEncoding,
-    reset: resetEncode,
-  } = useWorker("/bundler-encode-worker.js");
+  const [isEncoding, setIsEncoding] = useState(false);
 
   // --- Decode state
-  const [isDecoding, setIsDecoding] = useState(false); // Manual state for multi-step async
-  const {
-    postMessage: postDecode,
-    result: decodeResult,
-    error: decodeError,
-    loading: isDecodingWorker,
-    reset: resetDecode,
-  } = useWorker("/bundler-decode-worker.js");
+  const [isDecoding, setIsDecoding] = useState(false);
   const decodeFileInputRef = useRef<HTMLInputElement>(null);
 
   const isProcessing = isEncoding || isDecoding;
@@ -75,15 +59,15 @@ export default function SteganographicBundler() {
     setCoverImageFile(null);
     setCoverImagePreview(null);
     setSecretFile(null);
-    resetEncode();
-  }, [resetEncode]);
+    setIsEncoding(false);
+  }, []);
 
   const resetDecodeState = useCallback(() => {
     setCoverImageFile(null);
     setCoverImagePreview(null);
     if (decodeFileInputRef.current) decodeFileInputRef.current.value = "";
-    resetDecode();
-  }, [resetDecode]);
+    setIsDecoding(false);
+  }, []);
 
   const handleDownload = useCallback((blob: Blob, filename: string) => {
     const url = URL.createObjectURL(blob);
@@ -129,6 +113,8 @@ export default function SteganographicBundler() {
       });
       return;
     }
+    
+    setIsEncoding(true);
 
     try {
       const [imageData, secretFileBuffer] = await Promise.all([
@@ -143,47 +129,46 @@ export default function SteganographicBundler() {
         secretFileType: secretFile.type,
       };
 
-      postEncode(payload, [imageData.data.buffer, secretFileBuffer]);
+      const worker = new Worker('/bundler-encode-worker.js');
+      worker.onmessage = (e) => {
+          const { encodedImageData } = e.data;
+          const canvas = document.createElement("canvas");
+          canvas.width = encodedImageData.width;
+          canvas.height = encodedImageData.height;
+          canvas.getContext("2d")!.putImageData(encodedImageData, 0, 0);
+          canvas.toBlob((blob) => {
+            if (blob) {
+              handleDownload(blob, `bundle-${coverImageFile.name}.png`);
+              toast({
+                title: "Encoding Successful!",
+                description: "Your bundled image is downloading.",
+              });
+            }
+          }, "image/png");
+          setIsEncoding(false);
+          resetEncodeState();
+          worker.terminate();
+      };
+      worker.onerror = (err) => {
+          toast({
+            variant: "destructive",
+            title: "Encoding Error",
+            description: err.message || "An unknown error occurred during encoding.",
+          });
+          setIsEncoding(false);
+          worker.terminate();
+      }
+
+      worker.postMessage(payload, [imageData.data.buffer, secretFileBuffer]);
     } catch (err: any) {
       toast({
         variant: "destructive",
         title: "Encoding Error",
         description: err.message || "Could not process files.",
       });
+      setIsEncoding(false);
     }
-  }, [coverImageFile, secretFile, postEncode, toast]);
-
-  useEffect(() => {
-    if (encodeResult && coverImageFile) {
-      const { encodedImageData } = encodeResult;
-      const canvas = document.createElement("canvas");
-      canvas.width = encodedImageData.width;
-      canvas.height = encodedImageData.height;
-      canvas.getContext("2d")!.putImageData(encodedImageData, 0, 0);
-      canvas.toBlob((blob) => {
-        if (blob) {
-          handleDownload(blob, `bundle-${coverImageFile.name}.png`);
-          toast({
-            title: "Encoding Successful!",
-            description: "Your bundled image is downloading.",
-          });
-        }
-      }, "image/png");
-      resetEncodeState();
-    }
-  }, [encodeResult, coverImageFile, handleDownload, toast, resetEncodeState]);
-
-  useEffect(() => {
-    if (encodeError) {
-      toast({
-        variant: "destructive",
-        title: "Encoding Error",
-        description:
-          encodeError.message ||
-          "An unknown error occurred during encoding.",
-      });
-    }
-  }, [encodeError, toast]);
+  }, [coverImageFile, secretFile, toast, handleDownload, resetEncodeState]);
 
   // --- DECODING ---
   const handleDecode = useCallback(async () => {
@@ -191,7 +176,32 @@ export default function SteganographicBundler() {
     setIsDecoding(true);
     try {
       const imageData = await getCoverImageData(coverImageFile);
-      postDecode({ imageData }, [imageData.data.buffer]);
+      const worker = new Worker('/bundler-decode-worker.js');
+
+      worker.onmessage = (e) => {
+          const { secretFileBuffer, secretFileName, secretFileType } = e.data;
+          const blob = new Blob([secretFileBuffer], { type: secretFileType });
+          handleDownload(blob, secretFileName);
+          toast({
+            title: "Decoding Successful",
+            description: "The hidden file is downloading.",
+          });
+          setIsDecoding(false);
+          resetDecodeState();
+          worker.terminate();
+      }
+
+      worker.onerror = (err) => {
+          toast({
+            variant: "destructive",
+            title: "Decoding Failed",
+            description: err.message || "An unknown error occurred.",
+          });
+          setIsDecoding(false);
+          worker.terminate();
+      }
+
+      worker.postMessage({ imageData }, [imageData.data.buffer]);
     } catch (err: any) {
       toast({
         variant: "destructive",
@@ -200,39 +210,8 @@ export default function SteganographicBundler() {
       });
       setIsDecoding(false);
     }
-  }, [coverImageFile, postDecode, toast]);
+  }, [coverImageFile, toast, handleDownload, resetDecodeState]);
 
-  useEffect(() => {
-    if (isDecodingWorker) {
-      setIsDecoding(true);
-    }
-  }, [isDecodingWorker]);
-
-  useEffect(() => {
-    if (decodeResult) {
-      const { secretFileBuffer, secretFileName, secretFileType } = decodeResult;
-      const blob = new Blob([secretFileBuffer], { type: secretFileType });
-      handleDownload(blob, secretFileName);
-      toast({
-        title: "Decoding Successful",
-        description: "The hidden file is downloading.",
-      });
-      setIsDecoding(false);
-      resetDecodeState();
-    }
-  }, [decodeResult, handleDownload, toast, resetDecodeState]);
-
-  useEffect(() => {
-    if (decodeError) {
-      toast({
-        variant: "destructive",
-        title: "Decoding Failed",
-        description:
-          decodeError.message || "An unknown error occurred.",
-      });
-      setIsDecoding(false);
-    }
-  }, [decodeError, toast]);
 
   const FileUploader = ({
     title,
@@ -450,7 +429,7 @@ export default function SteganographicBundler() {
                     disabled={!coverImageFile || !secretFile || isProcessing}
                     className="w-full"
                   >
-                    {isEncoding ? (
+                    {isProcessing ? (
                       <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                     ) : (
                       <Download className="mr-2 h-4 w-4" />

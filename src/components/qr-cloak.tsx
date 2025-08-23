@@ -14,7 +14,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
-import { useWorker } from "@/hooks/use-worker";
 import { cn } from "@/lib/utils";
 import {
   Download,
@@ -52,28 +51,14 @@ export default function QRCloak() {
   const [qrCodeDataUrl, setQrCodeDataUrl] = useState<string | null>(null);
   const [decoyPrompt, setDecoyPrompt] = useState("");
   const [isGenerating, setIsGenerating] = useState(false);
-
-  const {
-    postMessage: postEncode,
-    result: encodeResult,
-    error: encodeError,
-    loading: isEncoding,
-    reset: resetEncode,
-  } = useWorker("/qr-encode-worker.js");
+  const [isEncoding, setIsEncoding] = useState(false);
 
   // --- Decode State ---
   const [decodeImageFile, setDecodeImageFile] = useState<File | null>(null);
   const [decodeImagePreview, setDecodeImagePreview] = useState<string | null>(null);
   const [decodedMessage, setDecodedMessage] = useState<string | null>(null);
+  const [isDecoding, setIsDecoding] = useState(false);
   
-  const {
-    postMessage: postDecode,
-    result: decodeResult,
-    error: decodeError,
-    loading: isDecoding,
-    reset: resetDecode,
-  } = useWorker("/qr-decode-worker.js");
-
 
   const isProcessing = isEncoding || isDecoding || isGenerating;
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -85,15 +70,14 @@ export default function QRCloak() {
     setQrCodeDataUrl(null);
     setDecoyPrompt("");
     setIsGenerating(false);
-    resetEncode();
+    setIsEncoding(false);
     // Decode
     setDecodeImageFile(null);
     setDecodeImagePreview(null);
     setDecodedMessage(null);
+    setIsDecoding(false);
     if(fileInputRef.current) fileInputRef.current.value = "";
-    resetEncode();
-    resetDecode();
-  }, [resetEncode, resetDecode]);
+  }, []);
 
   const handleDownload = useCallback((blob: Blob, filename: string) => {
     const url = URL.createObjectURL(blob);
@@ -139,6 +123,8 @@ export default function QRCloak() {
       return;
     }
     
+    setIsEncoding(true);
+
     try {
         // Generate QR code from decoy message
         const qrUrl = await QRCode.toDataURL(decoyMessage, {
@@ -150,53 +136,55 @@ export default function QRCloak() {
         
         // Get image data and encode
         const imageData = await getImageData(qrUrl);
-        postEncode({imageData, message: secretMessage}, [imageData.data.buffer]);
+        
+        const worker = new Worker("/qr-encode-worker.js");
+        worker.onmessage = (e) => {
+            const { encodedImageData } = e.data;
+            const canvas = document.createElement('canvas');
+            canvas.width = encodedImageData.width;
+            canvas.height = encodedImageData.height;
+            const ctx = canvas.getContext('2d');
+            if (!ctx) {
+                toast({ variant: 'destructive', title: 'Canvas Error', description: 'Failed to create canvas for final image.' });
+                setIsEncoding(false);
+                return;
+            }
+            ctx.putImageData(encodedImageData, 0, 0);
+
+            // Update the preview to show the final (subtly modified) QR code
+            setQrCodeDataUrl(canvas.toDataURL('image/png'));
+            
+            toast({
+                title: "Encoding Successful!",
+                description: "Your QR code is ready to download.",
+            });
+            setIsEncoding(false);
+            worker.terminate();
+        }
+
+        worker.onerror = (err) => {
+            const errorMessage = err.message || "";
+            let description = "An unexpected error occurred during encoding.";
+            if (errorMessage.includes("Message too long")) {
+                description = "Your message is too long for this image. Try a shorter message or a larger image.";
+            }
+            toast({
+                variant: "destructive",
+                title: "Encoding Error",
+                description: description,
+            });
+            setIsEncoding(false);
+            worker.terminate();
+        }
+        
+        worker.postMessage({imageData, message: secretMessage}, [imageData.data.buffer]);
 
     } catch (err: any) {
         toast({ variant: 'destructive', title: "QR Generation Error", description: err.message || "An unexpected error occurred" });
+        setIsEncoding(false);
     }
 
-  }, [decoyMessage, secretMessage, postEncode, toast]);
-
-  useEffect(() => {
-    if (encodeResult?.encodedImageData) {
-        const { encodedImageData } = encodeResult;
-        
-        const canvas = document.createElement('canvas');
-        canvas.width = encodedImageData.width;
-        canvas.height = encodedImageData.height;
-        const ctx = canvas.getContext('2d');
-        if (!ctx) {
-            toast({ variant: 'destructive', title: 'Canvas Error', description: 'Failed to create canvas for final image.' });
-            return;
-        }
-        ctx.putImageData(encodedImageData, 0, 0);
-
-        // Update the preview to show the final (subtly modified) QR code
-        setQrCodeDataUrl(canvas.toDataURL('image/png'));
-        
-        toast({
-            title: "Encoding Successful!",
-            description: "Your QR code is ready to download.",
-        });
-        resetEncode();
-    }
-  }, [encodeResult, resetEncode, toast]);
-
-  useEffect(() => {
-    if (encodeError) {
-      const errorMessage = (encodeError as Error)?.message || "";
-      let description = "An unexpected error occurred during encoding.";
-      if (errorMessage.includes("Message too long")) {
-        description = "Your message is too long for this image. Try a shorter message or a larger image.";
-      }
-      toast({
-        variant: "destructive",
-        title: "Encoding Error",
-        description: description,
-      });
-    }
-  }, [encodeError, toast]);
+  }, [decoyMessage, secretMessage, toast]);
   
   const handleGenerateDecoy = useCallback(async () => {
     if (!decoyPrompt) return;
@@ -242,41 +230,43 @@ export default function QRCloak() {
         return;
     };
     
+    setIsDecoding(true);
+
     try {
         const imageData = await getImageData(decodeImagePreview);
-        postDecode({ imageData }, [imageData.data.buffer]);
+        const worker = new Worker("/qr-decode-worker.js");
+        worker.onmessage = (e) => {
+            setDecodedMessage(e.data.message);
+            if (e.data.message) {
+                toast({
+                title: "Decoding Successful!",
+                description: "The secret message has been extracted.",
+                });
+            } else {
+                toast({
+                    variant: "destructive",
+                    title: "No Hidden Message",
+                    description: "No secret message could be found in this QR code.",
+                });
+            }
+            setIsDecoding(false);
+            worker.terminate();
+        }
+        worker.onerror = (err) => {
+            toast({
+                variant: "destructive",
+                title: "Decoding Error",
+                description: err.message || "An unknown error occurred."
+            });
+            setIsDecoding(false);
+            worker.terminate();
+        }
+        worker.postMessage({ imageData }, [imageData.data.buffer]);
     } catch (err: any) {
         toast({ variant: 'destructive', title: 'Decode Error', description: err.message || 'Could not process image.'})
+        setIsDecoding(false);
     }
-  }, [decodeImagePreview, postDecode, toast])
-  
-   useEffect(() => {
-    if (decodeResult) {
-      setDecodedMessage(decodeResult.message);
-      if (decodeResult.message) {
-        toast({
-          title: "Decoding Successful!",
-          description: "The secret message has been extracted.",
-        });
-      } else {
-        toast({
-            variant: "destructive",
-            title: "No Hidden Message",
-            description: "No secret message could be found in this QR code.",
-        });
-      }
-    }
-  }, [decodeResult, toast]);
-  
-  useEffect(() => {
-    if (decodeError) {
-      toast({
-        variant: "destructive",
-        title: "Decoding Error",
-        description: decodeError.message || "An unknown error occurred."
-      });
-    }
-  }, [decodeError, toast]);
+  }, [decodeImagePreview, toast])
   
   
   return (

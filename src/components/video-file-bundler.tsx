@@ -12,7 +12,6 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
-import { useWorker } from "@/hooks/use-worker";
 import { cn } from "@/lib/utils";
 import {
   Download,
@@ -46,23 +45,11 @@ export default function VideoFileBundler() {
 
   // --- Encode state
   const [secretFile, setSecretFile] = useState<File | null>(null);
-  const {
-    postMessage: postEncode,
-    result: encodeResult,
-    error: encodeError,
-    loading: isEncoding,
-    reset: resetEncode,
-  } = useWorker("/video-bundler-encode-worker.js");
+  const [isEncoding, setIsEncoding] = useState(false);
 
 
   // --- Decode state
-  const {
-    postMessage: postDecode,
-    result: decodeResult,
-    error: decodeError,
-    loading: isDecoding,
-    reset: resetDecode,
-  } = useWorker("/video-bundler-decode-worker.js");
+  const [isDecoding, setIsDecoding] = useState(false);
   const decodeFileInputRef = useRef<HTMLInputElement>(null);
 
   const isProcessing = isEncoding || isDecoding;
@@ -71,15 +58,15 @@ export default function VideoFileBundler() {
     setCoverVideoFile(null);
     setCoverVideoPreview(null);
     setSecretFile(null);
-    resetEncode();
-  }, [resetEncode]);
+    setIsEncoding(false);
+  }, []);
 
   const resetDecodeState = useCallback(() => {
     setCoverVideoFile(null);
     setCoverVideoPreview(null);
     if (decodeFileInputRef.current) decodeFileInputRef.current.value = "";
-    resetDecode();
-  }, [resetDecode]);
+    setIsDecoding(false);
+  }, []);
 
   const handleDownload = useCallback((blob: Blob, filename: string) => {
     const url = URL.createObjectURL(blob);
@@ -102,6 +89,8 @@ export default function VideoFileBundler() {
       });
       return;
     }
+    
+    setIsEncoding(true);
 
     try {
         const secretFileBuffer = await secretFile.arrayBuffer();
@@ -113,75 +102,82 @@ export default function VideoFileBundler() {
             secretFileType: secretFile.type,
         };
 
-        postEncode(payload, [secretFileBuffer]);
+        const worker = new Worker('/video-bundler-encode-worker.js');
+        worker.onmessage = (e) => {
+            const { encodedBlob } = e.data;
+            const extension = coverVideoFile.name.split('.').pop();
+            handleDownload(encodedBlob, `bundle-${coverVideoFile.name.replace(`.${extension}`, '')}.mp4`);
+            toast({
+                title: "Encoding Successful!",
+                description: "Your bundled video is downloading.",
+            });
+            setIsEncoding(false);
+            resetEncodeState();
+            worker.terminate();
+        };
+
+        worker.onerror = (err) => {
+            toast({
+                variant: "destructive",
+                title: "Encoding Error",
+                description: err.message || "An unknown error occurred during encoding.",
+            });
+            setIsEncoding(false);
+            worker.terminate();
+        };
+
+        worker.postMessage(payload, [secretFileBuffer]);
     } catch (err: any) {
         toast({
             variant: "destructive",
             title: "Encoding Error",
             description: err.message || "Could not process files.",
         });
+        setIsEncoding(false);
     }
-  }, [coverVideoFile, secretFile, postEncode, toast]);
+  }, [coverVideoFile, secretFile, postEncode, toast, handleDownload, resetEncodeState]);
 
-  useEffect(() => {
-    if (encodeResult && coverVideoFile) {
-        const extension = coverVideoFile.name.split('.').pop();
-        handleDownload(encodeResult.encodedBlob, `bundle-${coverVideoFile.name.replace(`.${extension}`, '')}.mp4`);
-        toast({
-            title: "Encoding Successful!",
-            description: "Your bundled video is downloading.",
-        });
-        resetEncodeState();
-    }
-  }, [encodeResult, coverVideoFile, handleDownload, toast, resetEncodeState]);
-
-  useEffect(() => {
-    if (encodeError) {
-      toast({
-        variant: "destructive",
-        title: "Encoding Error",
-        description: encodeError.message || "An unknown error occurred during encoding.",
-      });
-    }
-  }, [encodeError, toast]);
 
   // --- DECODING ---
   const handleDecode = useCallback(async () => {
     if (!coverVideoFile) return;
 
+    setIsDecoding(true);
+
     try {
-        postDecode({ videoFile: coverVideoFile });
+        const worker = new Worker('/video-bundler-decode-worker.js');
+        worker.onmessage = (e) => {
+            const { secretFileBuffer, secretFileName, secretFileType } = e.data;
+            const blob = new Blob([secretFileBuffer], { type: secretFileType });
+            handleDownload(blob, secretFileName);
+            toast({
+                title: "Decoding Successful",
+                description: "The hidden file is downloading.",
+            });
+            setIsDecoding(false);
+            resetDecodeState();
+            worker.terminate();
+        }
+        worker.onerror = (err) => {
+             toast({
+                variant: "destructive",
+                title: "Decoding Failed",
+                description: err.message || "An unknown error occurred.",
+            });
+            setIsDecoding(false);
+            worker.terminate();
+        }
+
+        worker.postMessage({ videoFile: coverVideoFile });
     } catch(err: any) {
          toast({
             variant: "destructive",
             title: "Decoding Error",
             description: err.message || "Could not process video file.",
         });
+        setIsDecoding(false);
     }
-  }, [coverVideoFile, postDecode, toast]);
-
-  useEffect(() => {
-    if (decodeResult) {
-      const { secretFileBuffer, secretFileName, secretFileType } = decodeResult;
-      const blob = new Blob([secretFileBuffer], { type: secretFileType });
-      handleDownload(blob, secretFileName);
-      toast({
-        title: "Decoding Successful",
-        description: "The hidden file is downloading.",
-      });
-      resetDecodeState();
-    }
-  }, [decodeResult, handleDownload, toast, resetDecodeState]);
-
-   useEffect(() => {
-    if (decodeError) {
-      toast({
-        variant: "destructive",
-        title: "Decoding Failed",
-        description: decodeError.message || "An unknown error occurred.",
-      });
-    }
-  }, [decodeError, toast]);
+  }, [coverVideoFile, postDecode, toast, handleDownload, resetDecodeState]);
 
 
   const FileUploader = ({
@@ -396,7 +392,7 @@ export default function VideoFileBundler() {
                   </div>
                 </CardContent>
                 <CardFooter className="flex-col gap-2">
-                   {isEncoding && (
+                   {isProcessing && (
                       <div className="w-full text-center mb-2 animate-fade-in">
                           <Loader2 className="mr-2 h-4 w-4 animate-spin inline-block" />
                           <p className="text-sm text-muted-foreground inline-block">Appending data...</p>
@@ -407,7 +403,7 @@ export default function VideoFileBundler() {
                     disabled={!coverVideoFile || !secretFile || isProcessing}
                     className="w-full"
                   >
-                    {isEncoding ? (
+                    {isProcessing ? (
                       <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                     ) : (
                       <Download className="mr-2 h-4 w-4" />
@@ -447,7 +443,7 @@ export default function VideoFileBundler() {
               />
             </CardContent>
             <CardFooter className="flex-col gap-2">
-                 {isDecoding && (
+                 {isProcessing && (
                     <div className="w-full text-center mb-2 animate-fade-in">
                         <Loader2 className="mr-2 h-4 w-4 animate-spin inline-block" />
                         <p className="text-sm text-muted-foreground inline-block">Searching for hidden file...</p>
@@ -458,7 +454,7 @@ export default function VideoFileBundler() {
                 disabled={!coverVideoFile || isProcessing}
                 className="w-full"
               >
-                {isDecoding ? (
+                {isProcessing ? (
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                 ) : (
                   <Unlock className="mr-2 h-4 w-4" />

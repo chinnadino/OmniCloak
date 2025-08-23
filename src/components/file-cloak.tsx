@@ -14,7 +14,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
-import { useWorker } from "@/hooks/use-worker";
 import { cn } from "@/lib/utils";
 import { generateAudio } from "@/ai/flows/audio-generation";
 import {
@@ -37,6 +36,7 @@ import {
   type ChangeEvent,
   type DragEvent,
   useEffect,
+  useCallback,
 } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "./ui/tabs";
 
@@ -98,82 +98,14 @@ export default function FileCloak({ fileType }: FileCloakProps) {
   const [showUncloakPassword, setShowUncloakPassword] = useState(false);
   const [uncloakedMessage, setUncloakedMessage] = useState<string | null>(null);
 
-  // --- Worker Hooks ---
-  const { postMessage: postEncode, result: encodeResult, error: encodeError, loading: isEncoding, reset: resetEncodeWorker } = useWorker(config.encodeWorker);
-  const { postMessage: postDecode, result: decodeResult, error: decodeError, loading: isDecoding, reset: resetDecodeWorker } = useWorker(config.decodeWorker);
+  const [isLoading, setIsLoading] = useState(false);
 
-  const isLoading = isEncoding || isDecoding || isGenerating;
 
   // Reset states on mount/fileType change
   useEffect(() => {
     resetAllStates();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fileType]);
-
-  // Effect to handle encoding results
-  useEffect(() => {
-    if (encodeResult) {
-      const { encodedBlob } = encodeResult;
-      const cloakedFileName = file?.name.includes('.') 
-          ? file.name.replace(/\.(?=[^.]*$)/, '.cloaked.')
-          : `${file?.name}.cloaked`;
-
-      handleDownload(encodedBlob, cloakedFileName);
-      toast({
-        title: "File Cloaking Successful!",
-        description: "Your cloaked file is downloading.",
-      });
-    }
-  }, [encodeResult, file?.name, toast]);
-
-  useEffect(() => {
-    if (encodeError) {
-      toast({
-        variant: "destructive",
-        title: "Cloaking Error",
-        description: "An unexpected error occurred during cloaking. Please try again.",
-      });
-    }
-  }, [encodeError, toast]);
-
-  // Effect to handle decoding results
-  useEffect(() => {
-    if (decodeResult) {
-      setUncloakedMessage(decodeResult.message);
-      toast({
-        title: "Uncloaking Successful!",
-        description: "The secret message has been extracted.",
-      });
-    }
-  }, [decodeResult]);
-
-  useEffect(() => {
-    if (decodeError) {
-      let title = "Uncloaking Error";
-      let description: string;
-      const errorMessage = (decodeError as Error).message;
-
-      switch (errorMessage) {
-        case "password is required":
-          description = "File is encrypted. Please enter a password.";
-          break;
-        case "decryption failed":
-          description = "Uncloaking failed. The password may be incorrect.";
-          break;
-        case "No secret message found":
-          description = "Uncloaking failed. No secret message was found in this file.";
-          break;
-        default:
-          description = "An unexpected error occurred during uncloaking.";
-          break;
-      }
-      
-      toast({
-        variant: "destructive",
-        title: title,
-        description,
-      });
-    }
-  }, [decodeError, toast]);
 
   const resetAllStates = () => {
       setFile(null);
@@ -186,8 +118,7 @@ export default function FileCloak({ fileType }: FileCloakProps) {
       setAspectRatio(null);
       setPrompt("");
       setSourceTab("upload");
-      resetEncodeWorker();
-      resetDecodeWorker();
+      setIsLoading(false);
   };
 
   const handleFileSelect = (selectedFile: File | null) => {
@@ -231,6 +162,7 @@ export default function FileCloak({ fileType }: FileCloakProps) {
     }
     
     setIsGenerating(true);
+    setIsLoading(true);
     setGenerationStatus(fileType === 'video' ? 'Generating video... this can take a minute or two.' : 'Generating audio...');
     resetAllStates();
 
@@ -251,7 +183,7 @@ export default function FileCloak({ fileType }: FileCloakProps) {
       toast({ variant: 'destructive', title: 'Generation Failed', description: err.message || "An unknown error occurred." });
     } finally {
       setIsGenerating(false);
-      setGenerationStatus(null);
+      setIsLoading(false);
     }
   }
 
@@ -266,15 +198,34 @@ export default function FileCloak({ fileType }: FileCloakProps) {
       });
       return;
     }
+    setIsLoading(true);
     const fileBuffer = await file.arrayBuffer();
-    postEncode(
-      {
-        fileBuffer,
-        message,
-        password,
-      },
-      [fileBuffer]
-    );
+
+    const worker = new Worker(config.encodeWorker);
+    worker.onmessage = (e) => {
+        const { encodedBlob } = e.data;
+        const cloakedFileName = file?.name.includes('.') 
+            ? file.name.replace(/\.(?=[^.]*$)/, '.cloaked.')
+            : `${file?.name}.cloaked`;
+
+        handleDownload(encodedBlob, cloakedFileName);
+        toast({
+            title: "File Cloaking Successful!",
+            description: "Your cloaked file is downloading.",
+        });
+        setIsLoading(false);
+        worker.terminate();
+    };
+    worker.onerror = (err) => {
+        toast({
+            variant: "destructive",
+            title: "Cloaking Error",
+            description: err.message || "An unexpected error occurred during cloaking. Please try again.",
+        });
+        setIsLoading(false);
+        worker.terminate();
+    };
+    worker.postMessage({ fileBuffer, message, password }, [fileBuffer]);
   };
 
   const handleUncloak = async () => {
@@ -286,13 +237,51 @@ export default function FileCloak({ fileType }: FileCloakProps) {
       });
       return;
     }
+    setIsLoading(true);
     const fileBuffer = await file.arrayBuffer();
-    postDecode({ fileBuffer, password: uncloakPassword }, [
-      fileBuffer,
-    ]);
+
+    const worker = new Worker(config.decodeWorker);
+    worker.onmessage = (e) => {
+        setUncloakedMessage(e.data.message);
+        toast({
+            title: "Uncloaking Successful!",
+            description: "The secret message has been extracted.",
+        });
+        setIsLoading(false);
+        worker.terminate();
+    }
+    worker.onerror = (err) => {
+      let title = "Uncloaking Error";
+      let description: string;
+      const errorMessage = err.message;
+
+      switch (errorMessage) {
+        case "password is required":
+          description = "File is encrypted. Please enter a password.";
+          break;
+        case "decryption failed":
+          description = "Uncloaking failed. The password may be incorrect.";
+          break;
+        case "No secret message found":
+          description = "Uncloaking failed. No secret message was found in this file.";
+          break;
+        default:
+          description = "An unexpected error occurred during uncloaking.";
+          break;
+      }
+      
+      toast({
+        variant: "destructive",
+        title: title,
+        description,
+      });
+      setIsLoading(false);
+      worker.terminate();
+    }
+    worker.postMessage({ fileBuffer, password: uncloakPassword }, [fileBuffer]);
   };
 
-  const handleDownload = (blob: Blob, filename: string) => {
+  const handleDownload = useCallback((blob: Blob, filename: string) => {
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
@@ -301,7 +290,7 @@ export default function FileCloak({ fileType }: FileCloakProps) {
     link.click();
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
-  };
+  }, []);
 
   const renderMedia = () => {
     if (!mediaPreview) return null;
@@ -493,7 +482,7 @@ export default function FileCloak({ fileType }: FileCloakProps) {
                 disabled={!file || !message || isLoading}
                 className="w-full"
               >
-                {isEncoding ? (
+                {isLoading && !isGenerating ? (
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                 ) : (
                   <Lock className="mr-2 h-4 w-4" />
@@ -557,7 +546,7 @@ export default function FileCloak({ fileType }: FileCloakProps) {
                 disabled={!file || isLoading}
                 className="w-full"
               >
-                {isDecoding ? (
+                {isLoading && !isGenerating ? (
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                 ) : (
                   <Unlock className="mr-2 h-4 w-4" />

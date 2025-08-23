@@ -16,7 +16,6 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
-import { useWorker } from "@/hooks/use-worker";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { generateImage } from "@/ai/flows/image-generation";
@@ -44,6 +43,7 @@ import {
   type ChangeEvent,
   type DragEvent,
   useEffect,
+  useCallback,
 } from "react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "./ui/tooltip";
 import { Progress } from "./ui/progress";
@@ -106,26 +106,16 @@ export default function ImageCloak() {
   const [message, setMessage] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const {
-    postMessage: postEncode,
-    result: encodeResult,
-    error: encodeError,
-    loading: isEncoding,
-    reset: resetEncodeWorker,
-  } = useWorker('/image-encode-worker.js');
+  const [isEncoding, setIsEncoding] = useState(false);
+  
   const [isAiSuggesting, setIsAiSuggesting] = useState(false);
   const [suggestion, setSuggestion] = useState<SuggestIdealLengthOutput | null>(null);
+  const [decodedMessage, setDecodedMessage] = useState<string | null>(null);
 
   // Decode state
   const [decodePassword, setDecodePassword] = useState("");
   const [showDecodePassword, setShowDecodePassword] = useState(false);
-  const {
-    postMessage: postDecode,
-    result: decodeResult,
-    error: decodeError,
-    loading: isDecoding,
-    reset: resetDecodeWorker,
-  } = useWorker('/image-decode-worker.js');
+  const [isDecoding, setIsDecoding] = useState(false);
 
   const isLoading =
     isEncoding || isDecoding || isGenerating || isAiSuggesting;
@@ -212,14 +202,13 @@ export default function ImageCloak() {
     setPassword("");
     setDecodePassword("");
     setSuggestion(null);
+    setDecodedMessage(null);
     if (fileInputRef.current) {
       fileInputRef.current.value = "";
     }
-    resetEncodeWorker();
-    resetDecodeWorker();
   };
 
-  const handleDownload = (blob: Blob, filename: string) => {
+  const handleDownload = useCallback((blob: Blob, filename: string) => {
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
@@ -228,7 +217,7 @@ export default function ImageCloak() {
     link.click();
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
-  };
+  }, []);
 
   // --- IMAGE GENERATION ---
   const handleGenerate = async () => {
@@ -248,6 +237,31 @@ export default function ImageCloak() {
     }
   }
 
+  const getHelper = (file: File): Promise<ImageData> => {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const dataUrl = e.target?.result as string;
+        const img = document.createElement('img');
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          canvas.width = img.width;
+          canvas.height = img.height;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) {
+            return reject(new Error('Could not create canvas context.'));
+          }
+          ctx.drawImage(img, 0, 0);
+          const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+          resolve(imageData);
+        };
+        img.onerror = () => reject(new Error('Could not load the image for processing.'));
+        img.src = dataUrl;
+      };
+      reader.onerror = () => reject(new Error('Could not read the selected image file.'));
+      reader.readAsDataURL(file);
+    });
+  };
 
   // --- ENCODING LOGIC ---
   const handleEncode = async () => {
@@ -259,92 +273,64 @@ export default function ImageCloak() {
       });
       return;
     }
+    
+    setIsEncoding(true);
 
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      const dataUrl = e.target?.result as string;
-      const img = document.createElement('img');
-      img.onload = () => {
-        const canvas = document.createElement('canvas');
-        canvas.width = img.width;
-        canvas.height = img.height;
-        const ctx = canvas.getContext('2d');
-        if (!ctx) {
-          toast({
-            variant: 'destructive',
-            title: 'Canvas Error',
-            description: 'Could not create canvas context.',
-          });
-          return;
-        }
-        ctx.drawImage(img, 0, 0);
-        const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-        postEncode({ imageData, message, password }, [imageData.data.buffer]);
-      };
-      img.onerror = () => {
-        toast({
-          variant: 'destructive',
-          title: 'Image Load Error',
-          description: 'Could not load the image for processing.',
-        });
-      };
-      img.src = dataUrl;
-    };
-    reader.onerror = () => {
-      toast({
-        variant: 'destructive',
-        title: 'File Read Error',
-        description: 'Could not read the selected image file.',
-      });
-    };
-    reader.readAsDataURL(imageFile);
+    try {
+        const imageData = await getHelper(imageFile);
+        const worker = new Worker('/image-encode-worker.js');
+
+        worker.onmessage = (e) => {
+            const { encodedImageData } = e.data;
+            const canvas = document.createElement('canvas');
+            canvas.width = encodedImageData.width;
+            canvas.height = encodedImageData.height;
+            const ctx = canvas.getContext('2d');
+            if (!ctx) {
+                toast({ variant: 'destructive', title: 'Canvas Error', description: 'Failed to create canvas for final image.' });
+                setIsEncoding(false);
+                return;
+            }
+            ctx.putImageData(encodedImageData, 0, 0);
+
+            canvas.toBlob((blob) => {
+                if (blob) {
+                    handleDownload(blob, `cloaked-${imageFile.name}.png`);
+                    toast({
+                        title: "Encoding Successful!",
+                        description: "Your new image is downloading.",
+                    });
+                } else {
+                     toast({ variant: 'destructive', title: 'Encoding Error', description: 'Failed to create image blob for download.' });
+                }
+                setIsEncoding(false);
+            }, 'image/png');
+            worker.terminate();
+        };
+
+        worker.onerror = (err) => {
+            const errorMessage = err.message || "";
+            let description = "An unexpected error occurred during encoding. Please try again.";
+            if (errorMessage.includes("Message too long")) {
+                description = "Your message is too long for this image. Try a shorter message or a larger image.";
+            }
+            toast({
+                variant: "destructive",
+                title: "Encoding Error",
+                description: description,
+            });
+            setIsEncoding(false);
+            worker.terminate();
+        };
+
+        worker.postMessage({ imageData, message, password }, [imageData.data.buffer]);
+
+    } catch (err: any) {
+        toast({ variant: 'destructive', title: 'Error', description: err.message });
+        setIsEncoding(false);
+    }
   };
 
-  useEffect(() => {
-    if (encodeResult?.encodedImageData && imageFile) {
-        const { encodedImageData } = encodeResult;
-        
-        const canvas = document.createElement('canvas');
-        canvas.width = encodedImageData.width;
-        canvas.height = encodedImageData.height;
-        const ctx = canvas.getContext('2d');
-        if (!ctx) {
-            toast({ variant: 'destructive', title: 'Canvas Error', description: 'Failed to create canvas for final image.' });
-            return;
-        }
-        ctx.putImageData(encodedImageData, 0, 0);
-
-        canvas.toBlob((blob) => {
-            if (blob) {
-                handleDownload(blob, `cloaked-${imageFile.name}.png`);
-                toast({
-                    title: "Encoding Successful!",
-                    description: "Your new image is downloading.",
-                });
-            } else {
-                 toast({ variant: 'destructive', title: 'Encoding Error', description: 'Failed to create image blob for download.' });
-            }
-        }, 'image/png');
-
-        resetEncodeWorker();
-    }
-  }, [encodeResult, imageFile, toast, resetEncodeWorker]);
-
-  useEffect(() => {
-    if (encodeError) {
-      const errorMessage = (encodeError as Error)?.message || "";
-      let description = "An unexpected error occurred during encoding. Please try again.";
-      if (errorMessage.includes("Message too long")) {
-        description = "Your message is too long for this image. Try a shorter message or a larger image.";
-      }
-      toast({
-        variant: "destructive",
-        title: "Encoding Error",
-        description: description,
-      });
-      resetEncodeWorker();
-    }
-  }, [encodeError, toast, resetEncodeWorker]);
 
   // --- DECODING LOGIC ---
   const handleDecode = async () => {
@@ -353,6 +339,9 @@ export default function ImageCloak() {
         return;
     }
     
+    setIsDecoding(true);
+    setDecodedMessage(null);
+
     const img = document.createElement('img');
     img.onload = () => {
         const canvas = document.createElement('canvas');
@@ -361,49 +350,56 @@ export default function ImageCloak() {
         const ctx = canvas.getContext('2d');
         if (!ctx) {
             toast({ variant: "destructive", title: "Canvas Error", description: "Could not create canvas context for decoding." });
+            setIsDecoding(false);
             return;
         }
         ctx.drawImage(img, 0, 0);
         const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-        postDecode({ imageData, password: decodePassword }, [imageData.data.buffer]);
+        
+        const worker = new Worker('/image-decode-worker.js');
+        worker.onmessage = (e) => {
+            setDecodedMessage(e.data.message);
+            setIsDecoding(false);
+            worker.terminate();
+        };
+        worker.onerror = (err) => {
+            const errorMessage = err.message;
+            let title = "Decoding Error";
+            let description: string;
+
+            switch (errorMessage) {
+                case 'Incorrect password':
+                description = "The password provided was incorrect. Please try again.";
+                break;
+                case 'password is required':
+                title = "Password Required";
+                description = "This message is encrypted. Please provide a password to decode it.";
+                break;
+                case 'No message found':
+                title = "Message Not Found";
+                description = "No hidden message could be found in this image.";
+                break;
+                default:
+                description = "An unexpected error occurred during decoding. The image may not contain a message or is corrupted.";
+                break;
+            }
+            
+            toast({
+                variant: "destructive",
+                title: title,
+                description,
+            });
+            setIsDecoding(false);
+            worker.terminate();
+        }
+        worker.postMessage({ imageData, password: decodePassword }, [imageData.data.buffer]);
     };
     img.onerror = () => {
         toast({ variant: "destructive", title: "Image Load Error", description: "Could not load the image for decoding." });
+        setIsDecoding(false);
     };
     img.src = imagePreview;
   };
-
-  useEffect(() => {
-    if (decodeError) {
-      const errorMessage = (decodeError as Error).message;
-      let title = "Decoding Error";
-      let description: string;
-
-      switch (errorMessage) {
-        case 'Incorrect password':
-          description = "The password provided was incorrect. Please try again.";
-          break;
-        case 'password is required':
-          title = "Password Required";
-          description = "This message is encrypted. Please provide a password to decode it.";
-          break;
-        case 'No message found':
-          title = "Message Not Found";
-          description = "No hidden message could be found in this image.";
-          break;
-        default:
-          description = "An unexpected error occurred during decoding. The image may not contain a message or is corrupted.";
-          break;
-      }
-      
-      toast({
-        variant: "destructive",
-        title: title,
-        description,
-      });
-      resetDecodeWorker();
-    }
-  }, [decodeError, toast, resetDecodeWorker]);
 
   const messageProgress = suggestion
     ? (message.length / suggestion.idealLength) * 100
@@ -699,11 +695,11 @@ export default function ImageCloak() {
                   </div>
                 )}
 
-                {decodeResult?.message && (
+                {decodedMessage && (
                   <div className="space-y-2 animate-fade-in">
                     <Label>Decoded Secret Message</Label>
                     <Textarea
-                      value={decodeResult.message}
+                      value={decodedMessage}
                       readOnly
                       rows={4}
                       className="font-code"
@@ -711,7 +707,7 @@ export default function ImageCloak() {
                   </div>
                 )}
 
-                {!isDecoding && decodeResult === null && (
+                {!isDecoding && !decodedMessage && (
                   <Alert variant="default" className="bg-muted/50">
                     <FileQuestion className="h-4 w-4" />
                     <AlertTitle>Ready to Decode</AlertTitle>
