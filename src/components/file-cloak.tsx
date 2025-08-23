@@ -238,42 +238,45 @@ export default function FileCloak({ fileType }: FileCloakProps) {
       return;
     }
     setIsLoading(true);
+    setUncloakedMessage(null);
     const fileBuffer = await file.arrayBuffer();
 
     const worker = new Worker(config.decodeWorker);
     worker.onmessage = (e) => {
-        setUncloakedMessage(e.data.message);
-        toast({
-            title: "Uncloaking Successful!",
-            description: "The secret message has been extracted.",
-        });
+        if (e.data.error) {
+            let title = "Uncloaking Error";
+            let description = "An unexpected error occurred.";
+
+            switch (e.data.error) {
+                case "password is required":
+                    title = "Password Required";
+                    description = "This file is encrypted. Please provide a password.";
+                    break;
+                case "decryption failed":
+                    title = "Incorrect Password";
+                    description = "The password you entered is incorrect. Please try again.";
+                    break;
+                case "No secret message found":
+                    title = "Message Not Found";
+                    description = "No secret message could be found in this file.";
+                    break;
+            }
+            toast({ variant: "destructive", title, description });
+        } else {
+            setUncloakedMessage(e.data.message);
+            toast({
+                title: "Uncloaking Successful!",
+                description: "The secret message has been extracted.",
+            });
+        }
         setIsLoading(false);
         worker.terminate();
     }
     worker.onerror = (err) => {
-      let title = "Uncloaking Error";
-      let description: string;
-      const errorMessage = err.message;
-
-      switch (errorMessage) {
-        case "password is required":
-          description = "File is encrypted. Please enter a password.";
-          break;
-        case "decryption failed":
-          description = "Uncloaking failed. The password may be incorrect.";
-          break;
-        case "No secret message found":
-          description = "Uncloaking failed. No secret message was found in this file.";
-          break;
-        default:
-          description = "An unexpected error occurred during uncloaking.";
-          break;
-      }
-      
       toast({
         variant: "destructive",
-        title: title,
-        description,
+        title: "Uncloaking Error",
+        description: "An unexpected error occurred during uncloaking.",
       });
       setIsLoading(false);
       worker.terminate();
