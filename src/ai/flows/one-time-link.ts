@@ -7,33 +7,18 @@
  * - revealSecret - A function that retrieves a secret by its ID and then deletes it.
  */
 
-import {z} from 'genkit';
 import { v4 as uuidv4 } from 'uuid';
+import {
+    CreateSecretInput,
+    CreateSecretOutput,
+    RevealSecretInput,
+    RevealSecretOutput
+} from './one-time-link-types';
+
 
 // In-memory store for the secrets. This is viable for a single-process server
 // environment like the Genkit dev server. It will reset if the server restarts.
 const secretStore = new Map<string, string>();
-
-export const CreateSecretInputSchema = z.object({
-  message: z.string().describe('The secret message to store.'),
-});
-export type CreateSecretInput = z.infer<typeof CreateSecretInputSchema>;
-
-export const CreateSecretOutputSchema = z.object({
-  secretId: z.string().describe('The unique ID for the created secret.'),
-});
-export type CreateSecretOutput = z.infer<typeof CreateSecretOutputSchema>;
-
-
-export const RevealSecretInputSchema = z.object({
-  secretId: z.string().describe('The unique ID of the secret to reveal.'),
-});
-export type RevealSecretInput = z.infer<typeof RevealSecretInputSchema>;
-
-export const RevealSecretOutputSchema = z.object({
-  message: z.string().nullable().describe('The secret message, or null if not found.'),
-});
-export type RevealSecretOutput = z.infer<typeof RevealSecretOutputSchema>;
 
 
 /**
