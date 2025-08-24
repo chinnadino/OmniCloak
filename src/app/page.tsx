@@ -53,7 +53,6 @@ export default function LoginPage() {
             description: 'Please verify your email before logging in.',
           });
           router.push(`/verify-email?email=${encodeURIComponent(email)}`);
-          // No need to set isLoading to false, as we are redirecting away
           return;
         }
 
@@ -61,7 +60,10 @@ export default function LoginPage() {
           title: 'Login Successful',
           description: "Welcome back! You're being redirected.",
         });
+        
+        // Don't await this, let it run in the background
         logLogin('success', { email: user.email! });
+        
         router.push('/app');
       })
       .catch((error: any) => {
@@ -75,7 +77,10 @@ export default function LoginPage() {
           description = error.message;
           reason = error.code;
         }
+        
+        // Don't await this either
         logLogin('failure', { email, reason });
+
         toast({
           variant: 'destructive',
           title: 'Login Failed',
@@ -107,12 +112,8 @@ export default function LoginPage() {
        if (error.code === 'auth/too-many-requests') {
           description = "You've requested a password reset too many times. Please wait a moment before trying again.";
        } else if (error.code !== 'auth/user-not-found') {
-          // We don't want to reveal if a user exists or not for security reasons,
-          // but we can log other errors.
           console.error("Password reset error:", error);
        }
-       // For user-facing toast, we always show a generic success message
-       // to avoid user enumeration attacks. The actual error is logged to console.
         toast({
           title: "Password Reset Requested",
           description: "If an account with that email exists, a reset link has been sent. Please check your spam folder.",
