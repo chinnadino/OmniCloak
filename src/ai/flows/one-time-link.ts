@@ -65,3 +65,4 @@ export async function revealSecret(
   }
   return { secret: null };
 }
+
