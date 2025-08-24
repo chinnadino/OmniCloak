@@ -358,41 +358,46 @@ export default function ImageCloak() {
         
         const worker = new Worker('/image-decode-worker.js');
         worker.onmessage = (e) => {
-            setDecodedMessage(e.data.message);
-            toast({
-                title: "Decoding Successful!",
-                description: "The secret message has been extracted.",
-            });
+            const { message, error } = e.data;
+            if (error) {
+                let title = "Decoding Error";
+                let description = "An unexpected error occurred.";
+                
+                switch (error) {
+                    case 'Incorrect password':
+                        title = 'Incorrect Password';
+                        description = "The password provided was incorrect. Please try again.";
+                        break;
+                    case 'password is required':
+                        title = "Password Required";
+                        description = "This message is encrypted. Please provide a password to decode it.";
+                        break;
+                    case 'No message found':
+                        title = "Message Not Found";
+                        description = "No hidden message could be found in this image.";
+                        break;
+                    default:
+                        description = error;
+                        break;
+                }
+                
+                toast({ variant: 'destructive', title, description });
+            } else {
+                setDecodedMessage(message);
+                toast({
+                    title: "Decoding Successful!",
+                    description: "The secret message has been extracted.",
+                });
+            }
             setIsDecoding(false);
             worker.terminate();
         };
-        worker.onerror = (err) => {
-            const errorMessage = err.message;
-            let title = "Decoding Error";
-            let description: string;
 
-            switch (errorMessage) {
-                case 'Incorrect password':
-                title = 'Incorrect Password';
-                description = "The password provided was incorrect. Please try again.";
-                break;
-                case 'password is required':
-                title = "Password Required";
-                description = "This message is encrypted. Please provide a password to decode it.";
-                break;
-                case 'No message found':
-                title = "Message Not Found";
-                description = "No hidden message could be found in this image.";
-                break;
-                default:
-                description = "An unexpected error occurred during decoding. The image may not contain a message or is corrupted.";
-                break;
-            }
-            
+        worker.onerror = (err) => {
             toast({
                 variant: "destructive",
-                title: title,
-                description,
+                title: "Worker Error",
+                description: "An unexpected error occurred during decoding. The worker may have crashed.",
             });
             setIsDecoding(false);
             worker.terminate();
