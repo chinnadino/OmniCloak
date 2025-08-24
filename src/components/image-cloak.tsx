@@ -359,6 +359,10 @@ export default function ImageCloak() {
         const worker = new Worker('/image-decode-worker.js');
         worker.onmessage = (e) => {
             setDecodedMessage(e.data.message);
+            toast({
+                title: "Decoding Successful!",
+                description: "The secret message has been extracted.",
+            });
             setIsDecoding(false);
             worker.terminate();
         };
@@ -369,6 +373,7 @@ export default function ImageCloak() {
 
             switch (errorMessage) {
                 case 'Incorrect password':
+                title = 'Incorrect Password';
                 description = "The password provided was incorrect. Please try again.";
                 break;
                 case 'password is required':
