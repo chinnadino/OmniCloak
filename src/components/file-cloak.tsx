@@ -119,6 +119,8 @@ export default function FileCloak({ fileType }: FileCloakProps) {
       setPrompt("");
       setSourceTab("upload");
       setIsLoading(false);
+      setIsGenerating(false);
+      setGenerationStatus(null);
   };
 
   const handleFileSelect = (selectedFile: File | null) => {
@@ -156,7 +158,11 @@ export default function FileCloak({ fileType }: FileCloakProps) {
   };
 
   const handleGenerate = async () => {
-    if (!config.generationFlow || !prompt) {
+    if (!config.generationFlow) {
+        toast({ variant: 'destructive', title: "Not Supported", description: `AI generation is not supported for ${fileType}s.`});
+        return;
+    }
+    if (!prompt) {
       toast({ variant: 'destructive', title: "Cannot Generate", description: "Please enter a prompt to generate media."});
       return;
     }
@@ -184,6 +190,7 @@ export default function FileCloak({ fileType }: FileCloakProps) {
     } finally {
       setIsGenerating(false);
       setIsLoading(false);
+      setGenerationStatus(null);
     }
   }
 
@@ -572,4 +579,5 @@ export default function FileCloak({ fileType }: FileCloakProps) {
   );
 }
 
+    
     

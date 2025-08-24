@@ -329,7 +329,6 @@ export default function DualLayerCloak() {
   const handleGenerateDecoy = useCallback(async () => {
     if (!decoyPrompt) return;
     setIsGenerating(true);
-    setIsProcessing(true);
     try {
         const result = await generateDecoyText({ prompt: decoyPrompt });
         setDecoyMessage(result.decoyText);
@@ -338,7 +337,6 @@ export default function DualLayerCloak() {
         toast({ variant: 'destructive', title: 'Generation Failed', description: err.message || 'An unknown error occurred.'});
     } finally {
         setIsGenerating(false);
-        setIsProcessing(false);
     }
   }, [decoyPrompt, toast]);
 
@@ -560,7 +558,7 @@ export default function DualLayerCloak() {
                                     {showDecodeSecretPassword ? <EyeOff /> : <Eye />}
                                     </button>
                                 </div>
-                                <Button onClick={() => handleDecode('secret')} disabled={!imageFile || isProcessing}>
+                                <Button onClick={() => handleDecode('secret')} disabled={!imageFile || isProcessing || !decodeSecretPassword}>
                                     {isProcessing ? <Loader2 className="animate-spin"/> : 'Decode Secret'}
                                 </Button>
                             </div>
@@ -619,3 +617,5 @@ export default function DualLayerCloak() {
     </div>
   );
 }
+
+    

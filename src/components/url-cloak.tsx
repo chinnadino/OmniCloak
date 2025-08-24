@@ -76,12 +76,7 @@ export default function URLCloak() {
   const isLoading = isEncoding || isDecoding;
   
   const isValidUrl = (url: string) => {
-    try {
-        new URL(url);
-        return true;
-    } catch (_) {
-        return false;
-    }
+    return url.startsWith('http://') || url.startsWith('https://');
   }
 
   const handleEncode = async () => {
@@ -98,7 +93,7 @@ export default function URLCloak() {
         toast({
             variant: "destructive",
             title: "Invalid URL",
-            description: "Please enter a valid, functioning URL for the decoy.",
+            description: "Please enter a valid, functioning URL (starting with http:// or https://) for the decoy.",
         });
         return;
     }
@@ -330,3 +325,5 @@ export default function URLCloak() {
     </div>
   );
 }
+
+    
