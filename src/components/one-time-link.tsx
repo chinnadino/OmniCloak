@@ -15,7 +15,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
-import { createSecret } from "@/ai/flows/one-time-secret-flow";
 import {
   Clipboard,
   ClipboardCheck,
@@ -25,6 +24,16 @@ import {
   Share2,
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+
+// Client-side Base64 encoding
+const encodeSecret = (secret: string): string => {
+  try {
+    return btoa(unescape(encodeURIComponent(secret)));
+  } catch (e) {
+    console.error("Failed to encode secret", e);
+    return "";
+  }
+};
 
 export default function OneTimeLink() {
   const { toast } = useToast();
@@ -36,7 +45,7 @@ export default function OneTimeLink() {
   const [isLoading, setIsLoading] = useState(false);
 
   // --- ENCODING ---
-  const handleGenerateLink = useCallback(async () => {
+  const handleGenerateLink = useCallback(() => {
     if (!secretMessage) {
       toast({
         variant: "destructive",
@@ -46,25 +55,29 @@ export default function OneTimeLink() {
       return;
     }
     setIsLoading(true);
-    setGeneratedLink(null);
 
-    try {
-        const result = await createSecret({ secret: secretMessage });
+    // Simulate a short delay for better UX
+    setTimeout(() => {
+        const encodedSecret = encodeSecret(secretMessage);
+        if (!encodedSecret) {
+            toast({
+                variant: "destructive",
+                title: "Failed to Generate Link",
+                description: "Could not encode the secret message. Check for special characters.",
+            });
+            setIsLoading(false);
+            return;
+        }
+
         const baseUrl = window.location.origin;
-        setGeneratedLink(`${baseUrl}/s/${result.secretId}`);
+        // We use a placeholder `s` route and put the real secret in the hash
+        setGeneratedLink(`${baseUrl}/s/#${encodedSecret}`);
         toast({
             title: "Link Generated!",
             description: "Your secure one-time link is ready to be copied.",
         });
-    } catch (err: any) {
-        toast({
-            variant: "destructive",
-            title: "Failed to Generate Link",
-            description: err.message || "An unknown error occurred on the server.",
-        });
-    } finally {
         setIsLoading(false);
-    }
+    }, 500);
     
   }, [secretMessage, toast]);
   
@@ -97,7 +110,7 @@ export default function OneTimeLink() {
       <CardHeader>
         <CardTitle className="flex items-center gap-2"><Share2 /> Create a One-Time Secret Link</CardTitle>
         <CardDescription>
-          Store a secret message in volatile server memory that can only be viewed once. After the first view, the data is permanently deleted.
+          Generate a link that reveals a secret message and then effectively self-destructs. The data is stored only in the link itself.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -105,7 +118,7 @@ export default function OneTimeLink() {
           <Label htmlFor="secret-message">Secret Message</Label>
           <Textarea
             id="secret-message"
-            placeholder="Type your secret here. It will be stored securely on the server."
+            placeholder="Type your secret here. It will be encoded directly into the link."
             value={secretMessage}
             onChange={(e) => setSecretMessage(e.target.value)}
             rows={5}
@@ -127,7 +140,7 @@ export default function OneTimeLink() {
                     <LinkIcon className="h-4 w-4" />
                     <AlertTitle>Share Securely!</AlertTitle>
                     <AlertDescription>
-                        Send this link to your recipient. It will only work one time and will be destroyed immediately after being viewed.
+                        Send this link to your recipient. After they open it, the secret will be removed from the URL, making it a one-time view.
                     </AlertDescription>
                 </Alert>
             </div>

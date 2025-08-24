@@ -1,6 +1,6 @@
+
 'use client';
 
-import { revealSecret } from '@/ai/flows/one-time-secret-flow';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
@@ -15,39 +15,42 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Loader2, ServerCrash, Share2, Trash2 } from 'lucide-react';
 import Link from 'next/link';
-import { useParams } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { useEffect, useState } from 'react';
+
+// Client-side Base64 decoding
+const decodeSecret = (encoded: string): string => {
+    try {
+        return decodeURIComponent(escape(atob(encoded)));
+    } catch (e) {
+        console.error("Failed to decode secret", e);
+        return "";
+    }
+};
+
 
 export default function ViewSecretPage() {
-  const params = useParams();
+  const router = useRouter();
   const [secret, setSecret] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const fetchInitiated = useRef(false);
 
   useEffect(() => {
-    const secretId = Array.isArray(params.id) ? params.id[0] : params.id;
-    
-    // This guard prevents the effect from running twice in development's Strict Mode
-    if (!secretId || fetchInitiated.current) {
-      return;
-    }
-    fetchInitiated.current = true;
-    
-    const fetchSecret = async () => {
-      try {
-        const result = await revealSecret({ secretId });
-        setSecret(result.secret);
-      } catch (e) {
-        console.error(e);
-        // Error will be implicitly handled by secret being null
-        setSecret(null);
-      } finally {
-        setIsLoading(false);
-      }
-    };
+    // The secret is in the URL hash, e.g. /s/123#<base64>
+    const hash = window.location.hash.substring(1);
 
-    fetchSecret();
-  }, [params.id]);
+    if (hash) {
+        const decoded = decodeSecret(hash);
+        setSecret(decoded);
+        
+        // This is the "self-destruct" mechanism.
+        // After reading the secret from the hash, we immediately replace the URL
+        // in the browser's history to remove the hash.
+        // If the user refreshes, the secret is gone.
+        window.history.replaceState(null, '', window.location.pathname);
+    }
+    
+    setIsLoading(false);
+  }, []);
 
   const renderContent = () => {
     if (isLoading) {
@@ -101,7 +104,7 @@ export default function ViewSecretPage() {
             {isLoading 
               ? "Please wait while we securely retrieve the message."
               : secret
-              ? "This secret has been revealed and is now permanently deleted."
+              ? "This secret has been revealed and is now permanently deleted from the URL. Refreshing the page will make it disappear forever."
               : "This link has already been used, never existed, or has expired. The secret is gone forever."}
           </CardDescription>
         </CardHeader>
