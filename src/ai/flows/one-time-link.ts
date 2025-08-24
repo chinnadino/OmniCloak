@@ -40,8 +40,7 @@ const RevealSecretOutputSchema = z.object({
 });
 export type RevealSecretOutput = z.infer<typeof RevealSecretOutputSchema>;
 
-
-export const createSecret = ai.defineFlow(
+const createSecretFlow = ai.defineFlow(
   {
     name: 'createSecretFlow',
     inputSchema: CreateSecretInputSchema,
@@ -55,6 +54,7 @@ export const createSecret = ai.defineFlow(
     setTimeout(() => {
       if (secretStore.has(secretId)) {
         secretStore.delete(secretId);
+        console.log(`Expired and deleted secret: ${secretId}`);
       }
     }, 3600 * 1000);
 
@@ -62,7 +62,8 @@ export const createSecret = ai.defineFlow(
   }
 );
 
-export const revealSecret = ai.defineFlow(
+
+const revealSecretFlow = ai.defineFlow(
   {
     name: 'revealSecretFlow',
     inputSchema: RevealSecretInputSchema,
@@ -77,3 +78,13 @@ export const revealSecret = ai.defineFlow(
     return {secret: null};
   }
 );
+
+
+// Exported functions for client-side use
+export async function createSecret(input: CreateSecretInput): Promise<CreateSecretOutput> {
+    return createSecretFlow(input);
+}
+
+export async function revealSecret(input: RevealSecretInput): Promise<RevealSecretOutput> {
+    return revealSecretFlow(input);
+}
