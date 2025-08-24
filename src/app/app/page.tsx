@@ -10,7 +10,7 @@ import SteganographicBundler from "@/components/steganographic-bundler";
 import { useUIState } from "@/components/ui-state-provider";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
-import { ArrowLeft, Film, Image as ImageIcon, Music, ShieldQuestion, PenTool, Puzzle, Layers, Package, QrCode, Link as LinkIcon, Video, Share2 } from "lucide-react";
+import { ArrowLeft, Film, Image as ImageIcon, Music, PenSquare, Puzzle, Layers, Package, QrCode, Link as LinkIcon, Video, Share2, FileText } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import QRCloak from "@/components/qr-cloak";
@@ -156,7 +156,7 @@ export default function AppPage() {
         <ToolCard
           title="AI Text Cloak"
           description="Hide a secret message inside an AI-generated cover text."
-          icon={<PenTool className="w-12 h-12 mb-4 text-primary" />}
+          icon={<PenSquare className="w-12 h-12 mb-4 text-primary" />}
           onClick={() => handleToolSelect("text")}
           delay="300"
         />
@@ -198,7 +198,7 @@ export default function AppPage() {
         <ToolCard
           title="Document Cloak"
           description="Append a secret message directly to a PDF or other document."
-          icon={<ShieldQuestion className="w-12 h-12 mb-4 text-primary" />}
+          icon={<FileText className="w-12 h-12 mb-4 text-primary" />}
           onClick={() => handleToolSelect("document")}
           delay="700"
         />
