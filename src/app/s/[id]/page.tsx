@@ -20,21 +20,23 @@ import { useParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 
 export default function ViewSecretPage() {
-  const params = useParams<{ id: string }>();
+  const params = useParams();
   const [secret, setSecret] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const fetchInitiated = useRef(false);
 
   useEffect(() => {
+    const secretId = Array.isArray(params.id) ? params.id[0] : params.id;
+    
     // This guard prevents the effect from running twice in development's Strict Mode
-    if (fetchInitiated.current) {
+    if (!secretId || fetchInitiated.current) {
       return;
     }
     fetchInitiated.current = true;
     
     const fetchSecret = async () => {
       try {
-        const result = await revealSecret({ secretId: params.id });
+        const result = await revealSecret({ secretId });
         setSecret(result.secret);
       } catch (e) {
         console.error(e);
@@ -45,11 +47,7 @@ export default function ViewSecretPage() {
       }
     };
 
-    if (params.id) {
-        fetchSecret();
-    } else {
-        setIsLoading(false);
-    }
+    fetchSecret();
   }, [params.id]);
 
   if (isLoading) {
@@ -117,4 +115,3 @@ export default function ViewSecretPage() {
     </div>
   );
 }
-
