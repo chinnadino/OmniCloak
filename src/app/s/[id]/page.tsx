@@ -16,9 +16,11 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Loader2, ServerCrash, Share2, Trash2 } from 'lucide-react';
 import Link from 'next/link';
+import { useParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 
-export default function ViewSecretPage({ params }: { params: { id: string } }) {
+export default function ViewSecretPage() {
+  const params = useParams<{ id: string }>();
   const [secret, setSecret] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const fetchInitiated = useRef(false);
