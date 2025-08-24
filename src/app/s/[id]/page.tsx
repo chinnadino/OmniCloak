@@ -21,7 +21,6 @@ import { useEffect, useRef, useState } from 'react';
 export default function ViewSecretPage({ params }: { params: { id: string } }) {
   const [secret, setSecret] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState(false);
   const fetchInitiated = useRef(false);
 
   useEffect(() => {
@@ -34,23 +33,19 @@ export default function ViewSecretPage({ params }: { params: { id: string } }) {
     const fetchSecret = async () => {
       try {
         const result = await revealSecret({ secretId: params.id });
-        if (result.secret) {
-          setSecret(result.secret);
-        } else {
-          // This handles the case where the secret is not found (already viewed or invalid)
-          setError(true);
-        }
+        setSecret(result.secret);
       } catch (e) {
         console.error(e);
-        setError(true);
+        // Error will be implicitly handled by secret being null
+        setSecret(null);
       } finally {
         setIsLoading(false);
       }
     };
+
     if (params.id) {
         fetchSecret();
     } else {
-        setError(true);
         setIsLoading(false);
     }
   }, [params.id]);
