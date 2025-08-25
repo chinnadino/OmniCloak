@@ -2,17 +2,17 @@
 "use client";
 
 import { useUIState } from "@/components/ui-state-provider";
-import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { ArrowLeft, Film, Image as ImageIcon, Music, PenSquare, Puzzle, Layers, Package, QrCode, Link as LinkIcon, Video, Share2, FileText, Loader2 } from "lucide-react";
-import { ComponentType, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import dynamic from "next/dynamic";
 import { Skeleton } from "@/components/ui/skeleton";
 
 
 const LoadingComponent = () => (
-    <div className="space-y-8">
+    <div className="space-y-8 animate-pulse">
         <Card>
             <CardHeader>
                 <Skeleton className="h-8 w-1/2" />
@@ -28,22 +28,21 @@ const LoadingComponent = () => (
     </div>
 );
 
-
 const dynamicOptions = {
     loading: () => <LoadingComponent />,
     ssr: false
 };
 
-const ImageCloak = dynamic(() => import('@/components/image-cloak'), dynamicOptions);
-const QRCloak = dynamic(() => import('@/components/qr-cloak'), dynamicOptions);
-const URLCloak = dynamic(() => import('@/components/url-cloak'), dynamicOptions);
-const DualLayerCloak = dynamic(() => import('@/components/dual-layer-cloak'), dynamicOptions);
-const TextCloak = dynamic(() => import('@/components/text-cloak'), dynamicOptions);
-const OneTimeLink = dynamic(() => import('@/components/one-time-link'), dynamicOptions);
-const SteganographicBundler = dynamic(() => import('@/components/steganographic-bundler'), dynamicOptions);
-const VideoFileBundler = dynamic(() => import('@/components/video-file-bundler'), dynamicOptions);
-const FileCloak = dynamic(() => import('@/components/file-cloak'), dynamicOptions);
-const MultimodalCloak = dynamic(() => import('@/components/multimodal-cloak'), dynamicOptions);
+const ImageCloak = dynamic(() => import('@/components/image-cloak'), { loading: () => <LoadingComponent />, ssr: false });
+const QRCloak = dynamic(() => import('@/components/qr-cloak'), { loading: () => <LoadingComponent />, ssr: false });
+const URLCloak = dynamic(() => import('@/components/url-cloak'), { loading: () => <LoadingComponent />, ssr: false });
+const DualLayerCloak = dynamic(() => import('@/components/dual-layer-cloak'), { loading: () => <LoadingComponent />, ssr: false });
+const TextCloak = dynamic(() => import('@/components/text-cloak'), { loading: () => <LoadingComponent />, ssr: false });
+const OneTimeLink = dynamic(() => import('@/components/one-time-link'), { loading: () => <LoadingComponent />, ssr: false });
+const SteganographicBundler = dynamic(() => import('@/components/steganographic-bundler'), { loading: () => <LoadingComponent />, ssr: false });
+const VideoFileBundler = dynamic(() => import('@/components/video-file-bundler'), { loading: () => <LoadingComponent />, ssr: false });
+const FileCloak = dynamic(() => import('@/components/file-cloak'), { loading: () => <LoadingComponent />, ssr: false });
+const MultimodalCloak = dynamic(() => import('@/components/multimodal-cloak'), { loading: () => <LoadingComponent />, ssr: false });
 
 
 type Tool = "image" | "video" | "audio" | "document" | "text" | "multimodal" | "dual-layer" | "bundler" | "qr-cloak" | "url-cloak" | "video-bundler" | "one-time-link";
