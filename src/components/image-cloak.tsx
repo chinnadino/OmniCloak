@@ -237,7 +237,7 @@ export default function ImageCloak() {
     }
   }
 
-  const getHelper = (file: File): Promise<ImageData> => {
+  const getImageDataFromFile = (file: File): Promise<ImageData> => {
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
       reader.onload = (e) => {
@@ -277,7 +277,7 @@ export default function ImageCloak() {
     setIsEncoding(true);
 
     try {
-        const imageData = await getHelper(imageFile);
+        const imageData = await getImageDataFromFile(imageFile);
         const worker = new Worker('/image-encode-worker.js');
 
         worker.onmessage = (e) => {
@@ -334,7 +334,7 @@ export default function ImageCloak() {
 
   // --- DECODING LOGIC ---
   const handleDecode = async () => {
-    if (!imagePreview) {
+    if (!imageFile) {
         toast({ variant: "destructive", title: "No Image", description: "Please upload an image to decode." });
         return;
     }
@@ -342,19 +342,8 @@ export default function ImageCloak() {
     setIsDecoding(true);
     setDecodedMessage(null);
 
-    const img = document.createElement('img');
-    img.onload = () => {
-        const canvas = document.createElement('canvas');
-        canvas.width = img.width;
-        canvas.height = img.height;
-        const ctx = canvas.getContext('2d');
-        if (!ctx) {
-            toast({ variant: "destructive", title: "Canvas Error", description: "Could not create canvas context for decoding." });
-            setIsDecoding(false);
-            return;
-        }
-        ctx.drawImage(img, 0, 0);
-        const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    try {
+        const imageData = await getImageDataFromFile(imageFile);
         
         const worker = new Worker('/image-decode-worker.js');
         worker.onmessage = (e) => {
@@ -403,12 +392,10 @@ export default function ImageCloak() {
             worker.terminate();
         }
         worker.postMessage({ imageData, password: decodePassword }, [imageData.data.buffer]);
-    };
-    img.onerror = () => {
+    } catch(err: any) {
         toast({ variant: "destructive", title: "Image Load Error", description: "Could not load the image for decoding." });
         setIsDecoding(false);
-    };
-    img.src = imagePreview;
+    }
   };
 
   const messageProgress = suggestion
