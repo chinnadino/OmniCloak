@@ -1,22 +1,49 @@
 
 "use client";
 
-import DualLayerCloak from "@/components/dual-layer-cloak";
-import FileCloak from "@/components/file-cloak";
-import ImageCloak from "@/components/image-cloak";
-import MultimodalCloak from "@/components/multimodal-cloak";
-import TextCloak from "@/components/text-cloak";
-import SteganographicBundler from "@/components/steganographic-bundler";
 import { useUIState } from "@/components/ui-state-provider";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
-import { ArrowLeft, Film, Image as ImageIcon, Music, PenSquare, Puzzle, Layers, Package, QrCode, Link as LinkIcon, Video, Share2, FileText } from "lucide-react";
-import { useEffect, useState } from "react";
+import { ArrowLeft, Film, Image as ImageIcon, Music, PenSquare, Puzzle, Layers, Package, QrCode, Link as LinkIcon, Video, Share2, FileText, Loader2 } from "lucide-react";
+import { ComponentType, useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
-import QRCloak from "@/components/qr-cloak";
-import URLCloak from "@/components/url-cloak";
-import VideoFileBundler from "@/components/video-file-bundler";
-import OneTimeLink from "@/components/one-time-link";
+import dynamic from "next/dynamic";
+import { Skeleton } from "@/components/ui/skeleton";
+
+
+const LoadingComponent = () => (
+    <div className="space-y-8">
+        <Card>
+            <CardHeader>
+                <Skeleton className="h-8 w-1/2" />
+                <Skeleton className="h-4 w-3/4" />
+            </CardHeader>
+            <CardContent>
+                <div className="space-y-4">
+                    <Skeleton className="h-48 w-full" />
+                    <Skeleton className="h-10 w-full" />
+                </div>
+            </CardContent>
+        </Card>
+    </div>
+);
+
+
+const dynamicOptions = {
+    loading: () => <LoadingComponent />,
+    ssr: false
+};
+
+const ImageCloak = dynamic(() => import('@/components/image-cloak'), dynamicOptions);
+const QRCloak = dynamic(() => import('@/components/qr-cloak'), dynamicOptions);
+const URLCloak = dynamic(() => import('@/components/url-cloak'), dynamicOptions);
+const DualLayerCloak = dynamic(() => import('@/components/dual-layer-cloak'), dynamicOptions);
+const TextCloak = dynamic(() => import('@/components/text-cloak'), dynamicOptions);
+const OneTimeLink = dynamic(() => import('@/components/one-time-link'), dynamicOptions);
+const SteganographicBundler = dynamic(() => import('@/components/steganographic-bundler'), dynamicOptions);
+const VideoFileBundler = dynamic(() => import('@/components/video-file-bundler'), dynamicOptions);
+const FileCloak = dynamic(() => import('@/components/file-cloak'), dynamicOptions);
+const MultimodalCloak = dynamic(() => import('@/components/multimodal-cloak'), dynamicOptions);
 
 
 type Tool = "image" | "video" | "audio" | "document" | "text" | "multimodal" | "dual-layer" | "bundler" | "qr-cloak" | "url-cloak" | "video-bundler" | "one-time-link";
@@ -27,7 +54,7 @@ type ToolInfo = {
     summary: string;
 }
 
-const toolMap: Record<Tool, ToolInfo> = {
+const getToolMap = (): Record<Tool, ToolInfo> => ({
     image: { 
       title: "Image Cloak", 
       component: <ImageCloak />,
@@ -88,11 +115,13 @@ const toolMap: Record<Tool, ToolInfo> = {
       component: <MultimodalCloak />,
       summary: "Splits a message across an image, video, and audio file for maximum security."
     },
-  };
+});
 
 export default function AppPage() {
   const [selectedTool, setSelectedTool] = useState<Tool | null>(null);
   const { setToolName } = useUIState();
+  const toolMap = useMemo(() => getToolMap(), []);
+
 
   useEffect(() => {
     if (selectedTool) {
@@ -102,7 +131,7 @@ export default function AppPage() {
     }
     // Cleanup function to reset tool name on component unmount
     return () => setToolName("OmniCloak");
-  }, [selectedTool, setToolName]);
+  }, [selectedTool, setToolName, toolMap]);
 
 
   const handleToolSelect = (tool: Tool) => {
@@ -256,3 +285,5 @@ const ToolCard = ({ title, description, icon, onClick, delay }: { title: string,
         </Card>
     )
 }
+
+    
