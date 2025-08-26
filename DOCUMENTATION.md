@@ -169,4 +169,3 @@ OmniCloak is a **zero-knowledge** application for most of its tools.
 - **Use Strong Passwords**: When a password option is available, always use a strong, unique password to protect your secret message.
 - **Transfer Files Securely**: For Image Cloak, the output PNG file must be transferred without modification. Use direct file transfer methods like USB drives, secure email attachments, or dedicated file-sharing services. **Do not use messaging apps or social media**, as their compression will destroy the hidden data.
 - **Understand File Cloak Limitations**: Be aware that appending data to media files (videos, audio) may make them unreadable on some devices. Test accordingly.
-
