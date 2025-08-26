@@ -35,6 +35,7 @@ import {
   Eye,
   EyeOff,
   Wand2,
+  Unlock,
 } from "lucide-react";
 import Image from "next/image";
 import {
@@ -534,7 +535,7 @@ export default function ImageCloak() {
               <Lock className="mr-2 h-4 w-4" /> Encode
             </TabsTrigger>
             <TabsTrigger value="decode" disabled={isLoading}>
-              <Key className="mr-2 h-4 w-4" /> Decode
+              <Unlock className="mr-2 h-4 w-4" /> Decode
             </TabsTrigger>
           </TabsList>
 
