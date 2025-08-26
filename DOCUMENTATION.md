@@ -12,7 +12,7 @@ Built for privacy-conscious individuals, journalists, and security professionals
 ### 1.2 Core Principles
 
 - **Privacy First**: We do not log, store, or transmit your files or secret messages. Your activity is your own.
-- **Client-Side Processing**: All encoding and decoding operations are performed directly in your browser using Web Workers. This means your data never leaves your computer, ensuring maximum privacy and performance.
+- **Client-Side Processing**: Most encoding and decoding operations are performed directly in your browser using Web Workers. This means your data never leaves your computer, ensuring maximum privacy and performance.
 - **Ease of Use**: Despite the complex technology underneath, OmniCloak offers an intuitive, user-friendly interface that makes advanced security accessible to everyone.
 - **Modern Tech Stack**: The application is built with a robust and performant technology stack, including Next.js, React, TypeScript, and Google's Genkit for AI features.
 
@@ -20,13 +20,16 @@ Built for privacy-conscious individuals, journalists, and security professionals
 
 ## Chapter 2: The Cloaking Toolkit - A Detailed Guide
 
-OmniCloak offers five distinct tools, each designed for a specific data-hiding scenario.
+OmniCloak offers a diverse set of tools, each designed for a specific data-hiding scenario.
 
 ### 2.1 Image Cloak
 
 - **Purpose**: To hide a secret message within the pixels of an image.
 - **How it Works**: This tool uses a classic steganography technique called Least Significant Bit (LSB) encoding. It converts your secret message into binary and embeds it into the least significant bits of the color data (red, green, and blue channels) of each pixel in a source image. The resulting output is a new PNG image that appears visually identical to the original but secretly carries your message.
-- **AI Assistance**: An AI-powered flow analyzes the source image to suggest an ideal message length, balancing data capacity with the need to remain undetectable. Users can also generate a source image from a text prompt.
+- **AI Assistance**:
+    - **Ideal Length Suggestion**: An AI flow analyzes the source image to suggest an ideal message length, balancing data capacity with the need to remain undetectable.
+    - **AI Image Generation**: Users can generate a source image directly from a text prompt.
+    - **Steganography Report**: After encoding, users can generate a professional-looking "Security Report" that analyzes the operation, assesses vulnerabilities, and adds a spy-themed touch to the experience.
 - **Best For**: Securely sending messages where the existence of a secret must be deniable.
 - **Limitation**: The encoded PNG file must be transferred exactly as-is. Sending it through messaging apps (like WhatsApp, iMessage, Signal) or social media will compress the image and **destroy the hidden message**.
 
@@ -68,20 +71,30 @@ OmniCloak offers five distinct tools, each designed for a specific data-hiding s
     4.  The final text can be copied and pasted anywhere (emails, documents, websites) and will look completely normal, but it secretly carries your hidden data.
 - **Best For**: Hiding secrets in plain sight within text-based communication channels.
 
-### 2.6 Image File Bundler
+### 2.6 One-Time Secret Link
+
+- **Purpose**: To create a secure, self-destructing link for sharing a secret message.
+- **How it Works**:
+    1. You provide a secret message.
+    2. The tool securely stores an encrypted version of the message in a central database (Firestore).
+    3. It generates a unique, single-use URL.
+- **Result**: When the recipient opens the link, the message is displayed, and the corresponding data is instantly and permanently deleted from the database. This ensures the secret can only be viewed once.
+- **Best For**: Sharing sensitive information like passwords, API keys, or private notes without leaving a permanent record.
+
+### 2.7 Image File Bundler
 
 - **Purpose**: To hide an entire file (e.g., a PDF, document, or another image) inside a cover image.
 - **How it Works**: This tool embeds the binary data of a secret file into the pixels of a cover image. It creates a special header inside the image data that stores the original filename and file type. When decoding, it reads this header to reconstruct and download the original secret file. The output is a single PNG image that looks normal but contains the hidden file.
 - **Best For**: Covertly transporting files of any type, where the existence of the file itself needs to be concealed.
 
-### 2.7 Video File Bundler
+### 2.8 Video File Bundler
 
 - **Purpose**: To hide an entire file (e.g., a PDF, document, or another image) inside a cover video file.
 - **How it Works**: This tool embeds the binary data of a secret file into a cover video. The output is a single MP4 video file that plays normally but contains the hidden file.
 - **Best For**: Covertly transporting files of any type, using a video as the cover medium.
 - **Limitation**: This is a proof-of-concept. It appends data to the video file rather than embedding it in the pixels, which is a very complex process. As such, the resulting video may be slightly larger than expected.
 
-### 2.8 File Cloak (Video, Audio, & Documents)
+### 2.9 File Cloak (Video, Audio, & Documents)
 
 - **Purpose**: To attach an encrypted secret message to the end of any file.
 - **How it Works**: This tool takes your secret message, encrypts it with an optional password, and simply appends the resulting data to the end of a source file (like an MP4 video, MP3 audio file, or PDF document).
@@ -89,7 +102,7 @@ OmniCloak offers five distinct tools, each designed for a specific data-hiding s
 - **Best For**: Bundling a file and a secret message together into a single entity.
 - **Limitation**: Appending data may corrupt some files or make them unreadable by strict media players or applications. Use with caution.
 
-### 2.9 Multimodal Cloak
+### 2.10 Multimodal Cloak
 
 - **Purpose**: To achieve maximum security by splitting a single secret message across three different files.
 - **How it Works**:
@@ -120,6 +133,7 @@ OmniCloak offers five distinct tools, each designed for a specific data-hiding s
 - **Framework**: **Google Genkit**. Genkit is used to define and orchestrate all interactions with the AI models.
 - **AI Model**: **Google Gemini**. The Gemini family of models powers all generative features:
     - **Ideal Length Suggestion (`image-cloak`)**: Gemini analyzes an image's complexity to recommend a safe message size.
+    - **Steganography Report Generation (`image-cloak`)**: Gemini generates a professional security report after an encoding operation.
     - **Decoy Message Generation (`dual-layer-cloak`)**: Gemini generates plausible decoy messages from a user prompt.
     - **Cover Text Generation (`text-cloak`)**: Gemini generates plausible cover stories for hiding text.
     - **AI Image & Audio Generation**: The Image Cloak and Audio Cloak tools allow users to generate source media directly from a text prompt using Gemini models.
@@ -138,16 +152,16 @@ OmniCloak offers five distinct tools, each designed for a specific data-hiding s
 
 ### 4.1 Data Handling
 
-OmniCloak is a **zero-knowledge** application.
-- **No Server-Side Storage**: Your files, secret messages, and passwords are never sent to, processed by, or stored on our servers.
-- **Client-Side Operations**: All processing happens exclusively within your browser.
+OmniCloak is a **zero-knowledge** application for most of its tools.
+- **No Server-Side Storage**: For the core cloaking tools, your files, secret messages, and passwords are never sent to, processed by, or stored on our servers. All operations happen in your browser.
+- **Exception for One-Time Link**: The One-Time Secret Link tool is the only exception. It securely stores an encrypted version of your message in a Firestore database. This data is permanently deleted immediately after it is viewed for the first time. Access is controlled by strict Firestore Security Rules.
 
 ### 4.2 User Authentication
 
 - **Firebase Authentication**: User signup and login are managed by Firebase.
 - **Security Auditing**: For security purposes only, user authentication events (successful logins, failed logins, signups) are logged to a secure, immutable collection in Firebase Firestore. This audit trail does **not** contain any information about your cloaking activities.
   - **Database**: **Firebase Firestore**
-  - **Collections Used**: `login_success_events`, `login_failure_events`, `signup_events`.
+  - **Collections Used**: `login_success_events`, `login_failure_events`, `signup_events`, `one_time_secrets`.
   - **Security**: Access to these collections is restricted by Firestore Security Rules to prevent tampering or unauthorized access.
 
 ### 4.3 Best Practices for Users
@@ -155,3 +169,5 @@ OmniCloak is a **zero-knowledge** application.
 - **Use Strong Passwords**: When a password option is available, always use a strong, unique password to protect your secret message.
 - **Transfer Files Securely**: For Image Cloak, the output PNG file must be transferred without modification. Use direct file transfer methods like USB drives, secure email attachments, or dedicated file-sharing services. **Do not use messaging apps or social media**, as their compression will destroy the hidden data.
 - **Understand File Cloak Limitations**: Be aware that appending data to media files (videos, audio) may make them unreadable on some devices. Test accordingly.
+
+    
