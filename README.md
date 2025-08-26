@@ -14,7 +14,7 @@
   - **URL Cloak**: Hides a secret message inside a normal-looking URL using invisible characters.
   - **Dual-Layer Cloak**: Hides two messages in one image: an AI-generated "decoy" and a password-protected secret message, providing plausible deniability.
   - **AI Text Cloak**: Hides a secret message within AI-generated cover text using invisible zero-width characters.
-  - **One-Time Secret Link**: Creates a secure, self-destructing link to share a secret. The secret is stored in Firestore and deleted upon first view.
+  - **One-Time Secret Link**: Creates a secure, self-destructing link to share a secret. The secret is held in server memory and deleted upon first view.
   - **Image File Bundler**: Hides an entire secret file (e.g., a PDF, document, or another image) inside a cover image.
   - **Video File Bundler**: Hides an entire secret file (e.g., a PDF, document, or another image) inside a cover video.
   - **File Cloak (Video, Audio, Documents)**: Appends an encrypted message to the end of any file (like a video, audio file, or PDF).
@@ -25,7 +25,7 @@
   - **Decoy Message Generation**: For the Dual-Layer Cloak, an AI model can generate a plausible decoy message.
   - **Cover Text Generation**: For the AI Text Cloak, an AI model generates plausible cover stories in various styles.
   - **Media Generation**: Users can generate source images and audio for the various cloaking tools directly from a text prompt.
-- **Privacy First**: With the exception of the One-Time Link tool, we do not store the user's encoding and decoding activities. We do not log or record any information about the files or the content of the messages you work with. Your activity is your own.
+- **Privacy First**: With the exception of the One-Time Link tool's temporary in-memory storage, we do not store the user's encoding and decoding activities. We do not log or record any information about the files or the content of the messages you work with. Your activity is your own.
 - **Responsive UI**: The interface is designed to be intuitive and responsive, with clear loading states and feedback for all operations.
 - **Performant Background Processing**: Computationally intensive tasks like encoding and decoding are performed in the background using Web Workers. This prevents the user interface from freezing, even when processing large files.
 
@@ -46,11 +46,10 @@
 ## Database
 
 - **Database**: **Firebase Firestore**.
-- **Purpose**: Primarily for security auditing of user authentication events and for the One-Time Secret Link feature.
+- **Purpose**: Primarily for security auditing of user authentication events.
   - `login_success_events`
   - `login_failure_events`
   - `signup_events`
-  - `one_time_secrets`
 - **Security**: Access is managed by **Firestore Security Rules**.
 
 ---

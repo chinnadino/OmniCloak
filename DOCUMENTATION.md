@@ -76,10 +76,11 @@ OmniCloak offers a diverse set of tools, each designed for a specific data-hidin
 - **Purpose**: To create a secure, self-destructing link for sharing a secret message.
 - **How it Works**:
     1. You provide a secret message.
-    2. The tool securely stores an encrypted version of the message in a central database (Firestore).
+    2. The tool stores the message in a temporary, in-memory location on the server.
     3. It generates a unique, single-use URL.
-- **Result**: When the recipient opens the link, the message is displayed, and the corresponding data is instantly and permanently deleted from the database. This ensures the secret can only be viewed once.
-- **Best For**: Sharing sensitive information like passwords, API keys, or private notes without leaving a permanent record.
+- **Result**: When the recipient opens the link, the message is displayed, and the corresponding data is instantly deleted from the server's memory. This ensures the secret can only be viewed once.
+- **Limitation**: As this feature relies on server memory, the secret will be lost if the server restarts. This makes it suitable for quick, short-term sharing but not for long-term storage. In a multi-server production environment, it may not function reliably.
+- **Best For**: Sharing sensitive information like passwords, API keys, or private notes without leaving a permanent record, with the understanding of its temporary nature.
 
 ### 2.7 Image File Bundler
 
@@ -152,16 +153,16 @@ OmniCloak offers a diverse set of tools, each designed for a specific data-hidin
 
 ### 4.1 Data Handling
 
-OmniCloak is a **zero-knowledge** application for most of its tools.
-- **No Server-Side Storage**: For the core cloaking tools, your files, secret messages, and passwords are never sent to, processed by, or stored on our servers. All operations happen in your browser.
-- **Exception for One-Time Link**: The One-Time Secret Link tool is the only exception. It securely stores an encrypted version of your message in a Firestore database. This data is permanently deleted immediately after it is viewed for the first time. Access is controlled by strict Firestore Security Rules.
+OmniCloak is a **zero-knowledge** application.
+- **No Server-Side Storage**: Your files, secret messages, and passwords are never sent to, processed by, or stored on our servers in any permanent way. Most operations happen entirely in your browser.
+- **One-Time Link Exception**: The One-Time Secret Link tool is a partial exception. It stores the secret in the server's memory temporarily. This data is deleted immediately after it is viewed for the first time or if the server restarts. It is not written to a database.
 
 ### 4.2 User Authentication
 
 - **Firebase Authentication**: User signup and login are managed by Firebase.
 - **Security Auditing**: For security purposes only, user authentication events (successful logins, failed logins, signups) are logged to a secure, immutable collection in Firebase Firestore. This audit trail does **not** contain any information about your cloaking activities.
   - **Database**: **Firebase Firestore**
-  - **Collections Used**: `login_success_events`, `login_failure_events`, `signup_events`, `one_time_secrets`.
+  - **Collections Used**: `login_success_events`, `login_failure_events`, `signup_events`.
   - **Security**: Access to these collections is restricted by Firestore Security Rules to prevent tampering or unauthorized access.
 
 ### 4.3 Best Practices for Users
