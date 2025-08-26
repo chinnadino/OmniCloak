@@ -12,7 +12,7 @@
   - **Image Cloak**: Embeds a secret message's binary data into an image's pixels. Features AI-powered suggestions, image generation, and security report generation.
   - **QR Cloak**: Hides a secret message inside a QR code that shows a public "decoy" message when scanned.
   - **URL Cloak**: Hides a secret message inside a normal-looking URL using invisible characters.
-  - **Dual-Layer Cloak**: Hides two messages in a single image: an AI-generated "decoy" and a password-protected secret message, providing plausible deniability.
+  - **Dual-Layer Cloak**: Hides two messages in one image: an AI-generated "decoy" and a password-protected secret message, providing plausible deniability.
   - **AI Text Cloak**: Hides a secret message within AI-generated cover text using invisible zero-width characters.
   - **One-Time Secret Link**: Creates a secure, self-destructing link to share a secret. The secret is stored in Firestore and deleted upon first view.
   - **Image File Bundler**: Hides an entire secret file (e.g., a PDF, document, or another image) inside a cover image.
@@ -69,5 +69,3 @@
 - `src/ai/`: Contains all Genkit-related code for AI features.
 - `src/hooks/`: Contains custom React hooks for managing Web Workers.
 - `public/`: Contains static assets, including all Web Worker scripts.
-
-    
