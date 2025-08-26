@@ -168,7 +168,6 @@ export default function FileCloak({ fileType }: FileCloakProps) {
     }
     
     setIsGenerating(true);
-    setIsLoading(true);
     setGenerationStatus(fileType === 'video' ? 'Generating video... this can take a minute or two.' : 'Generating audio...');
     resetAllStates();
 
@@ -189,7 +188,6 @@ export default function FileCloak({ fileType }: FileCloakProps) {
       toast({ variant: 'destructive', title: 'Generation Failed', description: err.message || "An unknown error occurred." });
     } finally {
       setIsGenerating(false);
-      setIsLoading(false);
       setGenerationStatus(null);
     }
   }
@@ -354,7 +352,7 @@ export default function FileCloak({ fileType }: FileCloakProps) {
             accept={config.accept}
             className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
             onChange={handleFileUpload}
-            disabled={isLoading}
+            disabled={isLoading || isGenerating}
         />
     </div>
   )
@@ -365,7 +363,7 @@ export default function FileCloak({ fileType }: FileCloakProps) {
         <div className="text-center bg-muted/30 p-2 rounded-md">
             <p className="font-semibold break-all text-sm">{file?.name}</p>
             <p className="text-xs text-muted-foreground">
-            {(file?.size || 0 / 1024 / 1024).toFixed(2)} MB
+            {((file?.size || 0) / 1024 / 1024).toFixed(2)} MB
             </p>
         </div>
     </div>
@@ -386,8 +384,8 @@ export default function FileCloak({ fileType }: FileCloakProps) {
         <CardContent>
             <Tabs value={sourceTab} onValueChange={setSourceTab} className="w-full">
                 <TabsList className={cn("grid w-full", config.generationFlow ? "grid-cols-2" : "grid-cols-1")}>
-                    <TabsTrigger value="upload" disabled={isLoading}><Upload className="mr-2 h-4 w-4" /> Upload</TabsTrigger>
-                    {config.generationFlow && <TabsTrigger value="generate" disabled={isLoading}><Wand2 className="mr-2 h-4 w-4"/> Generate</TabsTrigger>}
+                    <TabsTrigger value="upload" disabled={isLoading || isGenerating}><Upload className="mr-2 h-4 w-4" /> Upload</TabsTrigger>
+                    {config.generationFlow && <TabsTrigger value="generate" disabled={isLoading || isGenerating}><Wand2 className="mr-2 h-4 w-4"/> Generate</TabsTrigger>}
                 </TabsList>
                 <TabsContent value="upload" className="mt-4">
                   {file ? renderPreviewArea() : renderUploadArea()}
@@ -420,11 +418,11 @@ export default function FileCloak({ fileType }: FileCloakProps) {
                                 placeholder={fileType === 'video' ? 'e.g., A cinematic shot of a an old car...' : 'e.g., The secret meeting is at dawn.'}
                                 value={prompt}
                                 onChange={(e) => setPrompt(e.target.value)}
-                                disabled={isLoading}
+                                disabled={isLoading || isGenerating}
                                 rows={3}
                             />
                         </div>
-                        <Button onClick={handleGenerate} disabled={isLoading || !prompt} className="w-full">
+                        <Button onClick={handleGenerate} disabled={isLoading || isGenerating || !prompt} className="w-full">
                             {isGenerating ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4" />}
                             Generate {fileType.charAt(0).toUpperCase() + fileType.slice(1)}
                         </Button>
@@ -438,7 +436,7 @@ export default function FileCloak({ fileType }: FileCloakProps) {
               variant="outline"
               className="w-full"
               onClick={() => resetAllStates()}
-              disabled={isLoading}
+              disabled={isLoading || isGenerating}
             >
               <FileIcon className="mr-2 h-4 w-4" />
               Clear File
@@ -464,7 +462,7 @@ export default function FileCloak({ fileType }: FileCloakProps) {
                   placeholder="Type the secret message you want to hide..."
                   value={message}
                   onChange={(e) => setMessage(e.target.value)}
-                  disabled={!file || isLoading}
+                  disabled={!file || isLoading || isGenerating}
                   rows={4}
                 />
               </div>
@@ -481,7 +479,7 @@ export default function FileCloak({ fileType }: FileCloakProps) {
                     className="pl-10 pr-10"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    disabled={!file || isLoading}
+                    disabled={!file || isLoading || isGenerating}
                   />
                   <button
                     type="button"
@@ -497,10 +495,10 @@ export default function FileCloak({ fileType }: FileCloakProps) {
             <CardFooter>
               <Button
                 onClick={handleCloak}
-                disabled={!file || !message || isLoading}
+                disabled={!file || !message || isLoading || isGenerating}
                 className="w-full"
               >
-                {isLoading && !isGenerating ? (
+                {isLoading ? (
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                 ) : (
                   <Lock className="mr-2 h-4 w-4" />
@@ -532,7 +530,7 @@ export default function FileCloak({ fileType }: FileCloakProps) {
                     className="pl-10 pr-10"
                     value={uncloakPassword}
                     onChange={(e) => setUncloakPassword(e.target.value)}
-                    disabled={!file || isLoading}
+                    disabled={!file || isLoading || isGenerating}
                   />
                   <button
                     type="button"
@@ -561,10 +559,10 @@ export default function FileCloak({ fileType }: FileCloakProps) {
             <CardFooter>
               <Button
                 onClick={handleUncloak}
-                disabled={!file || isLoading}
+                disabled={!file || isLoading || isGenerating}
                 className="w-full"
               >
-                {isLoading && !isGenerating ? (
+                {isLoading ? (
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                 ) : (
                   <Unlock className="mr-2 h-4 w-4" />
@@ -580,4 +578,6 @@ export default function FileCloak({ fileType }: FileCloakProps) {
 }
 
     
+    
+
     
