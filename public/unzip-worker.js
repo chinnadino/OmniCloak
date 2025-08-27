@@ -1,83 +1,35 @@
 
-self.importScripts('https://cdnjs.cloudflare.com/ajax/libs/pako/2.1.0/pako.min.js');
+// Import jszip script
 self.importScripts('https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js');
 
-
-const deriveKey = async (password, salt) => {
-  const enc = new TextEncoder();
-  const keyMaterial = await self.crypto.subtle.importKey(
-    'raw',
-    enc.encode(password),
-    { name: 'PBKDF2' },
-    false,
-    ['deriveKey']
-  );
-  return self.crypto.subtle.deriveKey(
-    {
-      name: 'PBKDF2',
-      salt: salt,
-      iterations: 100000,
-      hash: 'SHA-256',
-    },
-    keyMaterial,
-    { name: 'AES-GCM', length: 256 },
-    true,
-    ['encrypt', 'decrypt']
-  );
-};
-
-const decryptMessage = async (encryptedData, password) => {
-    const salt = encryptedData.slice(0, 16);
-    const iv = encryptedData.slice(16, 28); // 12 bytes for GCM
-    const data = encryptedData.slice(28);
-    
-    try {
-        const key = await deriveKey(password, salt);
-        const decrypted = await self.crypto.subtle.decrypt(
-            { name: 'AES-GCM', iv: iv },
-            key,
-            data
-        );
-        return new TextDecoder().decode(decrypted);
-    } catch(e) {
-        // This likely means the password was wrong
-        throw new Error('Decryption failed. Check password.');
-    }
-};
-
 self.onmessage = async (event) => {
-  const { fileBuffer, password } = event.data;
+    const { zipFile } = event.data;
 
-  try {
-    const zip = await JSZip.loadAsync(fileBuffer);
-    const messageFile = zip.file('secret.txt');
-    const cloakedFile = zip.file(/.*/)[1]
-    
-    if (!messageFile) {
-        throw new Error('No secret message found in this file.');
-    }
+    try {
+        const zip = await self.JSZip.loadAsync(zipFile);
+        const files = Object.values(zip.files);
 
-    const messageContent = await messageFile.async('uint8array');
+        const imageFileInZip = files.find((f) => f.name.startsWith("cloaked_1_") && !f.dir);
+        const audioFileInZip = files.find((f) => f.name.startsWith("cloaked_2_") && !f.dir);
+        const videoFileInZip = files.find((f) => f.name.startsWith("cloaked_3_") && !f.dir);
 
-    // Check if the message is encrypted
-    const enc = new TextDecoder("utf-8");
-    const marker = enc.decode(messageContent.slice(0, 12));
-    
-    let secretMessage;
-    if (marker === '::ENCRYPTED::') {
-        if (!password) {
-            throw new Error('This message is encrypted. A password is required.');
+        if (!imageFileInZip || !audioFileInZip || !videoFileInZip) {
+            throw new Error("ZIP file is missing one or more required cloaked files (image, audio, video).");
         }
-        const encryptedData = messageContent.slice(12);
-        secretMessage = await decryptMessage(encryptedData, password);
-    } else {
-        // Plaintext
-        secretMessage = enc.decode(messageContent);
-    }
-    
-    self.postMessage({ message: secretMessage });
 
-  } catch (error) {
-    self.postMessage({ error: error.message });
-  }
+        const [imageBlob, audioBuffer, videoBuffer] = await Promise.all([
+            imageFileInZip.async("blob"),
+            audioFileInZip.async("arraybuffer"),
+            videoFileInZip.async("arraybuffer"),
+        ]);
+        
+        self.postMessage({ imageBlob, audioBuffer, videoBuffer }, [audioBuffer, videoBuffer]);
+
+    } catch (error) {
+         if (error instanceof Error) {
+            self.postMessage({ error: error.message });
+        } else {
+            self.postMessage({ error: 'An unknown error occurred while unzipping the file.' });
+        }
+    }
 };

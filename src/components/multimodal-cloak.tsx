@@ -36,9 +36,7 @@ import {
   useState,
   type ChangeEvent,
   type DragEvent,
-  useEffect,
 } from "react";
-import JSZip from "jszip";
 import Image from "next/image";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "./ui/tabs";
 import { Alert, AlertDescription, AlertTitle } from "./ui/alert";
@@ -172,20 +170,11 @@ export default function MultimodalCloak() {
       const part3 = message.slice(Math.ceil((2 * len) / 3));
 
       setEncodeStatus("Reading files...");
-      const [audioBuffer, videoBuffer] = await Promise.all([
+      const [audioBuffer, videoBuffer, { imageData }] = await Promise.all([
         audioFile.arrayBuffer(),
         videoFile.arrayBuffer(),
+        runWorker('/image-data-worker.js', { file: imageFile }),
       ]);
-      
-      const img = document.createElement('img');
-      img.src = imagePreview;
-      await new Promise(resolve => img.onload = resolve);
-      const canvas = document.createElement('canvas');
-      canvas.width = img.width;
-      canvas.height = img.height;
-      const ctx = canvas.getContext('2d');
-      ctx!.drawImage(img, 0, 0);
-      const imageData = ctx!.getImageData(0, 0, img.width, img.height);
 
 
       setEncodeStatus("Step 1/4: Cloaking image file...");
@@ -195,11 +184,9 @@ export default function MultimodalCloak() {
           password: encodePassword,
       }, [imageData.data.buffer]);
 
-      const imageCanvas = document.createElement('canvas');
-      imageCanvas.width = encodedImageData.width;
-      imageCanvas.height = encodedImageData.height;
+      const imageCanvas = new OffscreenCanvas(encodedImageData.width, encodedImageData.height);
       imageCanvas.getContext('2d')!.putImageData(encodedImageData, 0, 0);
-      const imageBlob = await new Promise<Blob | null>(resolve => imageCanvas.toBlob(resolve, 'image/png'));
+      const imageBlob = await imageCanvas.convertToBlob({type: 'image/png'});
 
 
       setEncodeStatus("Step 2/4: Cloaking audio file...");
@@ -217,17 +204,16 @@ export default function MultimodalCloak() {
       }, [videoBuffer]);
       
       setEncodeStatus("Step 4/4: Creating ZIP archive...");
-      const zip = new JSZip();
-      const safeImageName = imageFile.name.replace(/[^a-zA-Z0-9._-]/g, '_');
-      const safeAudioName = audioFile.name.replace(/[^a-zA-Z0-9._-]/g, '_');
-      const safeVideoName = videoFile.name.replace(/[^a-zA-Z0-9._-]/g, '_');
       
-      zip.file(`cloaked_1_${safeImageName}.png`, imageBlob!);
-      zip.file(`cloaked_2_${safeAudioName}`, audioBlob);
-      zip.file(`cloaked_3_${safeVideoName}`, videoBlob);
+      const { result: zipBlob } = await runWorker('/zip-worker.js', {
+        files: [
+            { name: `cloaked_1_${imageFile.name}.png`, data: imageBlob },
+            { name: `cloaked_2_${audioFile.name}`, data: audioBlob },
+            { name: `cloaked_3_${videoFile.name}`, data: videoBlob },
+        ]
+      });
 
-      const zipContent = await zip.generateAsync({ type: "blob" });
-      handleDownload(zipContent, "multimodal-cloaked-files.zip");
+      handleDownload(zipBlob, "multimodal-cloaked-files.zip");
       
       toast({
           title: "Multimodal Cloaking Successful!",
@@ -241,7 +227,7 @@ export default function MultimodalCloak() {
         toast({
             variant: 'destructive',
             title: 'Processing Error',
-            description: 'An unexpected error occurred during file processing. Please try again.'
+            description: err.message || 'An unexpected error occurred during file processing.'
         });
     }
   };
@@ -260,43 +246,19 @@ export default function MultimodalCloak() {
     setDecodedMessage(null);
 
     try {
-      const zip = await JSZip.loadAsync(zipFile);
-      const files = Object.values(zip.files);
-
-      const imageFileInZip = files.find((f) => f.name.startsWith("cloaked_1_"));
-      const audioFileInZip = files.find((f) => f.name.startsWith("cloaked_2_"));
-      const videoFileInZip = files.find((f) => f.name.startsWith("cloaked_3_"));
-
-      if (!imageFileInZip || !audioFileInZip || !videoFileInZip) {
-        throw new Error(
-          "ZIP file is missing one or more required cloaked files (image, audio, video)."
-        );
-      }
-
-      const [imageResult, audioResult, videoResult] = await Promise.all([
-        // Decode Image
-        (async () => {
-          const imageBlob = await imageFileInZip.async("blob");
-          const imageBitmap = await createImageBitmap(imageBlob);
-          const canvas = document.createElement("canvas");
-          canvas.width = imageBitmap.width;
-          canvas.height = imageBitmap.height;
-          const ctx = canvas.getContext("2d");
-          ctx!.drawImage(imageBitmap, 0, 0);
-          const imageData = ctx!.getImageData(0,0,imageBitmap.width,imageBitmap.height);
-          return runWorker("/image-decode-worker.js", { imageData, password: decodePassword }, [imageData.data.buffer]);
-        })(),
-        // Decode Audio
-        (async () => {
-          const audioBuffer = await audioFileInZip.async("arraybuffer");
-          return runWorker("/audio-decode-worker.js", { fileBuffer: audioBuffer, password: decodePassword }, [audioBuffer]);
-        })(),
-        // Decode Video
-        (async () => {
-          const videoBuffer = await videoFileInZip.async("arraybuffer");
-          return runWorker("/video-decode-worker.js", { fileBuffer: videoBuffer, password: decodePassword }, [videoBuffer]);
-        })(),
-      ]);
+        const { imageBlob, audioBuffer, videoBuffer } = await runWorker('/unzip-worker.js', { zipFile });
+        
+        const [imageResult, audioResult, videoResult] = await Promise.all([
+            // Decode Image
+            (async () => {
+              const {imageData} = await runWorker('/image-data-worker.js', { file: imageBlob });
+              return runWorker("/image-decode-worker.js", { imageData, password: decodePassword }, [imageData.data.buffer]);
+            })(),
+            // Decode Audio
+            runWorker("/audio-decode-worker.js", { fileBuffer: audioBuffer, password: decodePassword }, [audioBuffer]),
+            // Decode Video
+            runWorker("/video-decode-worker.js", { fileBuffer: videoBuffer, password: decodePassword }, [videoBuffer]),
+        ]);
 
       const { message: msg1 } = imageResult;
       const { message: msg2 } = audioResult;
@@ -641,4 +603,3 @@ export default function MultimodalCloak() {
     </Tabs>
   );
 }
-
