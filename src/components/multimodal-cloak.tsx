@@ -248,7 +248,7 @@ export default function MultimodalCloak() {
     try {
         const { imageBlob, audioBuffer, videoBuffer } = await runWorker('/unzip-worker.js', { zipFile });
         
-        const [imageResult, audioResult, videoResult] = await Promise.all([
+        const results = await Promise.all([
             // Decode Image
             (async () => {
               const {imageData} = await runWorker('/image-data-worker.js', { file: imageBlob });
@@ -260,11 +260,11 @@ export default function MultimodalCloak() {
             runWorker("/video-decode-worker.js", { fileBuffer: videoBuffer, password: decodePassword }, [videoBuffer]),
         ]);
 
-      const { message: msg1 } = imageResult;
-      const { message: msg2 } = audioResult;
-      const { message: msg3 } = videoResult;
+      const msg1 = results[0].message || '';
+      const msg2 = results[1].message || '';
+      const msg3 = results[2].message || '';
       
-      const finalMessage = `${msg1 || ''}${msg2 || ''}${msg3 || ''}`;
+      const finalMessage = `${msg1}${msg2}${msg3}`;
 
       if (finalMessage) {
         setDecodedMessage(finalMessage);
@@ -279,7 +279,10 @@ export default function MultimodalCloak() {
     } catch (err: any) {
       let description = "An unexpected error occurred during decoding. Please check the ZIP file and password.";
       const errorMessage = err.message || "";
-      if (
+      
+      if (errorMessage.includes("password is required")) {
+        description = "This file is encrypted. Please provide a password.";
+      } else if (
         errorMessage.includes("decryption failed") ||
         errorMessage.includes("Incorrect password")
       ) {
@@ -290,6 +293,7 @@ export default function MultimodalCloak() {
       } else if (errorMessage.includes("No secret message found")) {
         description = "No secret message could be found in one of the files."
       }
+
       toast({
         variant: "destructive",
         title: "Decoding Error",
