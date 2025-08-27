@@ -244,51 +244,61 @@ export default function FileCloak({ fileType }: FileCloakProps) {
     }
     setIsLoading(true);
     setUncloakedMessage(null);
-    const fileBuffer = await file.arrayBuffer();
+    
+    try {
+        const fileBuffer = await file.arrayBuffer();
+        const worker = new Worker(config.decodeWorker);
 
-    const worker = new Worker(config.decodeWorker);
-    worker.onmessage = (e) => {
-        if (e.data.error) {
-            let title = "Uncloaking Error";
-            let description = "An unexpected error occurred.";
+        worker.onmessage = (e) => {
+            if (e.data.error) {
+                let title = "Uncloaking Error";
+                let description = "An unexpected error occurred.";
 
-            switch (e.data.error) {
-                case "password is required":
-                    title = "Password Required";
-                    description = "This file is encrypted. Please provide a password.";
-                    break;
-                case "decryption failed":
-                    title = "Incorrect Password";
-                    description = "The password you entered is incorrect. Please try again.";
-                    break;
-                case "No secret message found":
-                    title = "Message Not Found";
-                    description = "No secret message could be found in this file.";
-                    break;
-                default:
-                   description = e.data.error;
+                switch (e.data.error) {
+                    case "password is required":
+                        title = "Password Required";
+                        description = "This file is encrypted. Please provide a password.";
+                        break;
+                    case "decryption failed":
+                        title = "Incorrect Password";
+                        description = "The password you entered is incorrect. Please try again.";
+                        break;
+                    case "No secret message found":
+                        title = "Message Not Found";
+                        description = "No secret message could be found in this file.";
+                        break;
+                    default:
+                    description = e.data.error;
+                }
+                toast({ variant: "destructive", title, description });
+            } else {
+                setUncloakedMessage(e.data.message);
+                toast({
+                    title: "Uncloaking Successful!",
+                    description: "The secret message has been extracted.",
+                });
             }
-            toast({ variant: "destructive", title, description });
-        } else {
-            setUncloakedMessage(e.data.message);
-            toast({
-                title: "Uncloaking Successful!",
-                description: "The secret message has been extracted.",
-            });
+            setIsLoading(false);
+            worker.terminate();
         }
+        worker.onerror = (err) => {
+            toast({
+                variant: "destructive",
+                title: "Uncloaking Error",
+                description: err.message || "An unexpected error occurred during uncloaking.",
+            });
+            setIsLoading(false);
+            worker.terminate();
+        }
+        worker.postMessage({ fileBuffer, password: uncloakPassword }, [fileBuffer]);
+    } catch(err: any) {
+        toast({
+            variant: "destructive",
+            title: "File Read Error",
+            description: err.message || "Could not read the provided file.",
+        });
         setIsLoading(false);
-        worker.terminate();
     }
-    worker.onerror = (err) => {
-      toast({
-        variant: "destructive",
-        title: "Uncloaking Error",
-        description: err.message || "An unexpected error occurred during uncloaking.",
-      });
-      setIsLoading(false);
-      worker.terminate();
-    }
-    worker.postMessage({ fileBuffer, password: uncloakPassword }, [fileBuffer]);
   };
 
   const handleDownload = useCallback((blob: Blob, filename: string) => {
@@ -576,8 +586,3 @@ export default function FileCloak({ fileType }: FileCloakProps) {
     </div>
   );
 }
-
-    
-    
-
-    
