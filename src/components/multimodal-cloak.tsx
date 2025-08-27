@@ -255,61 +255,88 @@ export default function MultimodalCloak() {
       });
       return;
     }
-    
+
     setIsDecoding(true);
     setDecodedMessage(null);
 
     try {
-        const zip = await JSZip.loadAsync(zipFile);
-        const files = Object.values(zip.files);
+      const zip = await JSZip.loadAsync(zipFile);
+      const files = Object.values(zip.files);
 
-        const imageFileInZip = files.find(f => f.name.startsWith('cloaked_1_'));
-        const audioFileInZip = files.find(f => f.name.startsWith('cloaked_2_'));
-        const videoFileInZip = files.find(f => f.name.startsWith('cloaked_3_'));
-        
-        if (!imageFileInZip || !audioFileInZip || !videoFileInZip) {
-            throw new Error("ZIP file is missing one or more required cloaked files (image, audio, video).");
-        }
+      const imageFileInZip = files.find((f) => f.name.startsWith("cloaked_1_"));
+      const audioFileInZip = files.find((f) => f.name.startsWith("cloaked_2_"));
+      const videoFileInZip = files.find((f) => f.name.startsWith("cloaked_3_"));
 
-        // Decode image
-        const imageBlob = await imageFileInZip.async('blob');
-        const imageBitmap = await createImageBitmap(imageBlob);
-        const canvas = document.createElement('canvas');
-        canvas.width = imageBitmap.width;
-        canvas.height = imageBitmap.height;
-        const ctx = canvas.getContext('2d');
-        ctx!.drawImage(imageBitmap, 0, 0);
-        const imageData = ctx!.getImageData(0, 0, imageBitmap.width, imageBitmap.height);
-        const { message: msg1 } = await runWorker('/image-decode-worker.js', { imageData, password: decodePassword }, [imageData.data.buffer]);
+      if (!imageFileInZip || !audioFileInZip || !videoFileInZip) {
+        throw new Error(
+          "ZIP file is missing one or more required cloaked files (image, audio, video)."
+        );
+      }
 
-        // Decode audio
-        const audioBuffer = await audioFileInZip.async('arraybuffer');
-        const { message: msg2 } = await runWorker('/audio-decode-worker.js', { fileBuffer: audioBuffer, password: decodePassword }, [audioBuffer]);
-        
-        // Decode video
-        const videoBuffer = await videoFileInZip.async('arraybuffer');
-        const { message: msg3 } = await runWorker('/video-decode-worker.js', { fileBuffer: videoBuffer, password: decodePassword }, [videoBuffer]);
-        
-        setDecodedMessage(`${msg1}${msg2}${msg3}`);
-        toast({ title: "Decoding Successful!", description: "The secret message has been extracted." });
+      const [imageResult, audioResult, videoResult] = await Promise.all([
+        // Decode Image
+        (async () => {
+          const imageBlob = await imageFileInZip.async("blob");
+          const imageBitmap = await createImageBitmap(imageBlob);
+          const canvas = document.createElement("canvas");
+          canvas.width = imageBitmap.width;
+          canvas.height = imageBitmap.height;
+          const ctx = canvas.getContext("2d");
+          ctx!.drawImage(imageBitmap, 0, 0);
+          const imageData = ctx!.getImageData(0,0,imageBitmap.width,imageBitmap.height);
+          return runWorker("/image-decode-worker.js", { imageData, password: decodePassword }, [imageData.data.buffer]);
+        })(),
+        // Decode Audio
+        (async () => {
+          const audioBuffer = await audioFileInZip.async("arraybuffer");
+          return runWorker("/audio-decode-worker.js", { fileBuffer: audioBuffer, password: decodePassword }, [audioBuffer]);
+        })(),
+        // Decode Video
+        (async () => {
+          const videoBuffer = await videoFileInZip.async("arraybuffer");
+          return runWorker("/video-decode-worker.js", { fileBuffer: videoBuffer, password: decodePassword }, [videoBuffer]);
+        })(),
+      ]);
+
+      const { message: msg1 } = imageResult;
+      const { message: msg2 } = audioResult;
+      const { message: msg3 } = videoResult;
+      
+      const finalMessage = `${msg1 || ''}${msg2 || ''}${msg3 || ''}`;
+
+      if (finalMessage) {
+        setDecodedMessage(finalMessage);
+        toast({
+          title: "Decoding Successful!",
+          description: "The secret message has been extracted.",
+        });
+      } else {
+        throw new Error("Failed to decode one or more parts of the message.");
+      }
 
     } catch (err: any) {
-        let description = "An unexpected error occurred during decoding. Please check the ZIP file and password.";
-        const errorMessage = err.message || "";
-        if (errorMessage.includes('decryption failed') || errorMessage.includes('Incorrect password')) {
-            description = "Decoding failed. The password may be incorrect.";
-        } else if (errorMessage.includes('missing one or more')) {
-            description = "The ZIP file is missing one or more required cloaked files and cannot be decoded."
-        }
-        toast({
-            variant: 'destructive',
-            title: 'Decoding Error',
-            description
-        });
+      let description = "An unexpected error occurred during decoding. Please check the ZIP file and password.";
+      const errorMessage = err.message || "";
+      if (
+        errorMessage.includes("decryption failed") ||
+        errorMessage.includes("Incorrect password")
+      ) {
+        description = "Decoding failed. The password may be incorrect.";
+      } else if (errorMessage.includes("missing one or more")) {
+        description =
+          "The ZIP file is missing one or more required cloaked files and cannot be decoded.";
+      } else if (errorMessage.includes("No secret message found")) {
+        description = "No secret message could be found in one of the files."
+      }
+      toast({
+        variant: "destructive",
+        title: "Decoding Error",
+        description,
+      });
     } finally {
-        setIsDecoding(false);
+      setIsDecoding(false);
     }
-  }
+  };
 
 
   const handleDownload = (blob: Blob, filename: string) => {
@@ -614,3 +641,4 @@ export default function MultimodalCloak() {
     </Tabs>
   );
 }
+
