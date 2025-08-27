@@ -277,7 +277,7 @@ const ToolCard = ({ title, description, icon, onClick, delay }: { title: string,
             onClick={onClick}
         >
             <CardHeader className="flex-grow items-center text-center">
-                <div className="transition-transform duration-300 group-hover:scale-110 group-hover:-rotate-6">
+                <div className="transition-all duration-300 ease-in-out scale-90 opacity-0 group-hover:scale-100 group-hover:opacity-100">
                     {icon}
                 </div>
                 <CardTitle className="text-2xl font-bold">{title}</CardTitle>
