@@ -277,28 +277,28 @@ export default function MultimodalCloak() {
       }
 
     } catch (err: any) {
-      let description = "An unexpected error occurred during decoding. Please check the ZIP file and password.";
-      const errorMessage = err.message || "";
+        let title = "Decoding Error";
+        let description = "An unexpected error occurred during decoding. Please check the ZIP file and password.";
+        const errorMessage = err.message || "";
       
-      if (errorMessage.includes("password is required")) {
-        description = "This file is encrypted. Please provide a password.";
-      } else if (
-        errorMessage.includes("decryption failed") ||
-        errorMessage.includes("Incorrect password")
-      ) {
-        description = "Decoding failed. The password may be incorrect.";
-      } else if (errorMessage.includes("missing one or more")) {
-        description =
-          "The ZIP file is missing one or more required cloaked files and cannot be decoded.";
-      } else if (errorMessage.includes("No secret message found")) {
-        description = "No secret message could be found in one of the files."
-      }
+        if (errorMessage.includes("password is required")) {
+            title = "Password Required";
+            description = "This bundle is encrypted. Please provide a password.";
+        } else if (
+            errorMessage.includes("decryption failed") ||
+            errorMessage.includes("Incorrect password")
+        ) {
+            title = "Incorrect Password";
+            description = "The password provided was incorrect for one or more files.";
+        } else if (errorMessage.includes("missing one or more")) {
+            title = "Invalid ZIP File"
+            description = "The ZIP file is missing one or more required cloaked files and cannot be decoded.";
+        } else if (errorMessage.includes("No secret message found")) {
+            title = "Message Not Found";
+            description = "No secret message could be found in one or more of the files."
+        }
 
-      toast({
-        variant: "destructive",
-        title: "Decoding Error",
-        description,
-      });
+        toast({ variant: "destructive", title, description });
     } finally {
       setIsDecoding(false);
     }
@@ -607,3 +607,5 @@ export default function MultimodalCloak() {
     </Tabs>
   );
 }
+
+    
