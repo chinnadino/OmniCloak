@@ -10,9 +10,9 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
+import { Input } from "@/components_ui/input";
+import { Label } from "@/components_ui/label";
+import { Textarea } from "@/components_ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import {
@@ -40,7 +40,6 @@ import {
 import Image from "next/image";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "./ui/tabs";
 import { Alert, AlertDescription, AlertTitle } from "./ui/alert";
-import { Progress } from "./ui/progress";
 
 
 // This function wraps the Web Worker logic in a Promise, making it awaitable.
@@ -85,8 +84,7 @@ export default function MultimodalCloak() {
   const [message, setMessage] = useState("");
   const [encodePassword, setEncodePassword] = useState("");
   const [showEncodePassword, setShowEncodePassword] = useState(false);
-  const [encodeStatus, setEncodeStatus] = useState<string | null>(null);
-  const [encodeProgress, setEncodeProgress] = useState(0);
+  const [isEncoding, setIsEncoding] = useState(false);
   
   // --- Decode State ---
   const [zipFile, setZipFile] = useState<File | null>(null);
@@ -95,7 +93,6 @@ export default function MultimodalCloak() {
   const [isDecoding, setIsDecoding] = useState(false);
   const [decodedMessage, setDecodedMessage] = useState<string | null>(null);
   
-  const isEncoding = encodeStatus !== null;
   const isProcessing = isEncoding || isDecoding;
   const allFilesSet = imageFile && audioFile && videoFile;
 
@@ -106,8 +103,7 @@ export default function MultimodalCloak() {
     setImagePreview(null);
     setMessage("");
     setEncodePassword("");
-    setEncodeStatus(null);
-    setEncodeProgress(0);
+    setIsEncoding(false);
   };
   
   const resetAllDecode = () => {
@@ -155,7 +151,7 @@ export default function MultimodalCloak() {
   };
 
   const handleCloak = async () => {
-    if (!allFilesSet || !message || !imageFile || !audioFile || !videoFile || !imagePreview) {
+    if (!allFilesSet || !message || !imageFile || !audioFile || !videoFile) {
       toast({
         variant: "destructive",
         title: "Missing Information",
@@ -164,8 +160,7 @@ export default function MultimodalCloak() {
       return;
     }
 
-    setEncodeStatus("Starting...");
-    setEncodeProgress(5);
+    setIsEncoding(true);
 
     try {
       // Split the message
@@ -180,40 +175,29 @@ export default function MultimodalCloak() {
           videoFile.arrayBuffer(),
       ]);
 
-      setEncodeStatus("Step 1/4: Cloaking image file...");
       const { imageData } = await runWorker('/image-data-worker.js', { file: imageFile });
       const { encodedImageData } = await runWorker('/image-encode-worker.js', {
           imageData: imageData,
           message: part1,
           password: encodePassword,
       }, [imageData.data.buffer]);
-      setEncodeProgress(25);
 
 
       const imageCanvas = new OffscreenCanvas(encodedImageData.width, encodedImageData.height);
       imageCanvas.getContext('2d')!.putImageData(encodedImageData, 0, 0);
       const imageBlob = await imageCanvas.convertToBlob({type: 'image/png'});
 
-
-      setEncodeStatus("Step 2/4: Cloaking audio file...");
       const { encodedBlob: audioBlob } = await runWorker('/audio-encode-worker.js', {
           fileBuffer: audioBuffer,
           message: part2,
           password: encodePassword,
       }, [audioBuffer]);
-      setEncodeProgress(50);
 
-
-      setEncodeStatus("Step 3/4: Cloaking video file...");
       const { encodedBlob: videoBlob } = await runWorker('/video-encode-worker.js', {
           fileBuffer: videoBuffer,
           message: part3,
           password: encodePassword,
       }, [videoBuffer]);
-      setEncodeProgress(75);
-
-      
-      setEncodeStatus("Step 4/4: Creating ZIP archive...");
       
       const { result: zipBlob } = await runWorker('/zip-worker.js', {
         files: [
@@ -222,7 +206,6 @@ export default function MultimodalCloak() {
             { name: `cloaked_3_${videoFile.name}`, data: videoBlob },
         ]
       });
-      setEncodeProgress(100);
 
       handleDownload(zipBlob, "multimodal-cloaked-files.zip");
       
@@ -234,13 +217,13 @@ export default function MultimodalCloak() {
       resetAllEncode();
 
     } catch (err: any) {
-        setEncodeStatus(null);
-        setEncodeProgress(0);
         toast({
             variant: 'destructive',
             title: 'Processing Error',
             description: err.message || 'An unexpected error occurred during file processing.'
         });
+    } finally {
+        setIsEncoding(false);
     }
   };
   
@@ -329,7 +312,6 @@ export default function MultimodalCloak() {
     link.click();
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
-    setEncodeStatus(null);
   };
 
   const FileUploader = ({
@@ -494,18 +476,12 @@ export default function MultimodalCloak() {
                     </div>
                   </CardContent>
                   <CardFooter className="flex-col gap-4">
-                    {isEncoding && (
-                       <div className="w-full space-y-2 text-center mb-2 animate-fade-in">
-                          <Progress value={encodeProgress} className="h-2"/>
-                          <p className="text-sm text-muted-foreground">{encodeStatus}</p>
-                      </div>
-                    )}
                     <Button
                       onClick={handleCloak}
                       disabled={!allFilesSet || !message || isProcessing}
                       className="w-full"
                     >
-                      {isEncoding ? (
+                      {isProcessing ? (
                         <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                       ) : (
                         <Download className="mr-2 h-4 w-4" />
@@ -603,14 +579,8 @@ export default function MultimodalCloak() {
                     )}
                 </CardContent>
                  <CardFooter className="flex-col gap-4">
-                    {isDecoding && (
-                        <div className="w-full flex items-center justify-center mb-2 animate-fade-in">
-                            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                            <p className="text-sm text-muted-foreground">Decoding files...</p>
-                        </div>
-                    )}
                     <Button onClick={handleUncloak} disabled={isProcessing || !zipFile} className="w-full">
-                       <Unlock className="mr-2 h-4 w-4"/>
+                       {isProcessing ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Unlock className="mr-2 h-4 w-4"/>}
                        Decode ZIP File
                     </Button>
                      <Button variant="outline" className="w-full" onClick={resetAllDecode} disabled={isProcessing}>
@@ -622,5 +592,3 @@ export default function MultimodalCloak() {
     </Tabs>
   );
 }
-
-    
