@@ -57,7 +57,6 @@ const runWorker = (workerPath: string, payload: any, transfer?: Transferable[]):
         };
 
         worker.onerror = (error) => {
-            console.error("Actual Worker Error Obj:", error);
             reject(new Error(`Worker failed: ${error.message}`));
             worker.terminate();
         };
