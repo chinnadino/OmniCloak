@@ -169,6 +169,12 @@ export default function MultimodalCloak() {
       const part2 = message.slice(Math.ceil(len / 3), Math.ceil((2 * len) / 3));
       const part3 = message.slice(Math.ceil((2 * len) / 3));
 
+      // Read all files into buffers first
+      const [audioBuffer, videoBuffer] = await Promise.all([
+          audioFile.arrayBuffer(),
+          videoFile.arrayBuffer(),
+      ]);
+
       setEncodeStatus("Step 1/4: Cloaking image file...");
       const { imageData } = await runWorker('/image-data-worker.js', { file: imageFile });
       const { encodedImageData } = await runWorker('/image-encode-worker.js', {
@@ -184,17 +190,17 @@ export default function MultimodalCloak() {
 
       setEncodeStatus("Step 2/4: Cloaking audio file...");
       const { encodedBlob: audioBlob } = await runWorker('/audio-encode-worker.js', {
-          file: audioFile,
+          fileBuffer: audioBuffer,
           message: part2,
           password: encodePassword,
-      });
+      }, [audioBuffer]);
 
       setEncodeStatus("Step 3/4: Cloaking video file...");
       const { encodedBlob: videoBlob } = await runWorker('/video-encode-worker.js', {
-          file: videoFile,
+          fileBuffer: videoBuffer,
           message: part3,
           password: encodePassword,
-      });
+      }, [videoBuffer]);
       
       setEncodeStatus("Step 4/4: Creating ZIP archive...");
       
@@ -289,7 +295,10 @@ export default function MultimodalCloak() {
         } else if (errorMessage.includes("No secret message found")) {
             title = "Message Not Found";
             description = "No secret message could be found in one or more of the files."
+        } else if (errorMessage.includes("Failed to decode")) {
+            // Keep the more generic message for this case
         }
+
 
         toast({ variant: "destructive", title, description });
     } finally {
@@ -600,3 +609,5 @@ export default function MultimodalCloak() {
     </Tabs>
   );
 }
+
+    
