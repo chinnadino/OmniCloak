@@ -45,10 +45,12 @@ export default function VideoFileBundler() {
   // --- Encode state
   const [secretFile, setSecretFile] = useState<File | null>(null);
   const [isEncoding, setIsEncoding] = useState(false);
+  const [encodingStatus, setEncodingStatus] = useState<string | null>(null);
 
 
   // --- Decode state
   const [isDecoding, setIsDecoding] = useState(false);
+  const [decodingStatus, setDecodingStatus] = useState<string | null>(null);
   const decodeFileInputRef = useRef<HTMLInputElement>(null);
 
   const isProcessing = isEncoding || isDecoding;
@@ -58,6 +60,7 @@ export default function VideoFileBundler() {
     setCoverVideoPreview(null);
     setSecretFile(null);
     setIsEncoding(false);
+    setEncodingStatus(null);
   }, []);
 
   const resetDecodeState = useCallback(() => {
@@ -65,6 +68,7 @@ export default function VideoFileBundler() {
     setCoverVideoPreview(null);
     if (decodeFileInputRef.current) decodeFileInputRef.current.value = "";
     setIsDecoding(false);
+    setDecodingStatus(null);
   }, []);
 
   const handleDownload = useCallback((blob: Blob, filename: string) => {
@@ -90,6 +94,7 @@ export default function VideoFileBundler() {
     }
     
     setIsEncoding(true);
+    setEncodingStatus("Appending data to video...");
 
     try {
         const secretFileBuffer = await secretFile.arrayBuffer();
@@ -111,6 +116,7 @@ export default function VideoFileBundler() {
                 description: "Your bundled video is downloading.",
             });
             setIsEncoding(false);
+            setEncodingStatus(null);
             resetEncodeState();
             worker.terminate();
         };
@@ -122,6 +128,7 @@ export default function VideoFileBundler() {
                 description: err.message || "An unknown error occurred during encoding.",
             });
             setIsEncoding(false);
+            setEncodingStatus(null);
             worker.terminate();
         };
 
@@ -133,6 +140,7 @@ export default function VideoFileBundler() {
             description: err.message || "Could not process files.",
         });
         setIsEncoding(false);
+        setEncodingStatus(null);
     }
   }, [coverVideoFile, secretFile, toast, handleDownload, resetEncodeState]);
 
@@ -142,6 +150,7 @@ export default function VideoFileBundler() {
     if (!coverVideoFile) return;
 
     setIsDecoding(true);
+    setDecodingStatus("Searching for hidden file...");
 
     try {
         const worker = new Worker('/video-bundler-decode-worker.js');
@@ -154,6 +163,7 @@ export default function VideoFileBundler() {
                 description: "The hidden file is downloading.",
             });
             setIsDecoding(false);
+            setDecodingStatus(null);
             resetDecodeState();
             worker.terminate();
         }
@@ -164,6 +174,7 @@ export default function VideoFileBundler() {
                 description: err.message || "An unknown error occurred.",
             });
             setIsDecoding(false);
+            setDecodingStatus(null);
             worker.terminate();
         }
 
@@ -175,6 +186,7 @@ export default function VideoFileBundler() {
             description: err.message || "Could not process video file.",
         });
         setIsDecoding(false);
+        setDecodingStatus(null);
     }
   }, [coverVideoFile, toast, handleDownload, resetDecodeState]);
 
@@ -394,7 +406,7 @@ export default function VideoFileBundler() {
                    {isProcessing && (
                       <div className="w-full text-center mb-2 animate-fade-in">
                           <Loader2 className="mr-2 h-4 w-4 animate-spin inline-block" />
-                          <p className="text-sm text-muted-foreground inline-block">Appending data...</p>
+                          <p className="text-sm text-muted-foreground inline-block">{encodingStatus}</p>
                       </div>
                     )}
                   <Button
@@ -403,7 +415,7 @@ export default function VideoFileBundler() {
                     className="w-full"
                   >
                     {isProcessing ? (
-                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      <span>Encoding...</span>
                     ) : (
                       <Download className="mr-2 h-4 w-4" />
                     )}
@@ -445,7 +457,7 @@ export default function VideoFileBundler() {
                  {isProcessing && (
                     <div className="w-full text-center mb-2 animate-fade-in">
                         <Loader2 className="mr-2 h-4 w-4 animate-spin inline-block" />
-                        <p className="text-sm text-muted-foreground inline-block">Searching for hidden file...</p>
+                        <p className="text-sm text-muted-foreground inline-block">{decodingStatus}</p>
                     </div>
                  )}
               <Button
@@ -454,7 +466,7 @@ export default function VideoFileBundler() {
                 className="w-full"
               >
                 {isProcessing ? (
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  <span>Decoding...</span>
                 ) : (
                   <Unlock className="mr-2 h-4 w-4" />
                 )}

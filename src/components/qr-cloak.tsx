@@ -52,6 +52,7 @@ export default function QRCloak() {
   const [decoyPrompt, setDecoyPrompt] = useState("");
   const [isGenerating, setIsGenerating] = useState(false);
   const [isEncoding, setIsEncoding] = useState(false);
+  const [encodingStatus, setEncodingStatus] = useState<string | null>(null);
 
   // --- Decode State ---
   const [decodeImageFile, setDecodeImageFile] = useState<File | null>(null);
@@ -71,6 +72,7 @@ export default function QRCloak() {
     setDecoyPrompt("");
     setIsGenerating(false);
     setIsEncoding(false);
+    setEncodingStatus(null);
     // Decode
     setDecodeImageFile(null);
     setDecodeImagePreview(null);
@@ -124,6 +126,7 @@ export default function QRCloak() {
     }
     
     setIsEncoding(true);
+    setEncodingStatus("Step 1/2: Generating QR code...");
 
     try {
         // Generate QR code from decoy message
@@ -133,6 +136,7 @@ export default function QRCloak() {
             margin: 2
         });
         setQrCodeDataUrl(qrUrl);
+        setEncodingStatus("Step 2/2: Hiding secret message...");
         
         // Get image data and encode
         const imageData = await getImageData(qrUrl);
@@ -147,6 +151,7 @@ export default function QRCloak() {
             if (!ctx) {
                 toast({ variant: 'destructive', title: 'Canvas Error', description: 'Failed to create canvas for final image.' });
                 setIsEncoding(false);
+                setEncodingStatus(null);
                 return;
             }
             ctx.putImageData(encodedImageData, 0, 0);
@@ -159,6 +164,7 @@ export default function QRCloak() {
                 description: "Your QR code is ready to download.",
             });
             setIsEncoding(false);
+            setEncodingStatus(null);
             worker.terminate();
         }
 
@@ -174,6 +180,7 @@ export default function QRCloak() {
                 description: description,
             });
             setIsEncoding(false);
+            setEncodingStatus(null);
             worker.terminate();
         }
         
@@ -182,6 +189,7 @@ export default function QRCloak() {
     } catch (err: any) {
         toast({ variant: 'destructive', title: "QR Generation Error", description: err.message || "An unexpected error occurred" });
         setIsEncoding(false);
+        setEncodingStatus(null);
     }
 
   }, [decoyMessage, secretMessage, toast]);
@@ -383,13 +391,19 @@ export default function QRCloak() {
                   </div>
                 </CardContent>
                 <CardFooter className="flex-col gap-4">
+                  {isEncoding && (
+                      <div className="w-full text-center mb-2 animate-fade-in">
+                          <Loader2 className="mr-2 h-4 w-4 animate-spin inline-block" />
+                          <p className="text-sm text-muted-foreground inline-block">{encodingStatus}</p>
+                      </div>
+                    )}
                   <Button
                     onClick={handleGenerateAndEncode}
                     disabled={isProcessing || !decoyMessage || !secretMessage}
                     className="w-full"
                   >
                     {isEncoding ? (
-                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      <span>Encoding...</span>
                     ) : (
                       <Lock className="mr-2 h-4 w-4" />
                     )}

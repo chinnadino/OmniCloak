@@ -79,6 +79,7 @@ export default function TextCloak() {
   const [coverStory, setCoverStory] = useState<CoverStoryStyle>("Shopping List");
   const [cloakedText, setCloakedText] = useState<string | null>(null);
   const [isEncoding, setIsEncoding] = useState(false);
+  const [encodingStatus, setEncodingStatus] = useState<string | null>(null);
   const [hasCopied, setHasCopied] = useState(false);
 
   // Decode state
@@ -100,11 +101,14 @@ export default function TextCloak() {
 
     setIsEncoding(true);
     setCloakedText(null);
+    setEncodingStatus("Step 1/2: Generating cover story...");
 
     try {
         // Step 1: Generate the cover text using the AI flow
         const aiResult = await textCloak({ secretMessage: "placeholder", coverStory });
         const coverText = aiResult.cloakedText;
+        
+        setEncodingStatus("Step 2/2: Hiding secret message...");
 
         // Step 2: Use the new worker to embed the secret message into the cover text
         const { result: finalCloakedText } = await runWorker('/zerowidth-encode-worker.js', {
@@ -130,6 +134,7 @@ export default function TextCloak() {
         });
     } finally {
         setIsEncoding(false);
+        setEncodingStatus(null);
     }
   }
 
@@ -232,7 +237,7 @@ export default function TextCloak() {
                 </div>
                
 
-                {isEncoding && (
+                {isEncoding && !cloakedText && (
                     <div className="space-y-2 pt-4">
                         <Label>Generated Text</Label>
                         <div className="border rounded-md p-4 bg-muted/50 min-h-[120px] animate-pulse">
@@ -270,16 +275,22 @@ export default function TextCloak() {
                     </div>
                 )}
             </CardContent>
-             <CardFooter>
+             <CardFooter className="flex-col gap-2">
+                 {isEncoding && (
+                    <div className="w-full text-center mb-2 animate-fade-in">
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin inline-block" />
+                        <p className="text-sm text-muted-foreground inline-block">{encodingStatus}</p>
+                    </div>
+                 )}
                  <Button
                     onClick={handleEncode}
                     disabled={isLoading || !secretMessage}
                     className="w-full"
                 >
                     {isEncoding ? (
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                       <span>Processing...</span>
                     ) : (
-                    <Wand2 className="mr-2 h-4 w-4" />
+                       <Wand2 className="mr-2 h-4 w-4" />
                     )}
                     Generate Cloaked Text
                 </Button>

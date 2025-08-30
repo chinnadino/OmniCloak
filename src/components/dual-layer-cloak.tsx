@@ -57,6 +57,7 @@ export default function DualLayerCloak() {
   const [isDragging, setIsDragging] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isProcessing, setIsProcessing] = useState(false);
+  const [processingStatus, setProcessingStatus] = useState<string | null>(null);
 
   // --- Encode State ---
   const [decoyMessage, setDecoyMessage] = useState("");
@@ -93,6 +94,7 @@ export default function DualLayerCloak() {
     setDecodedDecoyMessage(null);
     setDecodedSecretMessage(null);
     setIsProcessing(false);
+    setProcessingStatus(null);
   }, []);
 
   const handleFileSelect = (file: File | null) => {
@@ -174,6 +176,7 @@ export default function DualLayerCloak() {
     setIsProcessing(true);
     
     try {
+        setProcessingStatus("Step 1/2: Encoding decoy message...");
         const originalImageData = await getImageData(imageFile);
         
         // Chain workers
@@ -181,6 +184,7 @@ export default function DualLayerCloak() {
         decoyWorker.onmessage = (e1) => {
             const { imageData: decoyLayerData } = e1.data;
             
+            setProcessingStatus("Step 2/2: Encoding secret message...");
             const secretWorker = new Worker('/dual-layer-encode-worker.js');
             secretWorker.onmessage = (e2) => {
                 const { imageData: finalImageData } = e2.data;
@@ -199,12 +203,14 @@ export default function DualLayerCloak() {
                         });
                     }
                     setIsProcessing(false);
+                    setProcessingStatus(null);
                 }, 'image/png');
                 secretWorker.terminate();
             };
             secretWorker.onerror = (err) => {
                  toast({ variant: 'destructive', title: "Secret Encoding Error", description: err.message });
                  setIsProcessing(false);
+                 setProcessingStatus(null);
                  secretWorker.terminate();
             }
             secretWorker.postMessage({
@@ -218,6 +224,7 @@ export default function DualLayerCloak() {
         decoyWorker.onerror = (err) => {
             toast({ variant: 'destructive', title: "Decoy Encoding Error", description: err.message });
             setIsProcessing(false);
+            setProcessingStatus(null);
             decoyWorker.terminate();
         };
         decoyWorker.postMessage({
@@ -228,6 +235,7 @@ export default function DualLayerCloak() {
     } catch (err: any) {
         toast({ variant: 'destructive', title: "Encoding Error", description: err.message || "An unexpected error occurred" });
         setIsProcessing(false);
+        setProcessingStatus(null);
     }
   }, [imageFile, decoyMessage, secretMessage, secretPassword, handleDownload, toast]);
 
@@ -242,6 +250,7 @@ export default function DualLayerCloak() {
     }
     
     setIsProcessing(true);
+    setProcessingStatus(`Decoding ${level} message...`);
     
     try {
       const imageData = await getImageData(imageFile);
@@ -274,6 +283,7 @@ export default function DualLayerCloak() {
         
         worker.terminate();
         setIsProcessing(false);
+        setProcessingStatus(null);
       }
       
       worker.onerror = (err) => {
@@ -288,6 +298,7 @@ export default function DualLayerCloak() {
         toast({ variant: 'destructive', title, description });
         worker.terminate();
         setIsProcessing(false);
+        setProcessingStatus(null);
       }
 
       const payload = level === 'decoy' ? { imageData } : { imageData, password: decodeSecretPassword };
@@ -297,6 +308,7 @@ export default function DualLayerCloak() {
         const errorMessage = err.message || 'Could not process image.';
         toast({ variant: 'destructive', title: `Decoding Error`, description: errorMessage });
         setIsProcessing(false);
+        setProcessingStatus(null);
     }
   }, [imageFile, decodeSecretPassword, toast]);
 
@@ -499,14 +511,20 @@ export default function DualLayerCloak() {
                         </div>
 
                     </CardContent>
-                    <CardFooter>
+                    <CardFooter className="flex-col gap-2">
+                         {isProcessing && (
+                          <div className="w-full text-center mb-2 animate-fade-in">
+                              <Loader2 className="mr-2 h-4 w-4 animate-spin inline-block" />
+                              <p className="text-sm text-muted-foreground inline-block">{processingStatus}</p>
+                          </div>
+                        )}
                          <Button
                             onClick={handleEncode}
-                            disabled={!imageFile || !decoyMessage || !secretMessage || !secretPassword || isProcessing}
+                            disabled={!imageFile || !decoyMessage || !secretMessage || !secretPassword || isProcessing || isGenerating}
                             className="w-full"
                             >
-                            {isProcessing && !isGenerating ? (
-                                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                            {isProcessing ? (
+                                <span>Encoding...</span>
                             ) : (
                                 <Download className="mr-2 h-4 w-4" />
                             )}
@@ -529,7 +547,8 @@ export default function DualLayerCloak() {
                             <Label>Decoy Message (Not Encrypted)</Label>
                             <div className="flex gap-2">
                                 <Button variant="secondary" onClick={() => handleDecode('decoy')} disabled={!imageFile || isProcessing} className="w-full">
-                                    {isProcessing ? <Loader2 className="animate-spin"/> : 'Decode Decoy Message'}
+                                    {isProcessing && processingStatus?.includes('decoy') ? <Loader2 className="animate-spin mr-2"/> : null}
+                                    Decode Decoy Message
                                 </Button>
                             </div>
                         </div>
@@ -559,7 +578,8 @@ export default function DualLayerCloak() {
                                     </button>
                                 </div>
                                 <Button onClick={() => handleDecode('secret')} disabled={!imageFile || isProcessing || !decodeSecretPassword}>
-                                    {isProcessing ? <Loader2 className="animate-spin"/> : 'Decode Secret'}
+                                    {isProcessing && processingStatus?.includes('secret') ? <Loader2 className="animate-spin mr-2"/> : null}
+                                    Decode Secret
                                 </Button>
                             </div>
                         </div>
@@ -617,5 +637,3 @@ export default function DualLayerCloak() {
     </div>
   );
 }
-
-    

@@ -168,12 +168,12 @@ export default function FileCloak({ fileType }: FileCloakProps) {
     }
     
     setIsGenerating(true);
-    setGenerationStatus(fileType === 'video' ? 'Generating video... this can take a minute or two.' : 'Generating audio...');
+    setGenerationStatus('Generating... this can take a moment.');
     resetAllStates();
 
     try {
       const result = await config.generationFlow({ prompt });
-      const dataUri = fileType === 'video' ? (result as any).videoDataUri : (result as any).audioDataUri;
+      const dataUri = (result as any).audioDataUri;
       
       setMediaPreview(dataUri);
       
@@ -508,7 +508,7 @@ export default function FileCloak({ fileType }: FileCloakProps) {
                 disabled={!file || !message || isLoading || isGenerating}
                 className="w-full"
               >
-                {isLoading ? (
+                {isLoading && !uncloakedMessage ? (
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                 ) : (
                   <Lock className="mr-2 h-4 w-4" />
@@ -572,7 +572,7 @@ export default function FileCloak({ fileType }: FileCloakProps) {
                 disabled={!file || isLoading || isGenerating}
                 className="w-full"
               >
-                {isLoading ? (
+                {isLoading && !message ? (
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                 ) : (
                   <Unlock className="mr-2 h-4 w-4" />
