@@ -40,6 +40,7 @@ import {
 import Image from "next/image";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "./ui/tabs";
 import { Alert, AlertDescription, AlertTitle } from "./ui/alert";
+import { TourStep } from "./tour-step";
 
 
 // This function wraps the Web Worker logic in a Promise, making it awaitable.
@@ -406,27 +407,48 @@ export default function MultimodalCloak() {
                     </CardDescription>
                   </CardHeader>
                   <CardContent className="space-y-4">
-                    <FileUploader
-                      file={imageFile}
-                      fileType="image"
-                      icon={<ImageIcon className="w-10 h-10 text-muted-foreground" />}
-                      promptText="Drop your image here"
-                      accept="image/*"
-                    />
-                    <FileUploader
-                      file={audioFile}
-                      fileType="audio"
-                      icon={<Music className="w-10 h-10 text-muted-foreground" />}
-                      promptText="Drop your audio here"
-                      accept="audio/*"
-                    />
-                    <FileUploader
-                      file={videoFile}
-                      fileType="video"
-                      icon={<Film className="w-10 h-10 text-muted-foreground" />}
-                      promptText="Drop your video here"
-                      accept="video/*"
-                    />
+                     <TourStep
+                      tour="multimodal"
+                      step={1}
+                      title="Cover Image"
+                      description="This is the first cover file. Your secret will be split among all three files."
+                    >
+                      <FileUploader
+                        file={imageFile}
+                        fileType="image"
+                        icon={<ImageIcon className="w-10 h-10 text-muted-foreground" />}
+                        promptText="Drop your image here"
+                        accept="image/*"
+                      />
+                    </TourStep>
+                     <TourStep
+                      tour="multimodal"
+                      step={2}
+                      title="Cover Audio"
+                      description="This is the second cover file. A .mp3 or .wav file works best."
+                    >
+                      <FileUploader
+                        file={audioFile}
+                        fileType="audio"
+                        icon={<Music className="w-10 h-10 text-muted-foreground" />}
+                        promptText="Drop your audio here"
+                        accept="audio/*"
+                      />
+                    </TourStep>
+                     <TourStep
+                      tour="multimodal"
+                      step={3}
+                      title="Cover Video"
+                      description="This is the final cover file. A standard .mp4 video is recommended."
+                    >
+                      <FileUploader
+                        file={videoFile}
+                        fileType="video"
+                        icon={<Film className="w-10 h-10 text-muted-foreground" />}
+                        promptText="Drop your video here"
+                        accept="video/*"
+                      />
+                    </TourStep>
                   </CardContent>
                 </Card>
               </div>
@@ -440,54 +462,75 @@ export default function MultimodalCloak() {
                     </CardDescription>
                   </CardHeader>
                   <CardContent className="space-y-4">
-                    <div className="space-y-2">
-                      <Label htmlFor="message">Secret Message</Label>
-                      <Textarea
-                        id="message"
-                        placeholder="Type the secret message you want to hide..."
-                        value={message}
-                        onChange={(e) => setMessage(e.target.value)}
-                        disabled={isProcessing}
-                        rows={6}
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="password">Encryption Password (Optional)</Label>
-                      <div className="relative">
-                        <Key className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
-                        <Input
-                          id="password"
-                          type={showEncodePassword ? "text" : "password"}
-                          placeholder="Enter a password for all files..."
-                          className="pl-10 pr-10"
-                          value={encodePassword}
-                          onChange={(e) => setEncodePassword(e.target.value)}
+                     <TourStep
+                      tour="multimodal"
+                      step={4}
+                      title="Secret Message"
+                      description="Write the secret message you want to hide here. It will be automatically split across the files."
+                    >
+                      <div className="space-y-2">
+                        <Label htmlFor="message">Secret Message</Label>
+                        <Textarea
+                          id="message"
+                          placeholder="Type the secret message you want to hide..."
+                          value={message}
+                          onChange={(e) => setMessage(e.target.value)}
                           disabled={isProcessing}
+                          rows={6}
                         />
-                        <button
-                          type="button"
-                          suppressHydrationWarning
-                          className="absolute right-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground"
-                          onClick={() => setShowEncodePassword(!showEncodePassword)}
-                        >
-                          {showEncodePassword ? <EyeOff /> : <Eye />}
-                        </button>
                       </div>
-                    </div>
+                    </TourStep>
+                    <TourStep
+                        tour="multimodal"
+                        step={5}
+                        title="Encryption Password"
+                        description="An optional password to encrypt your data. It must be used to decode the files."
+                      >
+                      <div className="space-y-2">
+                        <Label htmlFor="password">Encryption Password (Optional)</Label>
+                        <div className="relative">
+                          <Key className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+                          <Input
+                            id="password"
+                            type={showEncodePassword ? "text" : "password"}
+                            placeholder="Enter a password for all files..."
+                            className="pl-10 pr-10"
+                            value={encodePassword}
+                            onChange={(e) => setEncodePassword(e.target.value)}
+                            disabled={isProcessing}
+                          />
+                          <button
+                            type="button"
+                            suppressHydrationWarning
+                            className="absolute right-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground"
+                            onClick={() => setShowEncodePassword(!showEncodePassword)}
+                          >
+                            {showEncodePassword ? <EyeOff /> : <Eye />}
+                          </button>
+                        </div>
+                      </div>
+                    </TourStep>
                   </CardContent>
                   <CardFooter className="flex-col gap-4">
-                    <Button
-                      onClick={handleCloak}
-                      disabled={!allFilesSet || !message || isProcessing}
-                      className="w-full"
+                     <TourStep
+                      tour="multimodal"
+                      step={6}
+                      title="Encode & Download"
+                      description="Once all files are set, click here to process them and download the final .zip file."
                     >
-                      {isProcessing ? (
-                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                      ) : (
-                        <Download className="mr-2 h-4 w-4" />
-                      )}
-                      Cloak & Download ZIP
-                    </Button>
+                      <Button
+                        onClick={handleCloak}
+                        disabled={!allFilesSet || !message || isProcessing}
+                        className="w-full"
+                      >
+                        {isProcessing ? (
+                          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                        ) : (
+                          <Download className="mr-2 h-4 w-4" />
+                        )}
+                        Cloak & Download ZIP
+                      </Button>
+                    </TourStep>
                     <Button
                       variant="outline"
                       className="w-full"
