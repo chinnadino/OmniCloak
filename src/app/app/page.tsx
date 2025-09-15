@@ -9,6 +9,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import dynamic from "next/dynamic";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useTour } from "@/components/tour-provider";
 
 
 const LoadingComponent = () => (
@@ -123,6 +124,7 @@ export default function AppPage() {
   const { setToolName } = useUIState();
   const toolMap = useMemo(() => getToolMap(), []);
   const [isTransitioning, setIsTransitioning] = useState(false);
+  const { startTour } = useTour();
 
 
   useEffect(() => {
@@ -136,13 +138,15 @@ export default function AppPage() {
 
   const handleToolSelect = (tool: Tool) => {
     const selected = toolMap[tool];
+    if (selected.tourId) {
+        startTour(selected.tourId);
+    }
     setIsTransitioning(true);
-
     setTimeout(() => {
         setSelectedTool(tool);
         setToolName(selected.title);
         setIsTransitioning(false);
-    }, 500); // Corresponds to the fade-out animation duration
+    }, 300); // Corresponds to the fade-out animation duration
   }
 
   const handleBack = () => {
@@ -151,14 +155,14 @@ export default function AppPage() {
         setSelectedTool(null);
         setToolName("OmniCloak");
         setIsTransitioning(false);
-    }, 500);
+    }, 300);
   }
 
 
   const renderSelection = () => (
-     <div className={cn("animate-fade-in", isTransitioning && selectedTool && "animate-fade-out")}>
+     <div className={cn(isTransitioning && selectedTool ? "animate-fade-out" : "animate-fade-in")}>
       <div className="text-center mb-12 animate-fade-in-up">
-        <h1 className="text-4xl font-extrabold tracking-tight">Welcome to OmniCloak</h1>
+        <h1 className="font-sans text-4xl font-extrabold tracking-tight">Welcome to OmniCloak</h1>
         <p className="text-lg text-muted-foreground mt-2">
           Choose a tool to secure your data.
         </p>
@@ -257,13 +261,13 @@ export default function AppPage() {
     const tool = toolMap[selectedTool];
 
     return (
-        <div className={cn("animate-fade-in", isTransitioning && !selectedTool && "animate-fade-out")}>
+        <div className={cn(isTransitioning ? "animate-fade-out" : "animate-fade-in")}>
             <div className="flex items-center gap-4 mb-6">
                 <Button variant="outline" size="icon" onClick={handleBack}>
                     <ArrowLeft />
                 </Button>
                 <div>
-                  <h1 className="text-3xl font-extrabold tracking-tight">{tool.title}</h1>
+                  <h1 className="font-sans text-3xl font-extrabold tracking-tight">{tool.title}</h1>
                   <p className="text-muted-foreground">{tool.summary}</p>
                 </div>
             </div>
@@ -274,7 +278,7 @@ export default function AppPage() {
 
   return (
     <div className="w-full">
-       {selectedTool ? renderTool() : renderSelection()}
+       {selectedTool && !isTransitioning ? renderTool() : renderSelection()}
     </div>
   );
 }
@@ -297,3 +301,5 @@ const ToolCard = ({ title, description, icon, onClick, delay }: { title: string,
         </Card>
     )
 }
+
+    
