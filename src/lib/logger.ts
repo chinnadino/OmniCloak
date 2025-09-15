@@ -15,14 +15,13 @@ const logEvent = async (collectionName: string, data: any) => {
   }
 };
 
-export const logSignup = async (status: 'success' | 'failure', data: { email: string, name: string, reason?: string }) => {
+export const logSignup = async (status: 'success' | 'failure' | 'pending_verification', data: { email: string, name: string, reason?: string }) => {
   try {
-    // Log both success and failure to the same collection, as per documentation.
     const collectionName = 'signup_events';
     await logEvent(collectionName, {
       email: data.email,
       displayName: data.name,
-      status: status, // Add a status field to differentiate
+      status: status,
       reason: data.reason || null,
     });
   } catch (e) {

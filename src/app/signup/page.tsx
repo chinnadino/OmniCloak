@@ -47,7 +47,7 @@ export default function SignupPage() {
       sendEmailVerification(userCredential.user);
       
       // Log signup event without waiting
-      logSignup('success', { email, name });
+      logSignup('pending_verification', { email, name });
       
       toast({
         title: 'Signup Successful!',
