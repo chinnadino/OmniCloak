@@ -10,6 +10,7 @@ import { ArrowLeft, FileText, Loader2 } from 'lucide-react';
 import { format, parseISO } from 'date-fns';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
+import { useAuth } from '@/components/auth-provider';
 
 type Log = {
   event: string;
@@ -30,15 +31,20 @@ const LogBadge = ({ event }: { event: string }) => {
 }
 
 export default function LogsPage() {
+  const { user } = useAuth();
   const [logs, setLogs] = useState<Log[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    getLogs()
-      .then(data => setLogs(data as Log[]))
-      .catch(console.error)
-      .finally(() => setIsLoading(false));
-  }, []);
+    if (user?.email) {
+        getLogs(user.email)
+        .then(data => setLogs(data as Log[]))
+        .catch(console.error)
+        .finally(() => setIsLoading(false));
+    } else {
+        setIsLoading(false);
+    }
+  }, [user]);
 
   return (
     <div className="max-w-4xl mx-auto animate-fade-in">
@@ -54,10 +60,10 @@ export default function LogsPage() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <FileText />
-            Authentication Logs
+            Your Authentication Logs
           </CardTitle>
           <CardDescription>
-            Showing the last {logs.length} events recorded. This data is temporary and will be cleared if the server restarts.
+            Showing the last {logs.length} authentication events for your account. This data is temporary.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -68,7 +74,7 @@ export default function LogsPage() {
               </div>
             ) : logs.length === 0 ? (
               <div className="text-center p-8 text-muted-foreground">
-                No log events have been recorded yet.
+                No log events have been recorded for your account yet.
               </div>
             ) : (
               <Table>

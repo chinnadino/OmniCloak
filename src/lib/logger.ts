@@ -1,6 +1,9 @@
 
 'use server';
 
+import { getAuth } from "firebase-admin/auth";
+import { getAdminApp } from "./firebase-admin";
+
 // In-memory store for the logs. This is viable for a single-process server
 // and will reset if the server restarts. We'll cap it to avoid memory issues.
 const MAX_LOGS = 100;
@@ -23,8 +26,12 @@ const logEvent = (eventName: string, data: any) => {
     }
 }
 
-export const getLogs = async () => {
-    return logStore;
+export const getLogs = async (userEmail: string) => {
+    if (!userEmail) {
+        return [];
+    }
+    // Filter the logs to only return entries for the requesting user
+    return logStore.filter(log => log.email === userEmail);
 }
 
 export const logSignup = async (status: 'success' | 'failure', data: { email: string, name: string, reason?: string }) => {
