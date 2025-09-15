@@ -29,7 +29,6 @@ OmniCloak offers a diverse set of tools, each designed for a specific data-hidin
 - **AI Assistance**:
     - **Ideal Length Suggestion**: An AI flow analyzes the source image to suggest an ideal message length, balancing data capacity with the need to remain undetectable.
     - **AI Image Generation**: Users can generate a source image directly from a text prompt.
-    - **Steganography Report**: After encoding, users can generate a professional-looking "Security Report" that analyzes the operation, assesses vulnerabilities, and adds a spy-themed touch to the experience.
 - **Best For**: Securely sending messages where the existence of a secret must be deniable.
 - **Limitation**: The encoded PNG file must be transferred exactly as-is. Sending it through messaging apps (like WhatsApp, iMessage, Signal) or social media will compress the image and **destroy the hidden message**.
 
@@ -124,6 +123,7 @@ OmniCloak offers a diverse set of tools, each designed for a specific data-hidin
 - **UI Library**: **React 18** with **ShadCN UI** components.
 - **Styling**: **Tailwind CSS**.
 - **Form Management**: **React Hook Form** with **Zod** for schema validation.
+- **User Onboarding**: A custom-built **Interactive Product Tour** system guides new users through complex tools. It uses React Context for state management and browser `localStorage` to remember which tours a user has already completed.
 
 ### 3.2 Asynchronous Processing
 
@@ -134,7 +134,6 @@ OmniCloak offers a diverse set of tools, each designed for a specific data-hidin
 - **Framework**: **Google Genkit**. Genkit is used to define and orchestrate all interactions with the AI models.
 - **AI Model**: **Google Gemini**. The Gemini family of models powers all generative features:
     - **Ideal Length Suggestion (`image-cloak`)**: Gemini analyzes an image's complexity to recommend a safe message size.
-    - **Steganography Report Generation (`image-cloak`)**: Gemini generates a professional security report after an encoding operation.
     - **Decoy Message Generation (`dual-layer-cloak`)**: Gemini generates plausible decoy messages from a user prompt.
     - **Cover Text Generation (`text-cloak`)**: Gemini generates plausible cover stories for hiding text.
     - **AI Image & Audio Generation**: The Image Cloak and Audio Cloak tools allow users to generate source media directly from a text prompt using Gemini models.
@@ -143,6 +142,8 @@ OmniCloak offers a diverse set of tools, each designed for a specific data-hidin
 
 - `src/app/`: Contains the main application pages, layouts, and routing logic for the Next.js App Router.
 - `src/components/`: Home to all React components, including the primary UI for each cloaking tool and the ShadCN UI library components.
+- `src/components/tour-provider.tsx`: The React Context provider for the interactive tour system.
+- `src/components/tour-step.tsx`: The component used to wrap UI elements and display tour popovers.
 - `src/ai/`: All Genkit flows and AI-related server-side logic are defined here.
 - `src/hooks/`: Contains custom React hooks, most notably the `useWorker` hook that provides a clean interface for interacting with the Web Workers from the UI components.
 - `public/`: Contains static assets, including all Web Worker JavaScript files.
@@ -170,3 +171,4 @@ OmniCloak is a **zero-knowledge** application.
 - **Use Strong Passwords**: When a password option is available, always use a strong, unique password to protect your secret message.
 - **Transfer Files Securely**: For Image Cloak, the output PNG file must be transferred without modification. Use direct file transfer methods like USB drives, secure email attachments, or dedicated file-sharing services. **Do not use messaging apps or social media**, as their compression will destroy the hidden data.
 - **Understand File Cloak Limitations**: Be aware that appending data to media files (videos, audio) may make them unreadable on some devices. Test accordingly.
+

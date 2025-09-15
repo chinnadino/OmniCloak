@@ -8,8 +8,9 @@
 ## Core Features
 
 - **Secure Login & Signup**: User authentication provides a secure entry point for new and returning users.
+- **Interactive Product Tours**: For complex tools, a guided tour automatically highlights key features and steps for first-time users, improving onboarding and usability.
 - **Multiple Security Tools**:
-  - **Image Cloak**: Embeds a secret message's binary data into an image's pixels. Features AI-powered suggestions, image generation, and security report generation.
+  - **Image Cloak**: Embeds a secret message's binary data into an image's pixels. Features AI-powered suggestions and image generation.
   - **QR Cloak**: Hides a secret message inside a QR code that shows a public "decoy" message when scanned.
   - **URL Cloak**: Hides a secret message inside a normal-looking URL using invisible characters.
   - **Dual-Layer Cloak**: Hides two messages in one image: an AI-generated "decoy" and a password-protected secret message, providing plausible deniability.
@@ -21,7 +22,6 @@
   - **Multimodal Cloak**: Splits a single secret message across an image, an audio file, and a video file, bundling them into a `.zip` archive for maximum security.
 - **AI-Powered Assistance**:
   - **Ideal Length Suggestion**: For Image Cloak, an AI flow analyzes the uploaded image to suggest an ideal message length.
-  - **Security Report Generation**: After encoding an image, users can generate a professional "after-action" security report.
   - **Decoy Message Generation**: For the Dual-Layer Cloak, an AI model can generate a plausible decoy message.
   - **Cover Text Generation**: For the AI Text Cloak, an AI model generates plausible cover stories in various styles.
   - **Media Generation**: Users can generate source images and audio for the various cloaking tools directly from a text prompt.
@@ -40,6 +40,7 @@
 - **Form Management**: **React Hook Form** and **Zod** for schema validation.
 - **Generative AI**: **Google Genkit** with **Google Gemini**.
 - **Asynchronous Operations**: **Web Workers**.
+- **User Onboarding**: Custom **Interactive Product Tour** system.
 
 ---
 
@@ -65,6 +66,8 @@
 
 - `src/app/`: Contains the main application pages and layouts.
 - `src/components/`: Contains all React components, including UI components from ShadCN.
+- `src/components/tour-provider.tsx`: The context provider for the interactive tour.
 - `src/ai/`: Contains all Genkit-related code for AI features.
 - `src/hooks/`: Contains custom React hooks for managing Web Workers.
 - `public/`: Contains static assets, including all Web Worker scripts.
+
