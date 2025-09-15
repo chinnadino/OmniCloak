@@ -65,11 +65,6 @@ export default function SignupPage() {
         description = 'This email address is already in use. Redirecting you to verify your email.';
         reason = 'email-already-in-use';
         
-        // The user exists but might not be verified. Let's help them out.
-        if (auth.currentUser) {
-            await sendEmailVerification(auth.currentUser);
-        }
-        
         toast({
           title: 'Account Exists',
           description: "This email is already registered. We're sending a new verification link just in case.",
