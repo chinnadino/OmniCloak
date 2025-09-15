@@ -259,7 +259,7 @@ export default function AppPage() {
     const tool = toolMap[selectedTool];
 
     return (
-        <div className={cn("animate-fade-in", isTransitioning && "animate-fade-out")}>
+        <div className={cn("animate-fade-in", isTransitioning && !selectedTool && "animate-fade-out")}>
             <div className="flex items-center gap-4 mb-6">
                 <Button variant="outline" size="icon" onClick={handleBack}>
                     <ArrowLeft />
@@ -276,9 +276,7 @@ export default function AppPage() {
 
   return (
     <div className="w-full">
-       {selectedTool && !isTransitioning ? renderTool() : (!selectedTool && !isTransitioning) ? renderSelection() : (
-        isTransitioning && selectedTool ? renderSelection() : renderTool()
-       )}
+       {selectedTool ? renderTool() : renderSelection()}
     </div>
   );
 }
@@ -301,5 +299,3 @@ const ToolCard = ({ title, description, icon, onClick, delay }: { title: string,
         </Card>
     )
 }
-
-    
