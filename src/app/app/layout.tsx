@@ -69,7 +69,7 @@ function AppHeader() {
         <div className="mx-auto flex h-16 max-w-7xl items-center px-4 sm:px-6 lg:px-8">
           <Link href="/app" className="flex items-center gap-2">
             <Logo className="h-6 w-6 text-primary" />
-             <h1 className="text-xl font-bold font-headline">{toolName || 'OmniCloak'}</h1>
+             <h1 className="text-xl font-bold">{toolName || 'OmniCloak'}</h1>
           </Link>
           <div className="flex flex-1 items-center justify-end space-x-4">
             <ThemeToggle />
@@ -153,5 +153,7 @@ export default function AppLayout({
     </UIStateProvider>
   )
 }
+
+    
 
     

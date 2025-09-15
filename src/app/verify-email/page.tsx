@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import { Suspense, useEffect, useRef, useState } from 'react';
@@ -152,7 +153,7 @@ function VerifyEmailContent() {
               <MailWarning className="w-10 h-10 text-primary" />
             </div>
           </div>
-          <CardTitle className="text-3xl font-bold font-headline">Check Your Email</CardTitle>
+          <CardTitle className="text-3xl font-extrabold tracking-tight">Check Your Email</CardTitle>
           <CardDescription>
             We've sent a verification link to <br/>
             <span className="font-semibold text-foreground">{email || user?.email}</span>
@@ -192,3 +193,5 @@ export default function VerifyEmailPage() {
         </Suspense>
     )
 }
+
+    

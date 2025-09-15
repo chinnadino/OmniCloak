@@ -150,7 +150,7 @@ export default function AppPage() {
   const renderSelection = () => (
      <div className="animate-fade-in">
       <div className="text-center mb-12 animate-fade-in-up">
-        <h1 className="text-4xl font-bold font-headline">Welcome to OmniCloak</h1>
+        <h1 className="text-4xl font-extrabold tracking-tight">Welcome to OmniCloak</h1>
         <p className="text-lg text-muted-foreground mt-2">
           Choose a tool to secure your data.
         </p>
@@ -255,7 +255,7 @@ export default function AppPage() {
                     <ArrowLeft />
                 </Button>
                 <div>
-                  <h1 className="text-3xl font-bold font-headline">{tool.title}</h1>
+                  <h1 className="text-3xl font-extrabold tracking-tight">{tool.title}</h1>
                   <p className="text-muted-foreground">{tool.summary}</p>
                 </div>
             </div>
@@ -289,3 +289,5 @@ const ToolCard = ({ title, description, icon, onClick, delay }: { title: string,
         </Card>
     )
 }
+
+    

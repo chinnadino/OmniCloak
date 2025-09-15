@@ -25,7 +25,6 @@ export default {
       fontFamily: {
         sans: ['var(--font-inter)', ...fontFamily.sans],
         mono: ['var(--font-roboto-mono)', ...fontFamily.mono],
-        headline: ['var(--font-inter)', ...fontFamily.sans],
         code: ["Menlo", "Monaco", "Consolas", "Liberation Mono", "Courier New", "monospace", "sans-serif"],
       },
       colors: {
@@ -131,3 +130,5 @@ export default {
   },
   plugins: [require('tailwindcss-animate')],
 } satisfies Config;
+
+    

@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import Link from 'next/link';
@@ -102,7 +103,7 @@ export default function SignupPage() {
               <Logo className="w-10 h-10 text-primary" />
             </div>
           </div>
-          <CardTitle className="text-3xl font-bold font-headline">Create an Account</CardTitle>
+          <CardTitle className="text-3xl font-extrabold tracking-tight">Create an Account</CardTitle>
           <CardDescription>Join OmniCloak to start hiding secrets.</CardDescription>
         </CardHeader>
         <form onSubmit={handleSignup}>
@@ -205,3 +206,5 @@ export default function SignupPage() {
     </main>
   );
 }
+
+    
