@@ -9,7 +9,6 @@ import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import dynamic from "next/dynamic";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useTour } from "@/components/tour-provider";
 
 
 const LoadingComponent = () => (
@@ -123,8 +122,6 @@ export default function AppPage() {
   const [selectedTool, setSelectedTool] = useState<Tool | null>(null);
   const { setToolName } = useUIState();
   const toolMap = useMemo(() => getToolMap(), []);
-  const [isTransitioning, setIsTransitioning] = useState(false);
-  const { startTour } = useTour();
 
 
   useEffect(() => {
@@ -136,29 +133,9 @@ export default function AppPage() {
   }, [selectedTool, setToolName, toolMap]);
 
 
-  const handleToolSelect = (tool: Tool) => {
-    const selected = toolMap[tool];
-    if (selected.tourId) {
-        startTour(selected.tourId);
-    }
-    setIsTransitioning(true);
-    setTimeout(() => {
-        setSelectedTool(tool);
-        setIsTransitioning(false);
-    }, 300); // Corresponds to the fade-out animation duration
-  }
-
-  const handleBack = () => {
-    setIsTransitioning(true);
-    setTimeout(() => {
-        setSelectedTool(null);
-        setIsTransitioning(false);
-    }, 300);
-  }
-
 
   const renderSelection = () => (
-     <div className={cn(!selectedTool && isTransitioning ? "animate-fade-out" : "animate-fade-in")}>
+     <div>
       <div className="text-center mb-12 animate-fade-in-up">
         <h1 className="font-sans text-4xl font-extrabold tracking-tight">Welcome to OmniCloak</h1>
         <p className="text-lg text-muted-foreground mt-2">
@@ -170,84 +147,84 @@ export default function AppPage() {
           title="Image Cloak"
           description="Hide a secret message within an image using steganography."
           icon={<ImageIcon className="w-12 h-12 mb-4 text-primary" />}
-          onClick={() => handleToolSelect("image")}
+          onClick={() => setSelectedTool("image")}
           delay="100"
         />
          <ToolCard
           title="QR Cloak"
           description="Hide a secret in a QR code that shows a decoy when scanned."
           icon={<QrCode className="w-12 h-12 mb-4 text-primary" />}
-          onClick={() => handleToolSelect("qr-cloak")}
+          onClick={() => setSelectedTool("qr-cloak")}
           delay="150"
         />
          <ToolCard
           title="URL Cloak"
           description="Hide a secret message inside a decoy URL."
           icon={<LinkIcon className="w-12 h-12 mb-4 text-primary" />}
-          onClick={() => handleToolSelect("url-cloak")}
+          onClick={() => setSelectedTool("url-cloak")}
           delay="175"
         />
         <ToolCard
           title="Dual-Layer Cloak"
           description="Hide a decoy and a secret message in one image."
           icon={<Layers className="w-12 h-12 mb-4 text-primary" />}
-          onClick={() => handleToolSelect("dual-layer")}
+          onClick={() => setSelectedTool("dual-layer")}
           delay="200"
         />
         <ToolCard
           title="AI Text Cloak"
           description="Hide a secret message inside an AI-generated cover text."
           icon={<PenSquare className="w-12 h-12 mb-4 text-primary" />}
-          onClick={() => handleToolSelect("text")}
+          onClick={() => setSelectedTool("text")}
           delay="300"
         />
          <ToolCard
           title="One-Time Link"
           description="Create a secure, self-destructing link to share a secret."
           icon={<Share2 className="w-12 h-12 mb-4 text-primary" />}
-          onClick={() => handleToolSelect("one-time-link")}
+          onClick={() => setSelectedTool("one-time-link")}
           delay="350"
         />
         <ToolCard
           title="Image File Bundler"
           description="Hide a secret file (e.g., a PDF) inside an image."
           icon={<Package className="w-12 h-12 mb-4 text-primary" />}
-          onClick={() => handleToolSelect("bundler")}
+          onClick={() => setSelectedTool("bundler")}
           delay="400"
         />
         <ToolCard
           title="Video File Bundler"
           description="Hide a secret file (e.g., a PDF) inside a video."
           icon={<Video className="w-12 h-12 mb-4 text-primary" />}
-          onClick={() => handleToolSelect("video-bundler")}
+          onClick={() => setSelectedTool("video-bundler")}
           delay="450"
         />
          <ToolCard
           title="Video Cloak"
           description="Append a secret message directly to a video file."
           icon={<Film className="w-12 h-12 mb-4 text-primary" />}
-          onClick={() => handleToolSelect("video")}
+          onClick={() => setSelectedTool("video")}
           delay="500"
         />
         <ToolCard
           title="Audio Cloak"
           description="Append a secret message directly to an audio file."
           icon={<Music className="w-12 h-12 mb-4 text-primary" />}
-          onClick={() => handleToolSelect("audio")}
+          onClick={() => setSelectedTool("audio")}
           delay="600"
         />
         <ToolCard
           title="Document Cloak"
           description="Append a secret message directly to a PDF or other document."
           icon={<FileText className="w-12 h-12 mb-4 text-primary" />}
-          onClick={() => handleToolSelect("document")}
+          onClick={() => setSelectedTool("document")}
           delay="700"
         />
          <ToolCard
           title="Multimodal Cloak"
           description="Split a message across an image, video, and audio file for max security."
           icon={<Puzzle className="w-12 h-12 mb-4 text-primary" />}
-          onClick={() => handleToolSelect("multimodal")}
+          onClick={() => setSelectedTool("multimodal")}
           delay="800"
         />
       </div>
@@ -259,9 +236,9 @@ export default function AppPage() {
     const tool = toolMap[selectedTool];
 
     return (
-        <div className={cn(isTransitioning ? "animate-fade-out" : "animate-fade-in-up")}>
+        <div className="animate-fade-in">
             <div className="flex items-center gap-4 mb-6">
-                <Button variant="outline" size="icon" onClick={handleBack}>
+                <Button variant="outline" size="icon" onClick={() => setSelectedTool(null)}>
                     <ArrowLeft />
                 </Button>
                 <div>
@@ -299,5 +276,7 @@ const ToolCard = ({ title, description, icon, onClick, delay }: { title: string,
         </Card>
     )
 }
+
+    
 
     
