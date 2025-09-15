@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { KeyRound, AtSign, User, Loader2, Eye, EyeOff } from 'lucide-react';
 import { Logo } from '@/components/logo';
 import { useState, type FormEvent } from 'react';
-import { getAuth, createUserWithEmailAndPassword, updateProfile, sendEmailVerification } from 'firebase/auth';
+import { getAuth, createUserWithEmailAndPassword, updateProfile, sendEmailVerification, fetchSignInMethodsForEmail } from 'firebase/auth';
 import { app } from '@/lib/firebase';
 import { useToast } from '@/hooks/use-toast';
 import { useRouter } from 'next/navigation';
@@ -62,8 +62,23 @@ export default function SignupPage() {
         description = 'Password should be at least 6 characters long.';
         reason = 'weak-password';
       } else if (error.code === 'auth/email-already-in-use') {
-        description = 'This email address is already in use.';
+        description = 'This email address is already in use. Redirecting you to verify your email.';
         reason = 'email-already-in-use';
+        
+        // The user exists but might not be verified. Let's help them out.
+        if (auth.currentUser) {
+            await sendEmailVerification(auth.currentUser);
+        }
+        
+        toast({
+          title: 'Account Exists',
+          description: "This email is already registered. We're sending a new verification link just in case.",
+        });
+        
+        // Redirect to verification page so they can complete the process
+        router.push(`/verify-email?email=${encodeURIComponent(email)}&name=${encodeURIComponent(name)}`);
+        return; // Stop further execution in the catch block
+
       } else {
         description = error.message;
         reason = error.code;
