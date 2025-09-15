@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { KeyRound, AtSign, User, Loader2, Eye, EyeOff } from 'lucide-react';
 import { Logo } from '@/components/logo';
 import { useState, type FormEvent } from 'react';
-import { getAuth, createUserWithEmailAndPassword, updateProfile, sendEmailVerification, fetchSignInMethodsForEmail } from 'firebase/auth';
+import { getAuth, createUserWithEmailAndPassword, updateProfile, sendEmailVerification } from 'firebase/auth';
 import { app } from '@/lib/firebase';
 import { useToast } from '@/hooks/use-toast';
 import { useRouter } from 'next/navigation';
@@ -58,6 +58,7 @@ export default function SignupPage() {
     } catch (error: any) {
       let description = 'An unknown error occurred.';
       let reason = 'unknown_error';
+
       if (error.code === 'auth/weak-password') {
         description = 'Password should be at least 6 characters long.';
         reason = 'weak-password';
