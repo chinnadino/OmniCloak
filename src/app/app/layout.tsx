@@ -3,7 +3,7 @@
 "use client";
 
 import { useAuth } from "@/components/auth-provider";
-import { Loader2, User, LogOut } from "lucide-react";
+import { Loader2, User, LogOut, FileText } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -94,6 +94,12 @@ function AppHeader() {
                   <Link href="/app/profile" className="cursor-pointer">
                     <User className="mr-2 h-4 w-4" />
                     <span>Profile</span>
+                  </Link>
+                </DropdownMenuItem>
+                 <DropdownMenuItem asChild>
+                  <Link href="/app/logs" className="cursor-pointer">
+                    <FileText className="mr-2 h-4 w-4" />
+                    <span>View Logs</span>
                   </Link>
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
