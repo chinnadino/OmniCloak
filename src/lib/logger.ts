@@ -1,17 +1,21 @@
 
 "use server";
 
-import { addDoc, collection, serverTimestamp } from "firebase/firestore";
-import { db } from "./firebase";
+const logEvent = (eventName: string, data: any) => {
+    console.log(JSON.stringify({
+        event: eventName,
+        timestamp: new Date().toISOString(),
+        ...data
+    }));
+}
 
 export const logSignup = async (status: 'success' | 'failure', data: { email: string, name: string, reason?: string }) => {
   try {
-    await addDoc(collection(db, "signup_events"), {
+    const eventName = status === 'success' ? 'signup_success' : 'signup_failure';
+    logEvent(eventName, {
       email: data.email,
       displayName: data.name,
-      status: status,
       reason: data.reason || null,
-      timestamp: serverTimestamp(),
     });
   } catch (e) {
     console.error("Error logging signup event: ", e);
@@ -20,15 +24,11 @@ export const logSignup = async (status: 'success' | 'failure', data: { email: st
 
 export const logLogin = async (status: 'success' | 'failure', data: { email: string, reason?: string }) => {
     try {
-        const collectionName = status === 'success' ? 'login_success_events' : 'login_failure_events';
-        const logData: { email: string, timestamp: any, reason?: string } = {
+        const eventName = status === 'success' ? 'login_success' : 'login_failure';
+        logEvent(eventName, {
             email: data.email,
-            timestamp: serverTimestamp(),
-        };
-        if (data.reason) {
-            logData.reason = data.reason;
-        }
-        await addDoc(collection(db, collectionName), logData);
+            reason: data.reason || null,
+        });
     } catch (e) {
         console.error(`Error logging ${status} login: `, e);
     }

@@ -2,7 +2,6 @@
 
 import { initializeApp, getApps, getApp } from "firebase/app";
 import { getAnalytics, isSupported } from "firebase/analytics";
-import { getFirestore } from "firebase/firestore";
 
 const firebaseConfig = {
   "projectId": "imagecloak",
@@ -19,6 +18,3 @@ export const app = !getApps().length ? initializeApp(firebaseConfig) : getApp();
 
 // Initialize Analytics
 export const analytics = isSupported().then(yes => yes ? getAnalytics(app) : null);
-
-// Initialize Firestore
-export const db = getFirestore(app);
