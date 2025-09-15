@@ -62,16 +62,16 @@ export default function SignupPage() {
         description = 'Password should be at least 6 characters long.';
         reason = 'weak-password';
       } else if (error.code === 'auth/email-already-in-use') {
-        description = 'This email address is already in use. Redirecting you to verify your email.';
+        description = 'This email is already registered. Please log in.';
         reason = 'email-already-in-use';
         
         toast({
           title: 'Account Exists',
-          description: "This email is already registered. We're sending a new verification link just in case.",
+          description: "This email is already registered. Redirecting you to the login page.",
         });
         
-        // Redirect to verification page so they can complete the process
-        router.push(`/verify-email?email=${encodeURIComponent(email)}&name=${encodeURIComponent(name)}`);
+        // Redirect to login page for existing users
+        router.push(`/`);
         return; // Stop further execution in the catch block
       } else if (error.code === 'auth/too-many-requests') {
           description = "You've sent too many requests recently. Please wait a moment before trying again.";
