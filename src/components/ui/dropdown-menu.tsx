@@ -77,7 +77,7 @@ const DropdownMenuContent = React.forwardRef<
         return React.cloneElement(child, {
           ...child.props,
           style,
-          className: cn(child.props.className, 'opacity-0 animate-fade-in-up'),
+          className: cn(child.props.className, 'animate-fade-in-up'),
         });
       }
     }
