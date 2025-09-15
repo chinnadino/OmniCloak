@@ -78,7 +78,9 @@ export default function SignupPage() {
         // Redirect to verification page so they can complete the process
         router.push(`/verify-email?email=${encodeURIComponent(email)}&name=${encodeURIComponent(name)}`);
         return; // Stop further execution in the catch block
-
+      } else if (error.code === 'auth/too-many-requests') {
+          description = "You've sent too many requests recently. Please wait a moment before trying again.";
+          reason = 'too-many-requests';
       } else {
         description = error.message;
         reason = error.code;
