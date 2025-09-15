@@ -156,7 +156,7 @@ export default function AppPage() {
 
 
   const renderSelection = () => (
-     <div className={cn("animate-fade-in", isTransitioning && "animate-fade-out")}>
+     <div className={cn("animate-fade-in", isTransitioning && selectedTool && "animate-fade-out")}>
       <div className="text-center mb-12 animate-fade-in-up">
         <h1 className="text-4xl font-extrabold tracking-tight">Welcome to OmniCloak</h1>
         <p className="text-lg text-muted-foreground mt-2">
@@ -257,7 +257,7 @@ export default function AppPage() {
     const tool = toolMap[selectedTool];
 
     return (
-        <div className={cn("animate-fade-in", isTransitioning && "animate-fade-out")}>
+        <div className={cn("animate-fade-in", isTransitioning && !selectedTool && "animate-fade-out")}>
             <div className="flex items-center gap-4 mb-6">
                 <Button variant="outline" size="icon" onClick={handleBack}>
                     <ArrowLeft />
@@ -274,7 +274,7 @@ export default function AppPage() {
 
   return (
     <div className="w-full">
-       {selectedTool && !isTransitioning ? renderTool() : renderSelection()}
+       {selectedTool ? renderTool() : renderSelection()}
     </div>
   );
 }
@@ -297,5 +297,3 @@ const ToolCard = ({ title, description, icon, onClick, delay }: { title: string,
         </Card>
     )
 }
-
-    
