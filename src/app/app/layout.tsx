@@ -32,7 +32,7 @@ function AppHeader() {
   const router = useRouter();
   const auth = getAuth(app);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
-  const { toolName } = useUIState();
+  const { toolName, toolIcon } = useUIState();
 
   const handleLogout = async () => {
     setIsLoggingOut(true);
@@ -69,7 +69,7 @@ function AppHeader() {
       <header className="sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
         <div className="mx-auto flex h-16 max-w-7xl items-center px-4 sm:px-6 lg:px-8">
           <Link href="/app" className="flex items-center gap-2">
-            <Logo className="h-6 w-6 text-primary" />
+            {toolIcon || <Logo className="h-6 w-6 text-primary" />}
              <h1 className="text-xl font-bold">{toolName || 'OmniCloak'}</h1>
           </Link>
           <div className="flex flex-1 items-center justify-end space-x-4">
@@ -142,17 +142,17 @@ export default function AppLayout({
 
   return (
      <UIStateProvider>
-      <TourProvider>
-        <div className={cn(
-          "min-h-screen bg-background",
-          isLoggingOut && "animate-fade-out"
-        )}>
-          <AppHeader />
-          <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-            {children}
-          </main>
-        </div>
-      </TourProvider>
+        <TourProvider>
+            <div className={cn(
+            "min-h-screen bg-background",
+            isLoggingOut && "animate-fade-out"
+            )}>
+            <AppHeader />
+            <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+                {children}
+            </main>
+            </div>
+        </TourProvider>
     </UIStateProvider>
   )
 }

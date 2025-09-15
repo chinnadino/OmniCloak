@@ -52,6 +52,7 @@ type ToolInfo = {
     title: string;
     component: React.ReactNode;
     summary: string;
+    icon: React.ReactNode;
     tourId?: string;
 }
 
@@ -59,87 +60,101 @@ const getToolMap = (): Record<Tool, ToolInfo> => ({
     image: { 
       title: "Image Cloak", 
       component: <ImageCloak />,
-      summary: "Hides your secret message in an image file. The output is a new PNG that looks the same but contains your data."
+      summary: "Hides your secret message in an image file. The output is a new PNG that looks the same but contains your data.",
+      icon: <ImageIcon className="h-6 w-6 text-primary" />,
     },
     "qr-cloak": {
         title: "QR Cloak",
         component: <QRCloak />,
-        summary: "Hides a secret message inside a QR code that shows a decoy message when scanned."
+        summary: "Hides a secret message inside a QR code that shows a decoy message when scanned.",
+        icon: <QrCode className="h-6 w-6 text-primary" />,
     },
     "url-cloak": {
         title: "URL Cloak",
         component: <URLCloak />,
-        summary: "Hides a secret message inside a decoy URL using invisible characters."
+        summary: "Hides a secret message inside a decoy URL using invisible characters.",
+        icon: <LinkIcon className="h-6 w-6 text-primary" />,
     },
     "dual-layer": {
       title: "Dual-Layer Cloak",
       component: <DualLayerCloak />,
-      summary: "Hides two messages in one image: a decoy message and a real secret message."
+      summary: "Hides two messages in one image: a decoy message and a real secret message.",
+      icon: <Layers className="h-6 w-6 text-primary" />,
     },
     text: { 
       title: "AI Text Cloak", 
       component: <TextCloak />,
-      summary: "Hides your message invisibly in AI-generated text using characters you can't see."
+      summary: "Hides your message invisibly in AI-generated text using characters you can't see.",
+      icon: <PenSquare className="h-6 w-6 text-primary" />,
     },
     bundler: {
         title: "Image File Bundler",
         component: <SteganographicBundler />,
-        summary: "Hides a secret file (e.g., a PDF) inside a cover image."
+        summary: "Hides a secret file (e.g., a PDF) inside a cover image.",
+        icon: <Package className="h-6 w-6 text-primary" />,
     },
     "video-bundler": {
         title: "Video File Bundler",
         component: <VideoFileBundler />,
-        summary: "Hides a secret file (e.g., a PDF) inside a cover video."
+        summary: "Hides a secret file (e.g., a PDF) inside a cover video.",
+        icon: <Video className="h-6 w-6 text-primary" />,
     },
      "one-time-link": {
       title: "One-Time Link",
       component: <OneTimeLink />,
-      summary: "Creates a secure, self-destructing link to share a secret message."
+      summary: "Creates a secure, self-destructing link to share a secret message.",
+      icon: <Share2 className="h-6 w-6 text-primary" />,
     },
     video: { 
       title: "Video Cloak", 
       component: <FileCloak fileType="video" />,
-      summary: "Hides your encrypted message at the end of a video file."
+      summary: "Hides your encrypted message at the end of a video file.",
+      icon: <Film className="h-6 w-6 text-primary" />,
     },
     audio: { 
       title: "Audio Cloak", 
       component: <FileCloak fileType="audio" />,
-      summary: "Hides your encrypted message at the end of an audio file."
+      summary: "Hides your encrypted message at the end of an audio file.",
+      icon: <Music className="h-6 w-6 text-primary" />,
     },
     document: { 
       title: "Document Cloak", 
       component: <FileCloak fileType="document" />,
-      summary: "Hides your encrypted message at the end of a document file like a PDF."
+      summary: "Hides your encrypted message at the end of a document file like a PDF.",
+      icon: <FileText className="h-6 w-6 text-primary" />,
     },
     multimodal: { 
       title: "Multimodal Cloak", 
       component: <MultimodalCloak />,
       summary: "Splits a message across an image, video, and audio file for maximum security.",
+      icon: <Puzzle className="h-6 w-6 text-primary" />,
       tourId: "multimodal",
     },
 });
 
 export default function AppPage() {
   const [selectedTool, setSelectedTool] = useState<Tool | null>(null);
-  const { setToolName } = useUIState();
+  const { setToolName, setToolIcon } = useUIState();
   const toolMap = useMemo(() => getToolMap(), []);
-  const [isTransitioning, setIsTransitioning] = useState(false);
   const [isHiding, setIsHiding] = useState(false);
-
+  
   useEffect(() => {
     if (selectedTool) {
-      setToolName(toolMap[selectedTool].title);
+      const tool = toolMap[selectedTool];
+      setToolName(tool.title);
+      setToolIcon(tool.icon);
     } else {
       setToolName("OmniCloak");
+      setToolIcon(null);
     }
-  }, [selectedTool, setToolName, toolMap]);
+  }, [selectedTool, setToolName, setToolIcon, toolMap]);
 
   const handleToolSelect = (tool: Tool) => {
-    setIsTransitioning(true);
+    setIsHiding(true);
     setTimeout(() => {
       setSelectedTool(tool);
-      setIsTransitioning(false);
-    }, 300); // Duration of fade-out animation
+      setIsHiding(false);
+    }, 300);
   };
 
   const handleBack = () => {
@@ -147,13 +162,13 @@ export default function AppPage() {
     setTimeout(() => {
       setSelectedTool(null);
       setIsHiding(false);
-    }, 300); // Duration of fade-out animation
+    }, 300);
   };
 
   const renderSelection = () => (
      <div className={cn(
-        'animate-fade-in-up',
-        isTransitioning && 'animate-fade-out'
+        !isHiding && selectedTool === null ? 'animate-fade-in-up' : '',
+        isHiding && selectedTool !== null ? 'animate-fade-out' : ''
      )}>
       <div className="text-center mb-12">
         <h1 className="font-sans text-4xl font-extrabold tracking-tight">Welcome to OmniCloak</h1>
@@ -256,8 +271,8 @@ export default function AppPage() {
 
     return (
         <div className={cn(
-          'animate-fade-in-up',
-          isHiding && 'animate-fade-out'
+          !isHiding ? 'animate-fade-in-up' : '',
+          isHiding && selectedTool !== null ? 'animate-fade-out' : ''
         )}>
             <div className="flex items-center gap-4 mb-6">
                 <Button variant="outline" size="icon" onClick={handleBack}>
@@ -275,7 +290,7 @@ export default function AppPage() {
 
   return (
     <div className="w-full">
-       {selectedTool && !isTransitioning ? renderTool() : renderSelection()}
+      {selectedTool ? renderTool() : renderSelection()}
     </div>
   );
 }

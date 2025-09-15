@@ -6,15 +6,18 @@ import { createContext, useContext, useState, type ReactNode } from "react";
 type UIStateContextType = {
   toolName: string | null;
   setToolName: (name: string | null) => void;
+  toolIcon: ReactNode | null;
+  setToolIcon: (icon: ReactNode | null) => void;
 };
 
 const UIStateContext = createContext<UIStateContextType | undefined>(undefined);
 
 export const UIStateProvider = ({ children }: { children: ReactNode }) => {
   const [toolName, setToolName] = useState<string | null>("OmniCloak");
+  const [toolIcon, setToolIcon] = useState<ReactNode | null>(null);
 
   return (
-    <UIStateContext.Provider value={{ toolName, setToolName }}>
+    <UIStateContext.Provider value={{ toolName, setToolName, toolIcon, setToolIcon }}>
       {children}
     </UIStateContext.Provider>
   );
