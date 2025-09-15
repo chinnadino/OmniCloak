@@ -1,7 +1,7 @@
 
 "use client";
 
-import { Suspense, useEffect, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { getAuth, onAuthStateChanged, sendEmailVerification, type User } from 'firebase/auth';
 import { Button } from '@/components/ui/button';
@@ -9,45 +9,90 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { useToast } from '@/hooks/use-toast';
 import { Loader2, MailCheck, MailWarning } from 'lucide-react';
 import { app } from '@/lib/firebase';
-import { Logo } from '@/components/logo';
+import { logSignup } from '@/lib/logger';
 
 function VerifyEmailContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const email = searchParams.get('email');
+  const name = searchParams.get('name');
+  const isNewUser = searchParams.get('isNewUser') === 'true';
+
   const auth = getAuth(app);
   const { toast } = useToast();
 
   const [user, setUser] = useState<User | null>(auth.currentUser);
   const [loading, setLoading] = useState(!auth.currentUser);
   const [isSending, setIsSending] = useState(false);
+  const logEventFired = useRef(false);
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
       setLoading(false);
       if (currentUser) {
         setUser(currentUser);
-        // Periodically check verification status
-        const interval = setInterval(async () => {
-          await currentUser.reload();
-          if (currentUser.emailVerified) {
-            clearInterval(interval);
-            toast({
-              title: "Email Verified!",
-              description: "Your email has been successfully verified. Welcome!",
-            });
-            router.push('/app');
-          }
-        }, 3000); // Check every 3 seconds
 
-        return () => clearInterval(interval);
+        // If it's a new user, start the verification timeout logic
+        if (isNewUser && !logEventFired.current) {
+          const verificationTimeout = setTimeout(() => {
+            if (!logEventFired.current) {
+                logEventFired.current = true;
+                logSignup('verification_incomplete', {
+                    email: currentUser.email!,
+                    name: name || currentUser.displayName || "Unknown",
+                });
+            }
+          }, 60000); // 60 seconds
+
+          const verificationInterval = setInterval(async () => {
+            await currentUser.reload();
+            if (currentUser.emailVerified) {
+              if (!logEventFired.current) {
+                logEventFired.current = true;
+                clearTimeout(verificationTimeout);
+                logSignup('success', {
+                  email: currentUser.email!,
+                  name: name || currentUser.displayName || "Unknown",
+                });
+              }
+              clearInterval(verificationInterval);
+              toast({
+                title: "Email Verified!",
+                description: "Your email has been successfully verified. Welcome!",
+              });
+              router.push('/app');
+            }
+          }, 3000); // Check every 3 seconds
+
+          return () => {
+            clearTimeout(verificationTimeout);
+            clearInterval(verificationInterval);
+          };
+        } else if (!isNewUser) {
+           // For existing users just trying to log in without being verified
+           const interval = setInterval(async () => {
+            await currentUser.reload();
+            if (currentUser.emailVerified) {
+              clearInterval(interval);
+              toast({
+                title: "Email Verified!",
+                description: "You can now log in.",
+              });
+              router.push('/');
+            }
+          }, 3000); // Check every 3 seconds
+
+          return () => clearInterval(interval);
+        }
+
       } else {
         setUser(null);
       }
     });
 
     return () => unsubscribe();
-  }, [auth, router, toast]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [auth, router, toast, isNewUser, name]);
 
   const handleResendVerification = async () => {
     if (!user) {

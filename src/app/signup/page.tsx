@@ -46,15 +46,14 @@ export default function SignupPage() {
       // Send verification email without waiting
       sendEmailVerification(userCredential.user);
       
-      // Log signup event without waiting
-      logSignup('pending_verification', { email, name });
+      // We will now log the signup event on the verification page
       
       toast({
-        title: 'Signup Successful!',
+        title: 'Signup Almost Complete!',
         description: "A verification email has been sent. Please check your inbox (and spam folder).",
       });
-      // Redirect immediately
-      router.push(`/verify-email?email=${encodeURIComponent(email)}`);
+      // Redirect immediately, passing user info to the verification page
+      router.push(`/verify-email?email=${encodeURIComponent(email)}&name=${encodeURIComponent(name)}&isNewUser=true`);
 
     } catch (error: any) {
       let description = 'An unknown error occurred.';
