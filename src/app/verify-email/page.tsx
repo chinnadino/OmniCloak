@@ -24,6 +24,7 @@ function VerifyEmailContent() {
   const [user, setUser] = useState<User | null>(auth.currentUser);
   const [loading, setLoading] = useState(!auth.currentUser);
   const [isSending, setIsSending] = useState(false);
+  const [countdown, setCountdown] = useState(60);
   const logEventFired = useRef(false);
 
   useEffect(() => {
@@ -32,8 +33,17 @@ function VerifyEmailContent() {
       if (currentUser) {
         setUser(currentUser);
 
-        // If it's a new user, start the verification timeout logic
-        if (isNewUser && !logEventFired.current) {
+        // For new users, start the verification and logging logic
+        if (isNewUser) {
+          // Timer for displaying countdown on UI and enabling resend button
+          let countdownInterval: NodeJS.Timeout;
+          if (countdown > 0) {
+            countdownInterval = setInterval(() => {
+              setCountdown(prev => prev - 1);
+            }, 1000);
+          }
+          
+          // Timeout to log if verification is incomplete after 60s
           const verificationTimeout = setTimeout(() => {
             if (!logEventFired.current) {
                 logEventFired.current = true;
@@ -44,11 +54,12 @@ function VerifyEmailContent() {
             }
           }, 60000); // 60 seconds
 
+          // Polling to check if email has been verified
           const verificationInterval = setInterval(async () => {
             await currentUser.reload();
             if (currentUser.emailVerified) {
               if (!logEventFired.current) {
-                logEventFired.current = true;
+                logEventFired.current = true; // Mark as logged
                 clearTimeout(verificationTimeout);
                 logSignup('success', {
                   email: currentUser.email!,
@@ -56,6 +67,7 @@ function VerifyEmailContent() {
                 });
               }
               clearInterval(verificationInterval);
+              clearInterval(countdownInterval); // Stop UI countdown
               toast({
                 title: "Email Verified!",
                 description: "Your email has been successfully verified. Welcome!",
@@ -67,7 +79,9 @@ function VerifyEmailContent() {
           return () => {
             clearTimeout(verificationTimeout);
             clearInterval(verificationInterval);
+            clearInterval(countdownInterval);
           };
+
         } else if (!isNewUser) {
            // For existing users just trying to log in without being verified
            const interval = setInterval(async () => {
@@ -94,6 +108,19 @@ function VerifyEmailContent() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [auth, router, toast, isNewUser, name]);
 
+   useEffect(() => {
+    if (countdown <= 0) {
+        // No need for an interval when it's already 0
+        return;
+    }
+    const timer = setInterval(() => {
+        setCountdown(prev => prev - 1);
+    }, 1000);
+
+    return () => clearInterval(timer);
+  }, [countdown]);
+
+
   const handleResendVerification = async () => {
     if (!user) {
       toast({
@@ -108,6 +135,7 @@ function VerifyEmailContent() {
     setIsSending(true);
     try {
       await sendEmailVerification(user);
+      setCountdown(60); // Reset timer on resend
       toast({
         title: "Email Sent",
         description: "A new verification email has been sent. Please check your spam folder if you don't see it.",
@@ -153,7 +181,7 @@ function VerifyEmailContent() {
            <p className="text-xs text-amber-600 dark:text-amber-500">
             Can&apos;t find it? Be sure to check your spam or junk folder.
           </p>
-          <Button onClick={handleResendVerification} disabled={isSending}>
+          <Button onClick={handleResendVerification} disabled={isSending || (isNewUser && countdown > 0)}>
             {isSending ? (
               <Loader2 className="mr-2 h-4 w-4 animate-spin" />
             ) : (
@@ -161,6 +189,11 @@ function VerifyEmailContent() {
             )}
             Resend Verification Email
           </Button>
+           {isNewUser && countdown > 0 && (
+             <p className="text-sm text-muted-foreground animate-fade-in">
+                (Resend available in {countdown} seconds)
+            </p>
+           )}
         </CardContent>
       </Card>
     </main>
