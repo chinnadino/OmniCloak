@@ -9,6 +9,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import dynamic from "next/dynamic";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useTour } from "@/components/tour-provider";
 
 
 const LoadingComponent = () => (
@@ -51,9 +52,10 @@ type ToolInfo = {
     title: string;
     component: React.ReactNode;
     summary: string;
+    tourId?: string;
 }
 
-const getToolMap = (): Record<Tool, ToolInfo> => ({
+const getToolMap = (startTour: (tourId: string) => void): Record<Tool, ToolInfo> => ({
     image: { 
       title: "Image Cloak", 
       component: <ImageCloak />,
@@ -112,14 +114,16 @@ const getToolMap = (): Record<Tool, ToolInfo> => ({
     multimodal: { 
       title: "Multimodal Cloak", 
       component: <MultimodalCloak />,
-      summary: "Splits a message across an image, video, and audio file for maximum security."
+      summary: "Splits a message across an image, video, and audio file for maximum security.",
+      tourId: "multimodal",
     },
 });
 
 export default function AppPage() {
   const [selectedTool, setSelectedTool] = useState<Tool | null>(null);
   const { setToolName } = useUIState();
-  const toolMap = useMemo(() => getToolMap(), []);
+  const { startTour } = useTour();
+  const toolMap = useMemo(() => getToolMap(startTour), [startTour]);
 
 
   useEffect(() => {
@@ -134,8 +138,12 @@ export default function AppPage() {
 
 
   const handleToolSelect = (tool: Tool) => {
+    const selected = toolMap[tool];
     setSelectedTool(tool);
-    setToolName(toolMap[tool].title);
+    setToolName(selected.title);
+    if (selected.tourId) {
+        startTour(selected.tourId);
+    }
   }
 
   const handleBack = () => {

@@ -25,18 +25,11 @@ export const TourStep = ({
   description,
   className,
 }: TourStepProps) => {
-  const { activeTour, activeStep, startTour, nextStep, stopTour } = useTour();
+  const { activeTour, activeStep, nextStep, stopTour } = useTour();
   const [isOpen, setIsOpen] = useState(false);
   const triggerRef = useRef<HTMLDivElement>(null);
 
   const isMyStep = activeTour === tour && activeStep === step;
-
-  useEffect(() => {
-    // Automatically start the tour for the first step if it's not already active
-    if (step === 1) {
-        startTour(tour);
-    }
-  }, [tour, step, startTour]);
 
   useEffect(() => {
     if (isMyStep) {
@@ -96,5 +89,3 @@ export const TourStep = ({
     </Popover>
   );
 };
-
-    
