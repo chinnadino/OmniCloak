@@ -128,12 +128,12 @@ export default function AppPage() {
 
 
   useEffect(() => {
-    if (selectedTool && !isTransitioning) {
+    if (selectedTool) {
       setToolName(toolMap[selectedTool].title);
     } else {
       setToolName("OmniCloak");
     }
-  }, [selectedTool, setToolName, toolMap, isTransitioning]);
+  }, [selectedTool, setToolName, toolMap]);
 
 
   const handleToolSelect = (tool: Tool) => {
@@ -144,7 +144,6 @@ export default function AppPage() {
     setIsTransitioning(true);
     setTimeout(() => {
         setSelectedTool(tool);
-        setToolName(selected.title);
         setIsTransitioning(false);
     }, 300); // Corresponds to the fade-out animation duration
   }
@@ -153,14 +152,13 @@ export default function AppPage() {
     setIsTransitioning(true);
     setTimeout(() => {
         setSelectedTool(null);
-        setToolName("OmniCloak");
         setIsTransitioning(false);
     }, 300);
   }
 
 
   const renderSelection = () => (
-     <div className={cn(isTransitioning && selectedTool ? "animate-fade-out" : "animate-fade-in")}>
+     <div className={cn("animate-fade-in", isTransitioning && selectedTool && "animate-fade-out")}>
       <div className="text-center mb-12 animate-fade-in-up">
         <h1 className="font-sans text-4xl font-extrabold tracking-tight">Welcome to OmniCloak</h1>
         <p className="text-lg text-muted-foreground mt-2">
@@ -261,7 +259,7 @@ export default function AppPage() {
     const tool = toolMap[selectedTool];
 
     return (
-        <div className={cn(isTransitioning ? "animate-fade-out" : "animate-fade-in")}>
+        <div className={cn("animate-fade-in", isTransitioning && "animate-fade-out")}>
             <div className="flex items-center gap-4 mb-6">
                 <Button variant="outline" size="icon" onClick={handleBack}>
                     <ArrowLeft />
@@ -278,7 +276,9 @@ export default function AppPage() {
 
   return (
     <div className="w-full">
-       {selectedTool && !isTransitioning ? renderTool() : renderSelection()}
+       {selectedTool && !isTransitioning ? renderTool() : (!selectedTool && !isTransitioning) ? renderSelection() : (
+        isTransitioning && selectedTool ? renderSelection() : renderTool()
+       )}
     </div>
   );
 }
