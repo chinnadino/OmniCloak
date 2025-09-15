@@ -9,7 +9,6 @@ import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import dynamic from "next/dynamic";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useTour } from "@/components/tour-provider";
 
 
 const LoadingComponent = () => (
@@ -55,7 +54,7 @@ type ToolInfo = {
     tourId?: string;
 }
 
-const getToolMap = (startTour: (tourId: string) => void): Record<Tool, ToolInfo> => ({
+const getToolMap = (): Record<Tool, ToolInfo> => ({
     image: { 
       title: "Image Cloak", 
       component: <ImageCloak />,
@@ -122,8 +121,7 @@ const getToolMap = (startTour: (tourId: string) => void): Record<Tool, ToolInfo>
 export default function AppPage() {
   const [selectedTool, setSelectedTool] = useState<Tool | null>(null);
   const { setToolName } = useUIState();
-  const { startTour } = useTour();
-  const toolMap = useMemo(() => getToolMap(startTour), [startTour]);
+  const toolMap = useMemo(() => getToolMap(), []);
 
 
   useEffect(() => {
@@ -141,9 +139,6 @@ export default function AppPage() {
     const selected = toolMap[tool];
     setSelectedTool(tool);
     setToolName(selected.title);
-    if (selected.tourId) {
-        startTour(selected.tourId);
-    }
   }
 
   const handleBack = () => {

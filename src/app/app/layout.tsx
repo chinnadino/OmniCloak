@@ -24,7 +24,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { UIStateProvider, useUIState } from "@/components/ui-state-provider";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { TourProvider } from "@/components/tour-provider";
 
 
 function AppHeader() {
@@ -142,7 +141,6 @@ export default function AppLayout({
 
   return (
      <UIStateProvider>
-       <TourProvider>
         <div className={cn(
           "min-h-screen bg-background",
           isLoggingOut && "animate-fade-out"
@@ -152,7 +150,6 @@ export default function AppLayout({
             {children}
           </main>
         </div>
-      </TourProvider>
     </UIStateProvider>
   )
 }

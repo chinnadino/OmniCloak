@@ -41,7 +41,6 @@ import {
 import Image from "next/image";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "./ui/tabs";
 import { Alert, AlertDescription, AlertTitle } from "./ui/alert";
-import { TourStep } from "./tour-step";
 
 
 // This function wraps the Web Worker logic in a Promise, making it awaitable.
@@ -408,12 +407,6 @@ export default function MultimodalCloak() {
                     </CardDescription>
                   </CardHeader>
                   <CardContent className="space-y-4">
-                     <TourStep
-                      tour="multimodal"
-                      step={1}
-                      title="Cover Image"
-                      description="This is the first cover file. Your secret will be split among all three files."
-                    >
                       <FileUploader
                         file={imageFile}
                         fileType="image"
@@ -421,13 +414,6 @@ export default function MultimodalCloak() {
                         promptText="Drop your image here"
                         accept="image/*"
                       />
-                    </TourStep>
-                     <TourStep
-                      tour="multimodal"
-                      step={2}
-                      title="Cover Audio"
-                      description="This is the second cover file. A .mp3 or .wav file works best."
-                    >
                       <FileUploader
                         file={audioFile}
                         fileType="audio"
@@ -435,13 +421,6 @@ export default function MultimodalCloak() {
                         promptText="Drop your audio here"
                         accept="audio/*"
                       />
-                    </TourStep>
-                     <TourStep
-                      tour="multimodal"
-                      step={3}
-                      title="Cover Video"
-                      description="This is the final cover file. A standard .mp4 video is recommended."
-                    >
                       <FileUploader
                         file={videoFile}
                         fileType="video"
@@ -449,7 +428,6 @@ export default function MultimodalCloak() {
                         promptText="Drop your video here"
                         accept="video/*"
                       />
-                    </TourStep>
                   </CardContent>
                 </Card>
               </div>
@@ -463,12 +441,6 @@ export default function MultimodalCloak() {
                     </CardDescription>
                   </CardHeader>
                   <CardContent className="space-y-4">
-                     <TourStep
-                      tour="multimodal"
-                      step={4}
-                      title="Secret Message"
-                      description="Write the secret message you want to hide here. It will be automatically split across the files."
-                    >
                       <div className="space-y-2">
                         <Label htmlFor="message">Secret Message</Label>
                         <Textarea
@@ -480,13 +452,6 @@ export default function MultimodalCloak() {
                           rows={6}
                         />
                       </div>
-                    </TourStep>
-                    <TourStep
-                        tour="multimodal"
-                        step={5}
-                        title="Encryption Password"
-                        description="An optional password to encrypt your data. It must be used to decode the files."
-                      >
                       <div className="space-y-2">
                         <Label htmlFor="password">Encryption Password (Optional)</Label>
                         <div className="relative">
@@ -510,15 +475,8 @@ export default function MultimodalCloak() {
                           </button>
                         </div>
                       </div>
-                    </TourStep>
                   </CardContent>
                   <CardFooter className="flex-col gap-4">
-                     <TourStep
-                      tour="multimodal"
-                      step={6}
-                      title="Encode & Download"
-                      description="Once all files are set, click here to process them and download the final .zip file."
-                    >
                       <Button
                         onClick={handleCloak}
                         disabled={!allFilesSet || !message || isProcessing}
@@ -531,7 +489,6 @@ export default function MultimodalCloak() {
                         )}
                         Cloak & Download ZIP
                       </Button>
-                    </TourStep>
                     <Button
                       variant="outline"
                       className="w-full"
