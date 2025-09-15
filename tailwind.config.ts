@@ -130,7 +130,7 @@ export default {
         'accordion-up': 'accordion-up 0.2s ease-out',
         'fade-in': 'fade-in 0.5s ease-in-out',
         'fade-out': 'fade-out 0.5s ease-in-out forwards',
-        'fade-in-up': 'fade-in-up 0.5s ease-out',
+        'fade-in-up': 'fade-in-up 0.5s ease-out forwards',
         'slide-down': 'slide-down 0.3s ease-out',
         'scale-in': 'scale-in 0.2s ease-in-out',
         'slide-and-scale-in': 'slide-and-scale-in 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94)',
