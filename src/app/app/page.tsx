@@ -122,33 +122,41 @@ export default function AppPage() {
   const [selectedTool, setSelectedTool] = useState<Tool | null>(null);
   const { setToolName } = useUIState();
   const toolMap = useMemo(() => getToolMap(), []);
+  const [isTransitioning, setIsTransitioning] = useState(false);
 
 
   useEffect(() => {
-    if (selectedTool) {
+    if (selectedTool && !isTransitioning) {
       setToolName(toolMap[selectedTool].title);
     } else {
       setToolName("OmniCloak");
     }
-    // Cleanup function to reset tool name on component unmount
-    return () => setToolName("OmniCloak");
-  }, [selectedTool, setToolName, toolMap]);
+  }, [selectedTool, setToolName, toolMap, isTransitioning]);
 
 
   const handleToolSelect = (tool: Tool) => {
     const selected = toolMap[tool];
-    setSelectedTool(tool);
-    setToolName(selected.title);
+    setIsTransitioning(true);
+
+    setTimeout(() => {
+        setSelectedTool(tool);
+        setToolName(selected.title);
+        setIsTransitioning(false);
+    }, 500); // Corresponds to the fade-out animation duration
   }
 
   const handleBack = () => {
-    setSelectedTool(null);
-    setToolName("OmniCloak");
+    setIsTransitioning(true);
+    setTimeout(() => {
+        setSelectedTool(null);
+        setToolName("OmniCloak");
+        setIsTransitioning(false);
+    }, 500);
   }
 
 
   const renderSelection = () => (
-     <div className="animate-fade-in">
+     <div className={cn("animate-fade-in", isTransitioning && "animate-fade-out")}>
       <div className="text-center mb-12 animate-fade-in-up">
         <h1 className="text-4xl font-extrabold tracking-tight">Welcome to OmniCloak</h1>
         <p className="text-lg text-muted-foreground mt-2">
@@ -249,7 +257,7 @@ export default function AppPage() {
     const tool = toolMap[selectedTool];
 
     return (
-        <div className="animate-fade-in">
+        <div className={cn("animate-fade-in", isTransitioning && "animate-fade-out")}>
             <div className="flex items-center gap-4 mb-6">
                 <Button variant="outline" size="icon" onClick={handleBack}>
                     <ArrowLeft />
@@ -266,7 +274,7 @@ export default function AppPage() {
 
   return (
     <div className="w-full">
-       {selectedTool ? renderTool() : renderSelection()}
+       {selectedTool && !isTransitioning ? renderTool() : renderSelection()}
     </div>
   );
 }
