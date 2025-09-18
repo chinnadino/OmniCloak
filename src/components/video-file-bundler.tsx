@@ -117,8 +117,8 @@ export default function VideoFileBundler() {
             });
             setIsEncoding(false);
             setEncodingStatus(null);
-            resetEncodeState();
             worker.terminate();
+            resetEncodeState();
         };
 
         worker.onerror = (err) => {
