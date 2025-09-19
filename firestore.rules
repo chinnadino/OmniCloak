@@ -1,32 +1,42 @@
+
 rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
     
-    // --- AUTH LOGGING ---
-    // Anyone can write to these collections, but no one can read, update or delete.
-    // This creates an immutable, write-only log.
+    // --- AUTH LOGGING: Allow anyone to write to these collections ---
     match /login_success_events/{docId} {
-      allow read, update, delete: if false;
-      allow create: if true;
+      allow read: if false; // No one can read logs
+      allow write: if true; // Anyone can write
     }
     
     match /login_failure_events/{docId} {
-      allow read, update, delete: if false;
-      allow create: if true;
+      allow read: if false;
+      allow write: if true;
     }
     
     match /signup_events/{docId} {
+      allow read: if false;
+      allow write: if true;
+    }
+    
+    // --- FEEDBACK: Allow any authenticated user to create feedback ---
+    match /feedback/{docId} {
+      // No one can read, update, or delete feedback entries
       allow read, update, delete: if false;
-      allow create: if true;
+      
+      // An authenticated user can create a feedback document
+      // as long as it contains only the allowed fields.
+      allow create: if request.auth != null
+                     && request.resource.data.keys().hasOnly(['userId', 'email', 'feedback', 'timestamp'])
+                     && request.resource.data.userId is string
+                     && request.resource.data.email is string
+                     && request.resource.data.feedback is string;
     }
 
-    // --- FEEDBACK ---
-    // Any authenticated user can submit feedback.
-    // No one can read, update, or delete feedback to protect privacy.
-    match /feedback/{docId} {
-      allow read, update, delete: if false;
-      allow create: if request.auth != null && request.resource.data.userId == request.auth.uid;
+    // --- CATCH-ALL: Deny all other access ---
+    match /{document=**} {
+      allow read, write: if false;
     }
   }
 }
