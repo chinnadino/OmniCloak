@@ -3,29 +3,9 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-
     match /feedback/{docId} {
-      // Allow any authenticated user to create a feedback document,
-      // but only if the data is structured correctly and the userId matches their own.
-      // Nobody can read, update, or delete feedback.
-      allow create: if request.auth != null
-                    && request.resource.data.userId == request.auth.uid
-                    && request.resource.data.keys().hasAll(['userId', 'email', 'feedback', 'timestamp']);
-      allow read, update, delete: if false;
-    }
-
-    // Rules for logging auth events
-    match /login_success_events/{docId} {
-      allow create: if true;
-      allow read, update, delete: if false;
-    }
-    match /login_failure_events/{docId} {
-      allow create: if true;
-      allow read, update, delete: if false;
-    }
-    match /signup_events/{docId} {
-      allow create: if true;
-      allow read, update, delete: if false;
+      allow read: if false;
+      allow write: if request.auth != null && request.resource.data.userId == request.auth.uid;
     }
   }
 }
