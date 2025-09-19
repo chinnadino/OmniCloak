@@ -3,40 +3,29 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    
-    // --- AUTH LOGGING: Allow anyone to write to these collections ---
-    match /login_success_events/{docId} {
-      allow read: if false; // No one can read logs
-      allow write: if true; // Anyone can write
-    }
-    
-    match /login_failure_events/{docId} {
-      allow read: if false;
-      allow write: if true;
-    }
-    
-    match /signup_events/{docId} {
-      allow read: if false;
-      allow write: if true;
-    }
-    
-    // --- FEEDBACK: Allow any authenticated user to create feedback ---
+
     match /feedback/{docId} {
-      // No one can read, update, or delete feedback entries
-      allow read, update, delete: if false;
-      
-      // An authenticated user can create a feedback document
-      // as long as it contains only the allowed fields.
+      // Allow any authenticated user to create a feedback document,
+      // but only if the data is structured correctly and the userId matches their own.
+      // Nobody can read, update, or delete feedback.
       allow create: if request.auth != null
-                     && request.resource.data.keys().hasOnly(['userId', 'email', 'feedback', 'timestamp'])
-                     && request.resource.data.userId is string
-                     && request.resource.data.email is string
-                     && request.resource.data.feedback is string;
+                    && request.resource.data.userId == request.auth.uid
+                    && request.resource.data.keys().hasAll(['userId', 'email', 'feedback', 'timestamp']);
+      allow read, update, delete: if false;
     }
 
-    // --- CATCH-ALL: Deny all other access ---
-    match /{document=**} {
-      allow read, write: if false;
+    // Rules for logging auth events
+    match /login_success_events/{docId} {
+      allow create: if true;
+      allow read, update, delete: if false;
+    }
+    match /login_failure_events/{docId} {
+      allow create: if true;
+      allow read, update, delete: if false;
+    }
+    match /signup_events/{docId} {
+      allow create: if true;
+      allow read, update, delete: if false;
     }
   }
 }
