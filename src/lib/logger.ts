@@ -48,10 +48,11 @@ export const logFeedback = async (data: {
   feedback: string;
 }) => {
   try {
-    await logEvent('feedback', {
+    await addDoc(collection(db, 'feedback'), {
       userId: data.userId,
       email: data.email,
       feedback: data.feedback,
+      timestamp: serverTimestamp(),
     });
   } catch (e) {
     console.error('Error logging feedback:', e);
