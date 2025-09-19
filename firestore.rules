@@ -3,32 +3,33 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-  
-    // Default deny all reads and writes
-    match /{document=**} {
-      allow read, write: if false;
-    }
-
-    // Allow authenticated users to create documents in the 'feedback' collection.
-    // They cannot read, update, or delete any feedback, including their own.
-    match /feedback/{feedbackId} {
-      allow create: if request.auth != null;
-      allow read, update, delete: if false;
-    }
-
-    // Security logging collections: Only allow creation, deny all reads/updates/deletes.
-    // This makes the logs append-only and immutable.
+    // Allow public read/write access to login and signup events for auditing
     match /login_success_events/{eventId} {
-      allow create: if true; // Open for creation by server-side logic
-      allow read, update, delete: if false;
+      allow read, write: if true;
     }
     match /login_failure_events/{eventId} {
-      allow create: if true; // Open for creation by server-side logic
-      allow read, update, delete: if false;
+      allow read, write: if true;
     }
-    match /signup_events/{eventId} {
-      allow create: if true; // Open for creation by server-side logic
-      allow read, update, delete: if false;
+     match /signup_events/{eventId} {
+      allow read, write: if true;
+    }
+
+    // Rules for one-time secrets
+    match /one_time_secrets/{secretId} {
+      // Allow anyone to read (view) a secret. The security is the unguessable URL.
+      // allow read; 
+      
+      // Allow anyone to create a secret.
+      allow create: if true;
+      
+      // Allow anyone to get and delete a secret as part of the transaction.
+      // This is more specific than a general read/delete rule.
+      allow get, delete: if true;
+    }
+
+    // Default deny all other collections
+    match /{document=**} {
+      allow read, write: if false;
     }
   }
 }
