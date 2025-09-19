@@ -1,4 +1,3 @@
-
 'use server';
 
 import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
@@ -56,7 +55,5 @@ export const logFeedback = async (data: {
     });
   } catch (e) {
     console.error('Error logging feedback:', e);
-    // Re-throw the error to be caught by the client if necessary
-    throw new Error('Failed to log feedback to the database.');
   }
 };
