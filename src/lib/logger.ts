@@ -39,22 +39,3 @@ export const logLogin = async (status: 'success' | 'failure', data: { email: str
         console.error(`Error logging ${status} login: `, e);
     }
 }
-
-
-export const logFeedback = async (data: {
-  userId: string;
-  email: string;
-  feedback: string;
-}) => {
-  try {
-    await addDoc(collection(db, 'feedback'), {
-      userId: data.userId,
-      email: data.email,
-      feedback: data.feedback,
-      timestamp: serverTimestamp(),
-    });
-  } catch (e) {
-    console.error('Error logging feedback:', e);
-    throw e;
-  }
-};
