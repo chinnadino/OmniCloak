@@ -3,7 +3,7 @@
 "use client";
 
 import { useAuth } from "@/components/auth-provider";
-import { Loader2, User, LogOut } from "lucide-react";
+import { Loader2, User, LogOut, MessageSquare } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -25,6 +25,7 @@ import { cn } from "@/lib/utils";
 import { UIStateProvider, useUIState } from "@/components/ui-state-provider";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { TourProvider } from "@/components/tour-provider";
+import { FeedbackDialog } from "@/components/feedback-dialog";
 
 
 function AppHeader() {
@@ -32,6 +33,7 @@ function AppHeader() {
   const router = useRouter();
   const auth = getAuth(app);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [isFeedbackOpen, setIsFeedbackOpen] = useState(false);
   const { toolName, toolIcon } = useUIState();
 
   const handleLogout = async () => {
@@ -74,6 +76,11 @@ function AppHeader() {
           </Link>
           <div className="flex flex-1 items-center justify-end space-x-4">
             <ThemeToggle />
+             <Button variant="outline" size="icon" onClick={() => setIsFeedbackOpen(true)}>
+              <MessageSquare className="h-4 w-4" />
+              <span className="sr-only">Submit Feedback</span>
+            </Button>
+            <FeedbackDialog open={isFeedbackOpen} onOpenChange={setIsFeedbackOpen} />
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="ghost" className="relative h-8 w-8 rounded-full">
