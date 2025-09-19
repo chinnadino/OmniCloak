@@ -4,8 +4,14 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     match /feedback/{docId} {
-      allow read: if false;
-      allow write: if request.auth != null && request.resource.data.userId == request.auth.uid;
+      allow read: if false; // No one can read feedback
+      allow create: if request.auth != null; // Any authenticated user can create feedback
+      allow update, delete: if false; // No one can modify or delete feedback
+    }
+
+    // You can add other rules for other collections here
+    match /{document=**} {
+      allow read, write: if false;
     }
   }
 }
