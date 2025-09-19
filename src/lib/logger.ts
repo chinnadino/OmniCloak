@@ -55,5 +55,6 @@ export const logFeedback = async (data: {
     });
   } catch (e) {
     console.error('Error logging feedback:', e);
+    throw e;
   }
 };
