@@ -6,6 +6,7 @@ import { AuthProvider } from '@/components/auth-provider';
 import { ThemeProvider } from '@/components/theme-provider';
 import { Inter, Roboto_Mono } from 'next/font/google';
 import { cn } from '@/lib/utils';
+import { Analytics } from '@vercel/analytics/next';
 
 const inter = Inter({
   subsets: ['latin'],
@@ -43,6 +44,7 @@ export default function RootLayout({
             </AuthProvider>
             <Toaster />
         </ThemeProvider>
+        <Analytics />
       </body>
     </html>
   );
