@@ -71,3 +71,8 @@
 - `src/hooks/`: Contains custom React hooks for managing Web Workers.
 - `public/`: Contains static assets, including all Web Worker scripts.
 
+---
+
+## Presentation Guide
+
+For guidance on how to present this project, see [PRESENTATION_GUIDE.md](PRESENTATION_GUIDE.md). It provides a slide-by-slide blueprint, including content points, visual suggestions, and animation tips to help you create a compelling and professional presentation.

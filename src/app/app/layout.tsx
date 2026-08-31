@@ -32,10 +32,11 @@ function AppHeader() {
   const router = useRouter();
   const auth = getAuth(app);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
-  const { toolName, toolIcon } = useUIState();
+  const { toolName, toolIcon, handleLogout: triggerLogout } = useUIState();
 
   const handleLogout = async () => {
     setIsLoggingOut(true);
+    triggerLogout(); // Triggers parent animation
     await signOut(auth);
     // The fade-out animation is on the parent, so we just push to the new route
     router.push('/');
@@ -66,6 +67,7 @@ function AppHeader() {
   }
 
   return (
+    <>
       <header className="sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
         <div className="mx-auto flex h-16 max-w-7xl items-center px-4 sm:px-6 lg:px-8">
           <Link href="/app" className="flex items-center gap-2">
@@ -106,52 +108,63 @@ function AppHeader() {
           </div>
         </div>
       </header>
+    </>
   )
 }
+
+function AppLayoutContent({ children }: { children: React.ReactNode }) {
+    const { user, loading } = useAuth();
+    const router = useRouter();
+    const { isLoggingOut, handleLogout } = useUIState();
+
+    useEffect(() => {
+        if (loading) return;
+
+        if (!user) {
+        router.push('/');
+        return;
+        }
+
+        if (!user.emailVerified) {
+        router.push(`/verify-email?email=${encodeURIComponent(user.email!)}`);
+        return;
+        }
+    }, [user, loading, router]);
+
+    if (loading || !user || !user.emailVerified) {
+        return (
+        <div className="flex h-screen items-center justify-center">
+            <Loader2 className="h-8 w-8 animate-spin text-primary" />
+        </div>
+        );
+    }
+    
+    return (
+        <div
+        className={cn(
+            "min-h-screen bg-background",
+            isLoggingOut && "animate-fade-out"
+        )}
+        >
+        <AppHeader />
+        <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+            {children}
+        </main>
+        </div>
+    );
+}
+
 
 export default function AppLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  const { user, loading } = useAuth();
-  const router = useRouter();
-  const [isLoggingOut, setIsLoggingOut] = useState(false);
-
-  useEffect(() => {
-    if (loading) return; // Wait for auth state to be resolved
-
-    if (!user) {
-      router.push('/');
-      return;
-    }
-
-    if (!user.emailVerified) {
-      router.push(`/verify-email?email=${encodeURIComponent(user.email!)}`);
-      return;
-    }
-  }, [user, loading, router]);
   
-  if (loading || !user || !user.emailVerified) {
-    return (
-      <div className="flex h-screen items-center justify-center">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
-      </div>
-    );
-  }
-
   return (
      <UIStateProvider>
         <TourProvider>
-            <div className={cn(
-            "min-h-screen bg-background",
-            isLoggingOut && "animate-fade-out"
-            )}>
-            <AppHeader />
-            <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-                {children}
-            </main>
-            </div>
+            <AppLayoutContent>{children}</AppLayoutContent>
         </TourProvider>
     </UIStateProvider>
   )

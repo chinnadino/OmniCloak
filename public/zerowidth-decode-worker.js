@@ -1,57 +1,82 @@
+/**
+ * @fileoverview A web worker for decoding a secret message hidden in text with zero-width characters.
+ */
 
-// A web worker to extract a secret message hidden with zero-width characters from a string.
+// Define the zero-width characters used for encoding
+const ZERO_WIDTH_SPACE = '\u200B'; // Represents a '0' bit
+const ZERO_WIDTH_NON_JOINER = '\u200C'; // Represents a '1' bit
+const ZERO_WIDTH_JOINER = '\u200D'; // Used in the end-of-message marker
 
-// Converts a binary string back to a regular string
-const binaryToString = (binary) => {
-  const chars = [];
-  for (let i = 0; i < binary.length; i += 16) {
-    const chunk = binary.substring(i, i + 16);
-    chars.push(String.fromCharCode(parseInt(chunk, 2)));
+// End-of-message (EOM) marker to signify the end of the hidden data
+const EOM_MARKER = ZERO_WIDTH_JOINER + ZERO_WIDTH_NON_JOINER + ZERO_WIDTH_JOINER;
+
+/**
+ * Converts a binary string back to a regular string.
+ * @param {string} binary The binary string.
+ * @returns {string} The decoded string.
+ */
+function binaryToString(binary) {
+  if (binary.length % 16 !== 0) {
+    // Data is likely corrupted if not in 16-bit chunks.
+    return null;
   }
-  return chars.join('');
-};
+  return binary
+    .match(/.{1,16}/g)
+    .map((chunk) => String.fromCharCode(parseInt(chunk, 2)))
+    .join('');
+}
 
 
-// Extracts the secret message from zero-width characters
-const extract = ({ text }) => {
-  const zero = '\u200B'; // Zero-width space
-  const one = '\u200C';  // Zero-width non-joiner
+/**
+ * Extracts a hidden binary message from text.
+ * @param {string} text The text containing the hidden message.
+ * @returns {string | null} The extracted binary message, or null if not found.
+ */
+function unhide(text) {
+  let binaryMessage = '';
 
-  let binarySecret = '';
-  for (let i = 0; i < text.length; i++) {
-    const char = text.charAt(i);
-    if (char === zero) {
-      binarySecret += '0';
-    } else if (char === one) {
-      binarySecret += '1';
+  // Check for the EOM marker first to determine if there's a message.
+  const eomIndex = text.lastIndexOf(EOM_MARKER);
+  if (eomIndex === -1) {
+    return null; // No message found.
+  }
+  
+  // Only process the part of the text that contains the message.
+  const cloakedText = text.substring(0, eomIndex);
+
+  for (const char of cloakedText) {
+    if (char === ZERO_WIDTH_SPACE) {
+      binaryMessage += '0';
+    } else if (char === ZERO_WIDTH_NON_JOINER) {
+      binaryMessage += '1';
     }
   }
 
-  // Ensure we have a complete binary string (multiple of 16 bits)
-  const remainder = binarySecret.length % 16;
-  if (remainder !== 0) {
-      // This indicates a potentially corrupt or incomplete message
-      binarySecret = binarySecret.substring(0, binarySecret.length - remainder);
-  }
+  return binaryMessage || null;
+}
 
-  if (binarySecret.length === 0) {
-    return null; // No message found
-  }
-  
-  return binaryToString(binarySecret);
-};
 
-self.onmessage = (e) => {
+self.onmessage = function (e) {
   const { text } = e.data;
   if (!text) {
-    self.postMessage({ error: 'Text to decode is required.' });
+    // Post a null result if no text is provided.
+    self.postMessage({ result: null });
     return;
   }
 
-  try {
-    const result = extract({ text });
-    self.postMessage({ result });
-  } catch (err) {
-    self.postMessage({ error: err.message || 'An unknown error occurred during decoding.' });
+  const binaryMessage = unhide(text);
+
+  if (binaryMessage) {
+    const secret = binaryToString(binaryMessage);
+    if (secret) {
+        // Post the successful result.
+        self.postMessage({ result: secret });
+    } else {
+        // Post an error if binary data is malformed.
+        self.postMessage({ error: 'Found hidden data, but it was corrupted or in an invalid format.' });
+    }
+  } else {
+    // Post a null result if no hidden message is found.
+    self.postMessage({ result: null });
   }
 };

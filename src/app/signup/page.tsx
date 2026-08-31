@@ -96,7 +96,7 @@ export default function SignupPage() {
 
   return (
     <main className="flex items-center justify-center min-h-screen bg-background p-4">
-      <Card className="w-full max-w-md shadow-2xl animate-fade-in-up">
+      <Card className="w-full max-w-md animate-fade-in-up shadow-2xl dark:shadow-primary/20">
         <CardHeader className="text-center">
           <div className="flex justify-center mb-4">
              <div className="p-3 rounded-full bg-primary/10">

@@ -60,8 +60,7 @@ const runWorker = (workerPath: string, payload: any): Promise<any> => {
         };
 
         worker.onerror = (error) => {
-            console.error("Actual Worker Error Obj:", error);
-            reject(new Error(`Worker failed: ${error.message}`));
+            reject(new Error(`Worker script error: ${error.message}`));
             worker.terminate();
         };
         
@@ -110,7 +109,7 @@ export default function TextCloak() {
         
         setEncodingStatus("Step 2/2: Hiding secret message...");
 
-        // Step 2: Use the new worker to embed the secret message into the cover text
+        // Step 2: Use the worker to embed the secret message into the cover text
         const { result: finalCloakedText } = await runWorker('/zerowidth-encode-worker.js', {
             text: coverText,
             secret: secretMessage,
@@ -124,7 +123,7 @@ export default function TextCloak() {
     } catch(err: any) {
         const errorMessage = err.message || "";
         let description = "An unknown error occurred during encoding.";
-        if (errorMessage.includes("too long for the cover text")) {
+        if (errorMessage.toLowerCase().includes("too long for the cover text")) {
             description = "The secret message is too long for the AI-generated text. Please try a shorter message or generate a new text.";
         }
         toast({
@@ -337,7 +336,7 @@ export default function TextCloak() {
                             <FileQuestion className="h-4 w-4" />
                             <AlertTitle>Ready to Decode</AlertTitle>
                             <AlertDescription>
-                             Paste text into the box above and click the button to find a hidden message.
+                             Paste a URL into the box above and click the button to find a hidden message.
                             </AlertDescription>
                         </Alert>
                     )}

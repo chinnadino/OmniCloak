@@ -1,10 +1,17 @@
 # Settings to manage and configure a Firebase App Hosting backend.
 # https://firebase.google.com/docs/app-hosting/configure
 
+# A service account is required for all backends.
+# You can create a service account in the Google Cloud console:
+# https://console.cloud.google.com/iam-admin/serviceaccounts
+# Or use the App Hosting default service account which is created for you:
+# service-@gcp-sa-firebaseapphosting.iam.gserviceaccount.com
+serviceAccount: project-firebase-app-hosting
+
 runConfig:
   # Increase this value if you'd like to automatically spin up
   # more instances in response to increased traffic.
   maxInstances: 10
   # Set a minimum number of instances to keep running. This will prevent
   # cold starts but will incur costs.
-  minInstances: 1
+  minInstances: 0

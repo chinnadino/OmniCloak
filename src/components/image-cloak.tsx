@@ -1,4 +1,3 @@
-
 "use client";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -573,8 +572,14 @@ export default function ImageCloak() {
                                     <Info className="h-3 w-3" />
                                   </span>
                               </TooltipTrigger>
-                              <TooltipContent>
-                                <p className="max-w-xs">{suggestion.explanation}</p>
+                              <TooltipContent className="max-w-xs">
+                                <div className="flex items-start gap-2 p-1">
+                                    <Lightbulb className="h-5 w-5 mt-0.5 text-primary flex-shrink-0" />
+                                    <div className="flex flex-col">
+                                        <p className="font-bold mb-1">AI Suggestion</p>
+                                        <p>{suggestion.explanation}</p>
+                                    </div>
+                                </div>
                               </TooltipContent>
                             </Tooltip>
                           </TooltipProvider>

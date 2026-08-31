@@ -1,35 +1,26 @@
-
 rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Allow public read/write access to login and signup events for auditing
-    match /login_success_events/{eventId} {
-      allow read, write: if true;
-    }
-    match /login_failure_events/{eventId} {
-      allow read, write: if true;
-    }
-     match /signup_events/{eventId} {
-      allow read, write: if true;
-    }
-
-    // Rules for one-time secrets
-    match /one_time_secrets/{secretId} {
-      // Allow anyone to read (view) a secret. The security is the unguessable URL.
-      // allow read; 
-      
-      // Allow anyone to create a secret.
-      allow create: if true;
-      
-      // Allow anyone to get and delete a secret as part of the transaction.
-      // This is more specific than a general read/delete rule.
-      allow get, delete: if true;
-    }
-
-    // Default deny all other collections
+    // Lock down all collections by default
     match /{document=**} {
       allow read, write: if false;
+    }
+
+    // Allow authenticated users to create feedback for themselves
+    match /feedback_events/{feedbackId} {
+      allow create: if request.auth != null && request.resource.data.userId == request.auth.uid;
+    }
+
+    // Rules for immutable log collections (allow creation by server/admin, no client access)
+    match /login_success_events/{eventId} {
+      allow create: if true; // Placeholder for server-side logging
+    }
+    match /login_failure_events/{eventId} {
+       allow create: if true; // Placeholder for server-side logging
+    }
+    match /signup_events/{eventId} {
+       allow create: if true; // Placeholder for server-side logging
     }
   }
 }

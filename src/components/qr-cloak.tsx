@@ -459,12 +459,12 @@ export default function QRCloak() {
                 />
               </div>
 
-               {isDecoding && (
+              {isDecoding && (
                   <div className="flex justify-center items-center p-8">
                     <Loader2 className="h-8 w-8 animate-spin text-primary" />
                   </div>
                 )}
-               
+              
                 {decodedMessage && (
                   <div className="space-y-2 animate-fade-in">
                     <Label htmlFor="decodedMessageOutput">Extracted Secret Message</Label>
@@ -483,7 +483,7 @@ export default function QRCloak() {
                       <ScanLine className="h-4 w-4" />
                       <AlertTitle>Ready to Decode</AlertTitle>
                       <AlertDescription>
-                       Upload a QR Cloak image and the hidden message will appear here.
+                      Upload a QR Cloak image and the hidden message will appear here.
                       </AlertDescription>
                   </Alert>
                 )}
@@ -501,7 +501,7 @@ export default function QRCloak() {
                 )}
                 Decode Image
               </Button>
-               <Button variant="outline" className="w-full" onClick={resetAll} disabled={isProcessing}>
+              <Button variant="outline" className="w-full" onClick={resetAll} disabled={isProcessing}>
                   Reset
                 </Button>
             </CardFooter>

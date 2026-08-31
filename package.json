@@ -3,9 +3,8 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev --turbopack",
-    "genkit:dev": "genkit start -- tsx src/ai/dev.ts",
-    "genkit:watch": "genkit start -- tsx --watch src/ai/dev.ts",
+    "dev": "concurrently \"npm:genkit:watch\" \"next dev --turbopack --port 9002 --hostname 0.0.0.0\"",
+    "genkit:watch": "genkit start",
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
@@ -13,9 +12,7 @@
     "postinstall": "patch-package"
   },
   "dependencies": {
-    "@dataconnect/generated": "file:src/dataconnect-generated",
-    "@genkit-ai/googleai": "^1.14.1",
-    "@genkit-ai/next": "^1.14.1",
+    "@genkit-ai/googleai": "^1.15.5",
     "@hookform/resolvers": "^4.1.3",
     "@radix-ui/react-accordion": "^1.2.3",
     "@radix-ui/react-alert-dialog": "^1.1.6",
@@ -43,9 +40,8 @@
     "crypto-js": "^4.2.0",
     "date-fns": "^3.6.0",
     "embla-carousel-react": "^8.6.0",
-    "firebase": "^10.14.1",
-    "firebase-admin": "^12.3.0",
-    "genkit": "^1.14.1",
+    "firebase": "^12.3.0",
+    "genkit": "^1.15.5",
     "jszip": "^3.10.1",
     "lucide-react": "^0.475.0",
     "next": "15.5.9",
@@ -76,6 +72,7 @@
     "@types/react-dom": "^18",
     "@types/uuid": "^10.0.0",
     "@types/wav": "^1.0.4",
-    "genkit-cli": "^1.14.1"
+    "concurrently": "^8.2.2",
+    "genkit-cli": "^1.15.5"
   }
 }
